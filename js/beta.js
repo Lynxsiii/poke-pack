@@ -5,7 +5,7 @@
 
    The page only asks and shows. Every stake, roll and payout is the Worker's. */
 import { api, esc, coinTag, uuid } from "./casino-kit.js";
-import { BETA_GAMES, BETA_RULES, TIN_MAX_OPEN, TIN_TIERS } from "./beta-rules.js?v=7";
+import { BETA_GAMES, BETA_RULES, TIN_MAX_OPEN, TIN_TIERS } from "./beta-rules.js?v=8";
 import { slabHTML } from "./slab.js?v=3";
 
 const fmtX = (m) => `${Number(m || 0).toFixed(2)}x`;
@@ -244,7 +244,17 @@ function tinsPage(ctx, root) {
     const pct = (o) => (o >= 0.01 ? `${(o * 100).toFixed(o >= 0.1 ? 0 : 1)}%` : o >= 0.0001 ? `${(o * 100).toFixed(2)}%` : `1 in ${Math.round(1 / o).toLocaleString("en-US")}`);
     const oneIn = (o) => (o >= 0.5 ? pct(o) : `1 in ${Math.max(2, Math.round(1 / o)).toLocaleString("en-US")}`);
     const big = (t, c) => c.price >= t.price * 3;
-    const shortName = (t) => t.name.replace(/( high roller)? tin$/i, "");
+    const shortName = (t) => t.name.replace(/( high roller)? tin$/i, "").replace(/^Japanese /, "").replace(/^./, (ch) => ch.toUpperCase());
+    /** A Japanese tin says so with a tag, so its name on the tile can stay short. */
+    const jaTag = (t) => (t.ja ? `<i class="bz-ja" title="Japanese cards">JP</i>` : "");
+    const countOf = (t) => t.count ?? t.cards.length;
+    /** The shelves carry a tin's chase cards only; its own page fetches every card and its odds, once. */
+    const filling = new Map();
+    function fill(t) {
+      if (!t || t.full !== false) return Promise.resolve(t);
+      if (!filling.has(t.id)) filling.set(t.id, api(`/api/casino/beta/tins?tin=${encodeURIComponent(t.id)}`).then((res) => Object.assign(t, res.tin, { full: true })).catch(() => t).finally(() => filling.delete(t.id)));
+      return filling.get(t.id);
+    }
     const tinOf = (id) => tins?.find((t) => t.id === id) || null;
     const tierOf = (t) => TIN_TIERS.find((x) => x.id === t.tier) || TIN_TIERS[TIN_TIERS.length - 1];
     const backOf = (t) => Math.round((t.back || 0) * 100);
@@ -279,13 +289,13 @@ function tinsPage(ctx, root) {
       ${t.cards[2] ? `<span class="bz-fan-card is-r">${face(t.cards[2])}</span>` : ""}
       <span class="bz-fan-card is-c">${face(t.cards[0])}</span>
       ${tinFront(t)}<span class="bz-tin-tag">${coinTag(t.price)}</span></span>`;
-    const tinTile = (t) => `<a class="rt-box bz-tin" href="/casino/tins/${esc(t.id)}" data-bt-link data-tier="${esc(t.tier)}" aria-label="${esc(t.name)}, ${num(t.price)} coins">
+    const tinTile = (t) => `<a class="rt-box bz-tin" href="/casino/tins/${esc(t.id)}" data-tin="${esc(t.id)}" data-bt-link data-tier="${esc(t.tier)}" aria-label="${esc(t.name)}, ${num(t.price)} coins">
       <span class="bz-tin-well">${tinArt(t)}</span>
-      <span class="bz-tin-copy"><b>${esc(shortName(t))}</b>
+      <span class="bz-tin-copy"><b>${jaTag(t)}${esc(shortName(t))}</b>
         <span class="bz-tin-top"><small>Top card</small>${coinTag(t.cards[0].price)}</span>
         <small class="bz-tin-odds">${oneIn(t.cards[0].odds)}</small></span></a>`;
     const recentHTML = () => (recent.length ? `<section class="cs-section bz-recent"><h2 class="cs-h">Your last tins</h2><div class="cs-rows">${recent.map((r) => `<div class="rt-row bz-row${r.card.price >= r.price ? " is-won" : ""}"><span class="rt-row-lab">${esc(r.tinName.replace(/( high roller)? tin$/i, ""))}</span><span class="rt-row-name">${esc(label(r.card))}<small>Paid ${num(r.price)}</small></span><span class="rt-row-val">${coinTag(r.card.price)}</span></div>`).join("")}</div></section>` : "");
-    const tabWord = (tier) => tier.name.replace(/ bin$/, "").replace(/^High roller$/, "Roller");
+    const tabWord = (tier) => tier.name;
     /** One shelf: what it costs, what comes back, and its tins. */
     const shelfBody = () => {
       const tier = TIN_TIERS.find((x) => x.id === shelf) || TIN_TIERS[0];
@@ -303,7 +313,19 @@ function tinsPage(ctx, root) {
     const shelfHTML = () => `<p class="bz-lede">Pick a shelf, pick a tin, spin it open. The card you land on is yours.</p>
       <div class="bz-tiers" role="tablist" aria-label="Shelves">${TIN_TIERS.map((tier) => `<button type="button" role="tab" class="rt-word${tier.id === shelf ? " on" : ""}" data-shelf="${esc(tier.id)}" aria-selected="${tier.id === shelf}">${esc(tabWord(tier))}</button>`).join("")}</div>
       <div data-shelfbody>${!tins ? `<div class="rt-skel bz-skel"></div>` : shelfBody()}</div>${recentHTML()}`;
-    const lightShelf = () => { if (tins) lightFaces(tins.filter((t) => t.tier === shelf).flatMap((x) => x.cards.slice(0, 3))); };
+    // A shelf holds 30 tins from dozens of sets: a tin's three faces light when it nears the screen, not all at once.
+    let watcher = null;
+    const lightTin = (id) => { const t = tinOf(id); if (t) lightFaces(t.cards.slice(0, 3)); };
+    const lightShelf = () => {
+      watcher?.disconnect();
+      const tiles = [...root.querySelectorAll(".bz-tin[data-tin]")];
+      if (!tins || !tiles.length) return;
+      if (typeof IntersectionObserver !== "function") { tiles.slice(0, 6).forEach((el) => lightTin(el.dataset.tin)); return; }
+      watcher = new IntersectionObserver((entries) => {
+        for (const entry of entries) { if (!entry.isIntersecting) continue; watcher.unobserve(entry.target); lightTin(entry.target.dataset.tin); }
+      }, { rootMargin: "300px 0px" });
+      tiles.forEach((el) => watcher.observe(el));
+    };
 
     // ---- A tin's page: the chase cards as faces, the key, the odds in three figures, every card and its odds.
     const chaseHTML = (t) => `<div class="bz-chase${t.slab ? " is-slabs" : ""}" role="list">${t.cards.slice(0, TIN_CHASE).map((c, i) => `<figure class="bz-chase-card" role="listitem">
@@ -335,32 +357,37 @@ function tinsPage(ctx, root) {
     };
     /** The odds, said three ways: what comes back, how often a tin pays for itself, how rare the top card is. */
     const statsHTML = (t) => {
-      const beat = t.cards.filter((c) => c.price >= t.price);
-      const chance = beat.reduce((sum, c) => sum + c.odds, 0);
+      const beats = t.beat ?? t.cards.filter((c) => c.price >= t.price).length;
+      const chance = t.chance ?? t.cards.filter((c) => c.price >= t.price).reduce((sum, c) => sum + c.odds, 0);
       const tier = tierOf(t);
       return `<dl class="rt-box bz-stats" aria-label="This tin's odds">
         <div><dt>Comes back</dt><dd>${backOf(t)}%</dd></div>
         <div><dt>Beats the price</dt><dd>${chance > 0 ? oneIn(chance) : "Never"}</dd></div>
         <div><dt>Top card</dt><dd>${oneIn(t.cards[0].odds)}</dd></div></dl>
-        <p class="bz-note bz-stats-note">${esc(tier.name)} shelf, ${esc(tier.odds.toLowerCase())}. ${beat.length} of the ${t.cards.length} ${t.slab ? "slabs" : "cards"} inside are worth more than the tin.</p>`;
+        <p class="bz-note bz-stats-note">${esc(tier.name)} shelf, ${esc(tier.odds.toLowerCase())}. ${beats} of the ${countOf(t)} ${t.slab ? "slabs" : "cards"} inside are worth more than the tin.</p>`;
     };
     const cell = (c) => `<button type="button" class="bz-cell" data-look="${esc(c.id)}"><span class="bz-cell-pic"><img src="${esc(c.image)}" alt="" loading="lazy" decoding="async" />${c.grade ? `<i class="bz-grade" data-g="${c.grade}">${c.grade}</i>` : ""}</span>
       <b>${esc(c.name)}</b><small>${esc(c.setName || "")}${c.number ? ` ${esc(c.number)}` : ""}</small><span class="bz-cell-fig"><i>${pct(c.odds)}</i>${coinTag(c.price)}</span></button>`;
     const viewHTML = (t) => `<div class="bz-view" data-tier="${esc(t.tier)}" style="--paint:${paintOf(t)}">
       <div class="bz-view-head"><a class="bz-view-back" href="/casino/tins" data-bt-link>All tins</a>
-        <h2 class="bz-view-name">${esc(t.name)}</h2><p class="bz-note">${esc(t.line || "")} ${t.cards.length} ${t.slab ? "slabs" : "cards"} inside.</p></div>
+        <h2 class="bz-view-name">${jaTag(t)}${esc(t.name)}</h2><p class="bz-note">${esc(t.line || "")} ${countOf(t)} ${t.slab ? "slabs" : "cards"} inside.</p></div>
       <div class="bz-view-show" data-stage>${stageHTML(t)}</div>
       <div data-keys>${keysHTML(t)}</div>
       ${statsHTML(t)}
-      <section class="cs-section bz-all"><h2 class="cs-h">All ${t.cards.length} ${t.slab ? "slabs" : "cards"} and odds</h2><div class="bz-cards">${t.cards.map(cell).join("")}</div></section></div>`;
+      <section class="cs-section bz-all"><h2 class="cs-h">All ${countOf(t)} ${t.slab ? "slabs" : "cards"} and odds</h2><div class="bz-cards" data-all>${allHTML(t)}</div></section></div>`;
+    const allHTML = (t) => (t.full === false ? `<div class="rt-skel bz-skel"></div>` : t.cards.map(cell).join(""));
 
     function paint() {
       const t = viewId ? tinOf(viewId) : null;
       if (t) shelf = t.tier; // "All tins" goes back to the shelf this tin sits on
       root.innerHTML = `<div class="cs-page bz-page bz-tins">${p.head("Mystery Tins")}
         ${viewId && !tins ? `<div class="rt-skel bz-skel"></div>` : t ? viewHTML(t) : shelfHTML()}</div>`;
-      if (t) lightFaces(t.cards.slice(0, TIN_CHASE));
-      else lightShelf();
+      if (t) {
+        watcher?.disconnect();
+        lightFaces(t.cards.slice(0, TIN_CHASE));
+        // The rest of the tin arrives once and fills the list in place.
+        if (t.full === false) fill(t).then(() => { const el = viewId === t.id && root.querySelector("[data-all]"); if (el && t.full !== false) el.innerHTML = allHTML(t); });
+      } else lightShelf();
     }
     const paintView = () => {
       const t = tinOf(viewId);
@@ -379,7 +406,8 @@ function tinsPage(ctx, root) {
       const box = root.querySelector(".bz-stage");
       box?.scrollIntoView?.({ block: "start", behavior: moving ? "smooth" : "auto" });
       const pick = () => { let u = Math.random(); for (const c of tin.cards) { if (u < c.odds) return c; u -= c.odds; } return tin.cards[tin.cards.length - 1]; };
-      await lightFaces(cards);
+      // The real faces load while the reels turn (they are only needed where each one lands).
+      const lit = lightFaces(cards);
       // Every reel starts together; each stops a beat after the one above it.
       const reels = [...root.querySelectorAll(".bz-reel")].map((reel, n) => {
         const card = cards[n];
@@ -399,6 +427,7 @@ function tinsPage(ctx, root) {
           await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-(target + off)}px)` }], { duration: 4400 + n * 550, easing: "cubic-bezier(.1,.62,.1,1)", fill: "forwards" }).finished.catch(() => {});
           await reel.animate([{ transform: `translateX(${-(target + off)}px)` }, { transform: `translateX(${-target}px)` }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }).finished.catch(() => {});
         } else reel.style.transform = `translateX(${-target}px)`;
+        await lit;
         // The card grows where it landed, as the real face with its foil, and lights itself.
         item.innerHTML = `<button type="button" class="bz-chase-face" data-look="${esc(card.id)}" aria-label="Look at ${esc(label(card))}">${face(card, cards.length === 1)}</button>`;
         reel.parentElement.classList.add("is-landed");
@@ -448,6 +477,7 @@ function tinsPage(ctx, root) {
         const runs = res.runs || [res.run];
         // Opening from the shelf moves to the tin's own page, where the spin plays.
         if (viewId !== tin.id) { viewId = tin.id; ctx.navigate(`/casino/tins/${tin.id}`); paint(); window.scrollTo?.(0, 0); }
+        await fill(tin); // the reel runs through the whole tin at its real odds
         await spin(tin, runs.map((r) => r.card));
         p.apply(res);
         ctx.invalidateCards?.();

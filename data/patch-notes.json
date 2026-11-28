@@ -1,5 +1,43 @@
 [
   {
+    "id": "2026-11-28-casino-tiles",
+    "date": "2026-11-28",
+    "kind": "better",
+    "big": 2,
+    "title": "New art on the casino's game tiles",
+    "summary": "Coinflip, Jackpot, Upgrader and Pack battles each got a proper picture on the casino page.",
+    "items": [
+      "Coinflip shows the coin caught mid-flip.",
+      "Jackpot is a fan of cards around a stack of coins.",
+      "Upgrader shows a bulk card, the dial and the chase card of the set you're on.",
+      "Pack battles is two packs either side of a VS plate.",
+      "The Beta testing row matches the others now."
+    ]
+  },
+  {
+    "id": "2026-11-28-faster-everywhere",
+    "date": "2026-11-28",
+    "kind": "better",
+    "big": 2,
+    "title": "Packs, tins, selling and grading answer faster",
+    "summary": "The server now does its work side by side instead of one step at a time, so every rip, sale and grade comes back in about half the time.",
+    "items": [
+      "Opening a pack or a box waits on 8 trips to the database instead of 17, and the pack shows before the shop behind it redraws.",
+      "Sell bulk sells the whole pile in one go instead of one card at a time: about 0.3 seconds instead of 5 for ten cards.",
+      "Mystery tins start spinning the moment the server answers, and the card art loads while the reel turns.",
+      "Auto-regrade takes about half as long between each set of ten tries.",
+      "Odds, prices and payouts are exactly the same."
+    ]
+  },
+  {
+    "id": "2026-11-28-mystery-tins-rebuilt",
+    "date": "2026-11-28",
+    "kind": "new",
+    "big": 3,
+    "title": "Mystery Tins rebuilt: 150 tins, 30 a shelf",
+    "summary": "Every tin now has a clear theme: starters by region, Eeveelutions, legendary birds and beasts, fossils, ghosts, Team Rocket, Gold Star, Shining, Crystal and more, with a smaller share of one-Pokémon tins. Each shelf has 30 tins, 10 of them Japanese, and tins now draw from every era back to Base Set. The shelves are renamed Rookie, Trainer, Ace, Elite and Champion, with odds labels from Long shot to Best odds. Paybacks are unchanged."
+  },
+  {
     "id": "2026-11-28-mega-jp-set-codes",
     "date": "2026-11-28",
     "kind": "fix",

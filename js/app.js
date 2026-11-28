@@ -143,7 +143,7 @@ import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
 import { initBattles } from "./battles.js?v=12";
-import { initCasino } from "./casino.js?v=42";
+import { initCasino } from "./casino.js?v=44";
 import { coinOf } from "./coin.js?v=9";
 // grading
 import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=23";
@@ -7105,20 +7105,20 @@ async function sellPackBulk() {
   let sold = 0;
   let paid = 0;
   let failed = "";
-  // One card a request, as the card's details sell it, so the worker checks every copy.
-  sale: for (const lot of lots) {
-    for (let i = 0; i < lot.n; i += 1) {
-      try {
-        const data = await api("/api/cards/sell", { method: "POST", body: JSON.stringify({ cardId: lot.card.id }) });
-        afterEconomy(data.save);
-        bulkSold.set(lot.card.id, (bulkSold.get(lot.card.id) || 0) + 1);
-        sold += 1;
-        paid += Number(data.value ?? lot.value) || 0;
-      } catch (err) {
-        failed = err.message || "Couldn't sell that card.";
-        break sale;
-      }
-    }
+  // One request for the lot: the worker checks and prices every copy as the card's own Sell does,
+  // in this order, and stops at the first one that can't go.
+  try {
+    const data = await api("/api/cards/sell-bulk", {
+      method: "POST",
+      body: JSON.stringify({ cards: lots.map((lot) => ({ cardId: lot.card.id, n: lot.n })) }),
+    });
+    afterEconomy(data.save);
+    for (const [id, n] of Object.entries(data.soldBy || {})) bulkSold.set(id, (bulkSold.get(id) || 0) + (Number(n) || 0));
+    sold = Number(data.sold) || 0;
+    paid = Number(data.value) || 0;
+    if (data.error) failed = data.error;
+  } catch (err) {
+    failed = err.message || "Couldn't sell that card.";
   }
   sellingBulk = false;
   renderHeader();
@@ -7928,9 +7928,12 @@ async function startRip(wrapper) {
     ripFree = free;
     afterEconomy(pack.save);
     renderHeader();
-    renderShop();
-    if (free && view === "home") renderHome();
+    // The pack goes up first; the shop behind it is redrawn once the opening is on screen.
     presentPack(wrapper, pack.cards);
+    afterOpeningPaint(() => {
+      renderShop();
+      if (free && view === "home") renderHome();
+    });
   } catch (err) {
     // The free pack was already taken (another tab): the key goes back to its price.
     if (free && err instanceof ApiError && err.status === 409) {
@@ -7944,6 +7947,11 @@ async function startRip(wrapper) {
     ripLock = false;
     ripWaiting(false);
   }
+}
+
+/** Run `fn` after the frame that shows the opening, so redrawing the page behind it never holds the pack back. */
+function afterOpeningPaint(fn) {
+  requestAnimationFrame(() => setTimeout(fn, 0));
 }
 
 /**
@@ -8059,16 +8067,13 @@ async function startSealed(productId) {
       const set = pack.setId ? getSet(pack.setId) : liveSet;
       return { set, wrapper: wrapperFor(pack.wrapperId, set), cards: pack.cards || [] };
     });
-    // The inspector looks cards up by id, so another set's packs need its data.
-    await Promise.all(
-      [...new Set(packs.map((pack) => pack.set))].map((set) => loadSetData(set).catch(() => null))
-    );
     const promos = (data.promos || []).map((card) => ({ ...card, reverse: false }));
     const gift = Array.isArray(data.gear) ? data.gear : [];
     // The rest of the box (a deck's other cards, an ETB's Energy): each card of its own set.
     const boxCards = (data.boxCards || []).map((card) => ({ ...card, reverse: false }));
+    // The inspector looks cards up by id, so another set's packs (and box cards) need its data: all fetched at once.
     await Promise.all(
-      [...new Set(boxCards.map((card) => setForCard(card)))].map((set) => loadSetData(set).catch(() => null))
+      [...new Set([...packs.map((pack) => pack.set), ...boxCards.map((card) => setForCard(card))])].map((set) => loadSetData(set).catch(() => null))
     );
     keepThemeDeck({ ...offer, ...data.product }, liveSet.id, promos, boxCards);
     sealedRun = {
@@ -8081,9 +8086,9 @@ async function startSealed(productId) {
       cost: data.cost,
     };
     renderHeader();
-    renderShop();
     if (promos.length || boxCards.length || gift.length) showPromoIntro();
     else if (packs.length) presentPack(packs[0].wrapper, packs[0].cards, packs[0].set);
+    afterOpeningPaint(renderShop);
   } catch (err) {
     toast(err.message || "Couldn't open that box.");
     renderHeader();

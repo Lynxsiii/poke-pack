@@ -243,13 +243,16 @@ async function oneTry(env, run, card, band, feeCents) {
          status = CASE WHEN ?3 THEN 'hit' ELSE status END, reason = CASE WHEN ?3 THEN 'hit' ELSE reason END
        WHERE id = ?4 AND user_id = ?1 AND changes() = 1`
     ).bind(run.user_id, rid, hit ? 1 : 0, run.id),
+    // 6. Read the run back in the same round trip (only a read; it moves nothing).
+    env.DB.prepare("SELECT * FROM grade_runs WHERE id = ? AND user_id = ?").bind(run.id, run.user_id),
   ]);
   if (results[0]?.meta?.changes && !results[4]?.meta?.changes) {
     // Cannot happen (statement 1 checked what 2 to 5 need), but say so loudly rather than leave a half-moved try.
     console.error("auto-regrade: a claimed try did not finish", run.id, n, results.map((r) => r?.meta?.changes));
   }
   if (results[4]?.meta?.changes) {
-    const fresh = await runFor(env, run.user_id, run.id);
+    const read = results[5]?.results;
+    const fresh = Array.isArray(read) && read.length ? read[0] : await runFor(env, run.user_id, run.id);
     return { grade, blackLabel, hit, run: fresh };
   }
   // Nothing moved. Find out why, in the order a player would read it.
@@ -333,7 +336,9 @@ export async function handleAuto(path, method, request, env, helpers, user, body
   }
   if (path === "/api/grading/auto/step") {
     const { run, tries } = await step(env, request, helpers, user, body);
-    return json({ run: await runView(env, run), tries, slab: await slabOf(run.slab_id), save: await helpers.loadSave(env, user.id) });
+    // Three independent reads for the answer, side by side.
+    const [view, slab, save] = await Promise.all([runView(env, run), slabOf(run.slab_id), helpers.loadSave(env, user.id)]);
+    return json({ run: view, tries, slab, save });
   }
   if (path === "/api/grading/auto/stop") {
     const run = await stop(env, user, body);
