@@ -14,7 +14,7 @@ import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLi
 import { createStakePicker } from "./stake-picker.js?v=12";
 import { createCoinflip } from "./coinflip.js?v=17";
 import { createJackpot } from "./jackpot.js?v=9";
-import { createUpgrader } from "./upgrader.js?v=12";
+import { createUpgrader } from "./upgrader.js?v=13";
 import { chanceText } from "./upgrader-rules.js?v=3";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";
 import { createBetaPages, BETA_KEYS, BETA_ART } from "./beta.js?v=11";
