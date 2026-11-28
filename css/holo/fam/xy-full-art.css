@@ -253,3 +253,123 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
   mix-blend-mode: multiply;
   opacity: calc(var(--card-opacity) * 0.9 * max(1, var(--foil-strength, 1)));
 }
+
+/* ---- Lit, the ink stays dark (2026-11-28) -----------------------------------------------------------------------
+   Noah, of Dialga-EX 122/119: the foil "washes the card almost entirely white". The per-card review of this family
+   found the same milky lift over every textured full art lit (146 of 152 flagged, darks +15-19 L*, trainers' hair and
+   faces gone pale). Hiding one layer at a time: the `.glare` hot spot (white in overlay over the whole art, -6 L*),
+   the dodge's 50% floor between the ridges with a lamp pool that never fell below 46% (-8 L*), the shared `.shine`
+   (-2.6) and `.glare::after` (white through Live's etch, which is solid over faces and clothes, -2). On the real cards
+   the ink is printed over the foil and stays dark under the lamp. So, lit, every light layer is masked by the scan's
+   own luminance over a 30% floor (black ink takes a third of the light, pale ink all of it), the dodge columns move
+   to `.foil::before` (cut to the etch over an 8% floor) inside that mask, the ridges' lamp overlays instead of
+   painting white, the hot spot is smaller, and the ridges' colour (shared `.shine`, --shine-line) is raised so the
+   texture reads at least as strongly as before (foil_visibility.py: no card's tex lower). Rest is unchanged (the
+   pseudo layers do not paint at rest, and the lower floor is lit only). The Radiant Collection full arts (drawn etch) and the
+   smooth promos are untouched: the review passed them. */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn) {
+  --shine-line: 0.4;
+  --shine-glit: 0.1;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn) .glare {
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 0.4) 0%, hsla(0, 0%, 100%, 0.14) 22%, hsla(0, 0%, 100%, 0) 48%);
+  opacity: calc(var(--card-opacity) * 0.7);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) {
+  --xyf-ink-floor: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3));
+  --xyf-floor: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08));
+  --shine-line: 1;
+}
+/* the group: art x foil map x (scan luminance + 30%); its own paint moves to ::before */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .foil {
+  background-image: none;
+  -webkit-mask-image: var(--art), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-over, source-over;
+  mask-image: var(--art), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, add, add;
+  mask-mode: alpha, alpha, luminance, alpha;
+  -webkit-mask-size: contain, 100% 100%, contain, 100% 100%;
+  mask-size: contain, 100% 100%, contain, 100% 100%;
+  -webkit-mask-position: center, center, center, center;
+  mask-position: center, center, center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  filter: brightness(calc(0.72 + var(--pointer-from-center) * 0.3)) contrast(1.35) saturate(0.65) contrast(0.8);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling).xyf-pale .foil {
+  opacity: calc((0.22 + var(--card-opacity) * 0.78) * 0.85 * var(--foil-strength, 1));
+}
+/* the columns, cut to the etch (lines full, 8% between) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .foil::before {
+  background-image: var(--xyf-cols), var(--xyf-near);
+  background-size: 400% 100%, 100% 100%;
+  background-position: var(--xyf-cols-pos), center;
+  background-blend-mode: multiply, normal;
+  -webkit-mask-image: var(--xyf-etch), var(--xyf-floor);
+  -webkit-mask-composite: source-over;
+  mask-image: var(--xyf-etch), var(--xyf-floor);
+  mask-composite: add;
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  opacity: 1;
+}
+/* the ridges a step along the spectrum (what ::before drew before the split) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .foil::after {
+  background-image: var(--xyf-cols-b), var(--xyf-near);
+  background-size: 400% 100%, 100% 100%;
+  background-position: var(--xyf-cols-pos-b), center;
+  background-blend-mode: multiply, normal;
+  -webkit-mask-image: var(--xyf-etch);
+  mask-image: var(--xyf-etch);
+  opacity: 0.35;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .glare {
+  -webkit-mask-image: var(--art), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-over;
+  mask-image: var(--art), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, add;
+  mask-mode: alpha, luminance, alpha;
+  -webkit-mask-size: contain, contain, 100% 100%;
+  mask-size: contain, contain, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* the lamp on the ridges, overlaid (white in normal blend filled Live's solid etch over faces) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .glare::after {
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 1) 0%, hsla(0, 0%, 100%, 0.5) 28%, hsla(0, 0%, 100%, 0.18) 70%, hsla(0, 0%, 100%, 0) 100%);
+  mix-blend-mode: overlay;
+  opacity: calc((0.75 + var(--pointer-from-center) * 0.25) * var(--xyf-lift));
+  -webkit-mask-image: var(--xyf-etch), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-over, source-over;
+  mask-image: var(--xyf-etch), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, add, add;
+  mask-mode: alpha, alpha, luminance, alpha;
+  -webkit-mask-size: 100% 100%, 100% 100%, contain, 100% 100%;
+  mask-size: 100% 100%, 100% 100%, contain, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* the shared etch shine (etch-shine.css): the same ink mask */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .shine::before {
+  -webkit-mask-image: var(--art), var(--shine-etch, var(--etch-map)), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-in, source-over, source-over;
+  mask-image: var(--art), var(--shine-etch, var(--etch-map)), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, intersect, add, add;
+  mask-mode: alpha, alpha, alpha, luminance, alpha;
+  -webkit-mask-size: contain, 100% 100%, 100% 100%, contain, 100% 100%;
+  mask-size: contain, 100% 100%, 100% 100%, contain, 100% 100%;
+}
+/* The pale textured full arts (`xyf-pale` with an etch: Pokemon Center Lady, Fan Club, Wally, Altaria-EX ...) also take
+   the hard-light stripe; at 0.45 it laid tall pastel bars over faces and the white text box (the same "vertical rainbow
+   bars" Noah saw on Dialga-EX). The etch carries the shine on these, so the stripe is a tint: a third of its old strength. */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).xyf-cure.xyf-pale.xyf-etched:not(.has-etch-drawn) .cure {
+  opacity: calc(var(--card-opacity) * 0.16 * var(--xyf-lift));
+}
