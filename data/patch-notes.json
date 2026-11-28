@@ -1,5 +1,20 @@
 [
   {
+    "id": "2026-11-28-sound-effects",
+    "date": "2026-11-28",
+    "kind": "new",
+    "big": 3,
+    "title": "Sound effects",
+    "summary": "The site has sound now. The wrapper tears under your finger, every rarity has its own reveal, and the casino, grading, coins and menus all make noise. Every sound is made for Poke Pack from scratch.",
+    "items": [
+      "Packs: the tear follows your drag, and reveals climb from a soft tick for a common to a full run for a chase card. Gold cards and reverse holos have their own.",
+      "Casino: the coin toss and landing, jackpot ticks, the upgrader charging, the tin lid and reel, and wins and losses.",
+      "Also: selling, the hourly claim, quests, level rewards, level up, opening a box, sending a card to grading and sending a trade.",
+      "Settings has a new Sound section: Off, Hits only or Everything, and Quiet, Normal or Loud. It starts on Everything at Normal.",
+      "Nothing plays until your first tap, and nothing plays while the tab is in the background."
+    ]
+  },
+  {
     "id": "2026-11-28-xy-full-art-holo",
     "date": "2026-11-28",
     "kind": "better",

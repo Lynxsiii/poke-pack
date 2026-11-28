@@ -6,6 +6,34 @@ export class ApiError extends Error {
   }
 }
 
+/* What a successful request sounds like (js/sfx.js). Only writes: reading a page is silent. */
+const DONE_SOUND = [
+  [/^\/api\/cards\/sell$/, "sell"],
+  [/^\/api\/cards\/sell-(duplicates|bulk)$/, "sellMany"],
+  [/^\/api\/daily$/, "hourlyClaim"],
+  [/^\/api\/quests\/claim$/, "questDone"],
+  [/^\/api\/(levels|events)\/claim$/, "rewardClaim"],
+  [/^\/api\/cart\/checkout$/, "spendBig"],
+  [/^\/api\/gear\/buy$/, "spend"],
+  [/^\/api\/(sealed|vault)\/open$/, "boxOpen"],
+  [/^\/api\/grading$/, "gradeSubmit"],
+  [/^\/api\/trades$/, "tradeSend"],
+  [/^\/api\/casino\/(coinflips|jackpots|upgrades)$/, "stakePlace"],
+  [/^\/api\/battles$/, "stakePlace"],
+];
+function doneSound(path, opts) {
+  const method = String(opts.method || "GET").toUpperCase();
+  if (method !== "POST") return;
+  const clean = String(path).split("?")[0];
+  const hit = DONE_SOUND.find(([re]) => re.test(clean));
+  if (!hit) return;
+  try {
+    window.ppSfx?.(hit[1]);
+  } catch {
+    /* no window (tests) */
+  }
+}
+
 export async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
   if (opts.body && !headers["content-type"]) {
@@ -46,6 +74,7 @@ export async function api(path, opts = {}) {
     }
     throw new ApiError(res.status, data);
   }
+  doneSound(path, opts);
   return data;
 }
 

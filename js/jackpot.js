@@ -346,7 +346,7 @@ export function createJackpot(ctx) {
     if (animated) {
       ctx.buzz?.([18, 40, 26]);
       window.ppSfx?.("reelStop");
-      if (mineEntry) window.ppSfx?.(mineEntry.won ? "jackpotWin" : "flipLose", { delay: 0.35 });
+      if (mineEntry) window.ppSfx?.(mineEntry.won ? "jackpotWin" : "jackpotLose", { delay: 0.35 });
     }
   }
 

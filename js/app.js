@@ -46,7 +46,7 @@ import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from 
 import { createCardPicker } from "./card-picker.js?v=3";
 import { HIT_RARITIES, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
-import { sfx, configureSfx } from "./sfx.js?v=1";
+import { sfx, configureSfx } from "./sfx.js?v=2";
 import { createTear } from "./tear.js?v=2";
 import { initSocial, notifySignedIn, faceHtml, levelTag, sendChat, refreshLounge, currentFriends, paintLounge } from "./social.js?v=7";
 import { hubHeadHtml, socialTabFromPath, showEventsTab } from "./social-hub.js?v=4";
@@ -6949,9 +6949,10 @@ function burstLines(tier) {
 
 /** Which reveal a card gets: the six climb one scale, lowest rarity to highest (js/sfx.js). */
 function revealSound(card, tier) {
+  if (card?.rarity === "Hyper Rare" || card?.rarity === "Mega Hyper Rare") return "revGold";
   if (tier >= 3) return "revChase";
   if (tier === 2) return card.rarity === "Illustration Rare" ? "revIllustration" : "revDouble";
-  if (tier === 1) return "revRare";
+  if (tier === 1) return card.reverse ? "revReverse" : "revRare";
   return card?.rarity === "Uncommon" ? "revUncommon" : "revCommon";
 }
 
@@ -6959,7 +6960,9 @@ function playHitFx(card) {
   const tier = hitTier(card);
   // A charged card keeps its line (and the dimmed table) until the slam.
   clearHitFx({ keepCharge: true });
-  sfx(revealSound(card, tier));
+  // The breath in belongs to the charge (flipFocus plays it under the build-up), so the reveal starts on the hit.
+  sfx(revealSound(card, tier), { breath: false });
+  if (card?.wasNew) sfx("newCard", { delay: tier >= 2 ? 0.9 : 0.35 });
   if (!tier) return;
   buzz(tier >= 3 ? [24, 40, 60] : tier === 2 ? [18, 30, 30] : 18);
   if (!hitFxOk()) return;
@@ -8535,7 +8538,6 @@ async function sellOwnedCard(card, { extra = false } = {}) {
       body: JSON.stringify({ cardId: card.id }),
     });
     afterEconomy(data.save);
-    sfx("sell");
     toast(`Sold ${card.name} for ${coin(data.value ?? value)} coins`);
     renderHeader();
     renderShop();

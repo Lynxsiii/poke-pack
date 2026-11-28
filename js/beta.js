@@ -446,7 +446,7 @@ function tinsPage(ctx, root) {
         reel.parentElement.classList.add("is-landed");
         if (big(tin, card)) reel.parentElement.classList.add("is-hit");
         window.ppSfx?.("reelStop");
-        if (big(tin, card)) window.ppSfx?.(cards.length > 1 ? "revDouble" : "revChase", { delay: 0.15 });
+        if (big(tin, card)) window.ppSfx?.("tinHit", { delay: 0.15 });
         item.classList.add("is-land");
         ctx.presentFace?.(item.querySelector(".tcg"));
         if (big(tin, card)) ctx.buzz?.(cards.length > 1 ? [40, 30, 40] : [40, 30, 40, 30, 80]);

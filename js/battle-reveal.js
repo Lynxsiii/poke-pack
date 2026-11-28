@@ -1137,7 +1137,7 @@ export function createReveal(ctx) {
         at(run, burstAt, () => {
           st.root.classList.remove("charging");
           buzz(tier >= 3 ? [24, 40, 60] : [18, 30, 30]);
-          window.ppSfx?.(tier >= 3 ? "revChase" : "revDouble");
+          window.ppSfx?.(tier >= 3 ? "revChase" : "revDouble", { breath: false });
           cb.onHit(s.card, tier);
         });
         if (tier >= 3) {
@@ -1292,7 +1292,7 @@ export function createReveal(ctx) {
         hitFx(run, st, parts, burstAt, tier, () => plan.steps.find((s) => s.idx === plan.best)?.tint || "255 255 255");
         at(run, burstAt, () => {
           buzz(tier >= 3 ? [24, 40, 60] : [18, 30, 30]);
-          window.ppSfx?.(tier >= 3 ? "revChase" : "revDouble");
+          window.ppSfx?.(tier >= 3 ? "revChase" : "revDouble", { breath: false });
           cb.onHit(heroCard, tier);
         });
       }
