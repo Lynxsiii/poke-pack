@@ -11,6 +11,7 @@
 
    Tables are made at runtime (no migration) and only ever added to. */
 import { fairStream, hashSeed, newServerSeed, newClientSeed, cleanClientSeed, gameClientSeed } from '../js/fair.js';
+import { isShadowId, testRoll } from './test-mode.js';
 
 export const FAIR_DDL = [
   `CREATE TABLE IF NOT EXISTS fair_seeds (user_id TEXT PRIMARY KEY, server_seed TEXT NOT NULL, server_hash TEXT NOT NULL,
@@ -65,6 +66,8 @@ export async function clientSeedOf(env, userId) {
  * A bet that is then refused (not enough coins) leaves a gap in the nonces; nothing is learned from it.
  */
 export async function takeRoll(env, userId) {
+  // A test account (worker/test-mode.js) never touches a seed pair: throwaway seeds, logged in test_rolls.
+  if (isShadowId(userId)) return testRoll(env, userId);
   await ensurePair(env, userId);
   const row = await env.DB.prepare(`UPDATE fair_seeds SET nonce = nonce + 1 WHERE user_id = ?
     RETURNING server_seed, server_hash, client_seed, nonce - 1 AS nonce`).bind(userId).first();
@@ -75,7 +78,9 @@ export async function takeRoll(env, userId) {
     env.DB.prepare(`INSERT INTO fair_rolls (user_id, game, ref, server_hash, client_seed, nonce, params, result, created_at)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard ? `(${guard.sql})` : '1'}`).bind(userId, game, ref == null ? null : String(ref), row.server_hash, row.client_seed, row.nonce,
       params == null ? null : JSON.stringify(params), result == null ? null : JSON.stringify(result), now, ...(guard?.args || []));
-  return { stream, serverHash: row.server_hash, clientSeed: row.client_seed, nonce: row.nonce, log };
+  // `choose(compute)` is how a bet draws its outcome, so test mode can force one (worker/test-mode.js); here it is just compute(stream).
+  const choose = async (compute) => compute(stream);
+  return { stream, serverHash: row.server_hash, clientSeed: row.client_seed, nonce: row.nonce, log, choose };
 }
 
 /** True while the player has a Tall Grass patch open: its board is already drawn, so the seed can't be revealed yet. */
