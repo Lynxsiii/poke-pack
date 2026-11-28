@@ -1,5 +1,18 @@
 [
   {
+    "id": "2026-11-28-xy-full-art-holo",
+    "date": "2026-11-28",
+    "kind": "better",
+    "big": 1,
+    "title": "XY full arts lose the milky haze",
+    "summary": "XY-era full art cards keep their dark ink and engraved texture under the light instead of going milky, and Dialga-EX 122/119 swaps its hard silver bars for one soft highlight.",
+    "items": [
+      "All 152 XY full arts: less haze over the art when lit, the same shine.",
+      "Dialga-EX (Phantom Forces 122/119): the drawing reads through the silver now.",
+      "Secret Rare badges are readable in the dark themes."
+    ]
+  },
+  {
     "id": "2026-11-28-bulk-auto-regrade",
     "date": "2026-11-28",
     "kind": "new",
