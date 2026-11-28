@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { seedLevel } from './lib/level-seed.mjs';
 import worker from '../worker/index.js';
-import { AUTO_DDL, STEP_TRIES } from '../worker/grading-auto.js';
+import { AUTO_DDL, BULK_DDL, STEP_TRIES, FAST_TRIES, PACK_TRIES } from '../worker/grading-auto.js';
 import { splitStatements } from './gen-casino-ddl.mjs';
 import { GRADE_BANDS, gradingFee } from '../js/grading-rules.js';
 import { AUTO_BLACK, autoHit, hitChance, hitWithin, triesFor } from '../js/grading-auto-rules.js';
@@ -272,6 +272,155 @@ await check('two steps at once share the tries; nothing is charged twice', async
   assert.equal(run.tries, 4); assert.equal(run.reason, 'tries');
   assert.equal(coinsOf('other'), money(coins - 4 * FEE));
   assert.equal(active('other').length, 1);
+});
+
+await check('worker/grading-auto.js BULK_DDL matches migrations/0044_grade_bulks.sql', () => {
+  const norm = (sql) => sql.replace(/\s+/g, ' ').trim();
+  const file = migrationFiles.find((f) => /_grade_bulks\.sql$/.test(f));
+  assert.ok(file, 'the migration exists');
+  assert.deepEqual(splitStatements(migrationSql(file)).map(norm), BULK_DDL.map(norm));
+});
+
+const fastStep = (runId, user = 'host') => api('/api/grading/auto/step', 'POST', { runId, fast: true }, user);
+const bulkStart = (slabIds, target, extra = {}, user = 'host') => api('/api/grading/auto/bulk/start', 'POST', { slabIds, target, maxTries: 3, requestId: id(), ...extra }, user);
+const bulkStep = (bulkId, user = 'host') => api('/api/grading/auto/bulk/step', 'POST', { bulkId }, user);
+const bulkStop = (bulkId, user = 'host') => api('/api/grading/auto/bulk/stop', 'POST', { bulkId }, user);
+const tidy = () => { db.prepare('UPDATE graded_cards SET locked = NULL').run(); for (const r of active('host')) db.prepare("UPDATE graded_cards SET status = 'cracked' WHERE id = ?").run(r.id); };
+
+await check('a fast step packs many tries into few round trips, at the same fee and one roll each', async () => {
+  tidy(); give('host', 'me5-87', 4); setCoins('host', 5000);
+  const slab = await slabAt(8);
+  const coins0 = coinsOf('host');
+  const s = await start(slab.id, 10, { maxTries: 30 });
+  rolls(...new Array(PACK_TRIES).fill(9), 9, 9, 9, 10, 8, 8, 8, 8, 8, 8);
+  let batches = 0;
+  const realBatch = DB.batch; DB.batch = async (st) => { batches++; return realBatch(st); };
+  const r = await fastStep(s.run.id);
+  DB.batch = realBatch; queue.length = 0;
+  assert.equal(r.status, 200, JSON.stringify(r));
+  assert.equal(r.tries.length, PACK_TRIES + 4); assert.equal(r.run.status, 'hit'); assert.equal(r.run.tries, PACK_TRIES + 4);
+  assert.equal(batches, 2, 'two round trips for the tries');
+  assert.equal(coinsOf('host'), money(coins0 - (PACK_TRIES + 4) * FEE));
+  assert.equal(r.slab.grade, 10);
+  const mine = slabRows('host').filter((x) => String(x.request_id).startsWith(`auto:${s.run.id}:`));
+  assert.equal(mine.length, PACK_TRIES + 4, 'one slab per try, none for the rolls after the hit');
+  assert.equal(mine.filter((x) => x.status === 'slabbed').length, 1);
+  assert.deepEqual(mine.map((x) => x.regrade_of).slice(1), mine.slice(0, -1).map((x) => x.id), 'each try regrades the one before');
+  assert.ok(FAST_TRIES >= PACK_TRIES);
+});
+
+await check('fast step keeps every stop: try limit, spending limit, coins', async () => {
+  tidy(); give('host', 'me5-87', 3);
+  const a = await slabAt(1);
+  const s = await start(a.id, 10, { maxTries: 7 });
+  rolls(...new Array(8).fill(8));
+  const r = await fastStep(s.run.id); queue.length = 0;
+  assert.equal(r.tries.length, 7); assert.equal(r.run.reason, 'tries');
+  const b = (await slabAt(1));
+  const t = await start(b.id, 10, { maxSpend: FEE * 3.5, maxTries: 50 });
+  rolls(...new Array(25).fill(8));
+  const r2 = await fastStep(t.run.id); queue.length = 0;
+  assert.equal(r2.tries.length, 3); assert.equal(r2.run.reason, 'spend'); assert.equal(r2.run.spent, money(3 * FEE));
+  const c = await slabAt(1);
+  setCoins('host', FEE * 4 + 0.5);
+  const u = await start(c.id, 10, { maxTries: 50 });
+  rolls(...new Array(25).fill(8));
+  const r3 = await fastStep(u.run.id); queue.length = 0;
+  assert.equal(r3.tries.length, 4); assert.equal(r3.run.reason, 'coins'); assert.equal(coinsOf('host'), 0.5);
+  setCoins('host', 5000);
+});
+
+await check('bulk: slabs regraded one after another; skips charge nothing; results per slab', async () => {
+  tidy(); give('host', 'me5-87', 5); setCoins('host', 5000);
+  const A = await slabAt(8), B = await slabAt(8), C = await slabAt(10), D = await slabAt(5);
+  db.prepare("UPDATE graded_cards SET locked = 'coinflip:9' WHERE id = ?").run(D.id);
+  assert.equal((await bulkStart([A.id, 999999], 10)).status, 404, "a slab that isn't yours");
+  assert.equal((await bulkStart([C.id], 10)).status, 409, 'nothing to regrade');
+  assert.equal((await bulkStart([], 10)).status, 400);
+  const coins0 = coinsOf('host');
+  const s = await bulkStart([A.id, B.id, C.id, D.id], 10);
+  assert.equal(s.status, 200, JSON.stringify(s));
+  assert.equal(s.bulk.status, 'running'); assert.equal(s.bulk.count, 4); assert.equal(coinsOf('host'), coins0);
+  const one = await slabAt(8); // a single run waits while the bulk runs
+  assert.equal((await start(one.id, 10)).status, 409);
+  assert.equal((await bulkStart([one.id], 10)).status, 409, 'one bulk at a time');
+  const coins1 = coinsOf('host');
+  rolls(9, 10, 8); // A: a 9, then a 10 (the third roll is drawn for the pack and never used)
+  rolls(9, 9, 9, 8); // B: three 9s, then the claim that finds the try limit
+  const r = await bulkStep(s.bulk.id);
+  queue.length = 0;
+  assert.equal(r.status, 200, JSON.stringify(r));
+  assert.equal(r.bulk.status, 'done'); assert.equal(r.bulk.reason, 'done');
+  assert.deepEqual(r.tries.map((t) => [t.i, t.grade]), [[0, 9], [0, 10], [1, 9], [1, 9], [1, 9]]);
+  const [a, b, c, d] = r.bulk.items;
+  assert.equal(a.state, 'hit'); assert.equal(a.grade, 10); assert.equal(a.tries, 2); assert.equal(a.startGrade, 8);
+  assert.equal(b.state, 'stopped'); assert.equal(b.reason, 'tries'); assert.equal(b.grade, 9); assert.equal(b.tries, 3);
+  assert.equal(c.state, 'skipped'); assert.equal(c.reason, 'already'); assert.equal(c.grade, 10);
+  assert.equal(d.state, 'skipped'); assert.equal(d.reason, 'locked');
+  assert.equal(r.bulk.tries, 5); assert.equal(r.bulk.hits, 1); assert.equal(r.bulk.spent, money(5 * FEE));
+  assert.equal(coinsOf('host'), money(coins1 - 5 * FEE)); assert.equal(r.save.coins, coinsOf('host'));
+  assert.equal(slabRows('host').find((x) => x.id === D.id).status, 'slabbed', 'the staked slab is untouched');
+  assert.equal(slabRows('host').find((x) => x.id === C.id).status, 'slabbed');
+  const again = await bulkStep(s.bulk.id);
+  assert.deepEqual(again.tries, []); assert.equal(coinsOf('host'), money(coins1 - 5 * FEE));
+  assert.equal((await api('/api/grading/auto/bulk')).bulk, null, 'nothing running now');
+  assert.equal((await api(`/api/grading/auto/bulk?bulk=${s.bulk.id}`)).bulk.items.length, 4);
+  assert.equal((await api(`/api/grading/auto/bulk?bulk=${s.bulk.id}`, 'GET', undefined, 'other')).status, 404);
+  db.prepare('UPDATE graded_cards SET locked = NULL WHERE id = ?').run(D.id);
+});
+
+await check('bulk: the spending limit is shared; a slab whose fee does not fit is skipped and the bulk ends', async () => {
+  tidy(); give('host', 'me5-87', 2);
+  const A = await slabAt(8), B = await slabAt(8);
+  const coins0 = coinsOf('host');
+  const s = await bulkStart([A.id, B.id], 10, { maxTries: 2, maxSpend: FEE * 2.5 });
+  rolls(9, 9, 8);
+  const r = await bulkStep(s.bulk.id); queue.length = 0;
+  assert.equal(r.bulk.items[0].reason, 'tries'); assert.equal(r.bulk.items[1].state, 'skipped'); assert.equal(r.bulk.items[1].reason, 'spend');
+  assert.equal(r.bulk.status, 'done'); assert.ok(r.bulk.spent <= FEE * 2.5);
+  assert.equal(coinsOf('host'), money(coins0 - 2 * FEE));
+});
+
+await check('bulk: running out of coins ends it; stop ends it mid-slab and keeps the slab you have', async () => {
+  tidy(); give('host', 'me5-87', 4);
+  const A = await slabAt(8), B = await slabAt(8);
+  setCoins('host', FEE * 2 + 0.25);
+  const s = await bulkStart([A.id, B.id], 10, { maxTries: 5 });
+  rolls(9, 9, 9, 9, 9);
+  const r = await bulkStep(s.bulk.id); queue.length = 0;
+  assert.equal(r.bulk.status, 'stopped'); assert.equal(r.bulk.reason, 'coins'); assert.equal(r.bulk.items[1].state, 'waiting');
+  assert.equal(coinsOf('host'), 0.25);
+  setCoins('host', 5000);
+  const C = await slabAt(8), D = await slabAt(8);
+  const t = await bulkStart([C.id, D.id], 10, { maxTries: 5 });
+  // Start the first slab's run by hand-stepping one try through the single endpoint, then stop the bulk.
+  rolls(9, 9, 9, 9, 9);
+  const first = await api('/api/grading/auto/bulk', 'GET');
+  assert.equal(first.bulk.id, t.bulk.id);
+  const x = await bulkStop(t.bulk.id);
+  queue.length = 0;
+  assert.equal(x.bulk.status, 'stopped'); assert.equal(x.bulk.reason, 'player');
+  assert.deepEqual((await bulkStep(t.bulk.id)).tries, []);
+  assert.equal(slabRows('host').find((r) => r.id === C.id).status, 'slabbed');
+  assert.equal((await start(D.id, 10)).status, 200, 'a single run can start again once the bulk stopped');
+});
+
+await check('bulk: two steps at once never charge a try twice or start a slab twice', async () => {
+  tidy(); give('host', 'me5-87', 3); setCoins('host', 5000);
+  const run = (await api('/api/grading/auto')).run; if (run) await stop(run.id);
+  const A = await slabAt(1), B = await slabAt(1), C = await slabAt(1);
+  const coins0 = coinsOf('host');
+  const s = await bulkStart([A.id, B.id, C.id], 10, { maxTries: 3 });
+  rolls(...new Array(60).fill(8));
+  const [a, b] = await Promise.all([bulkStep(s.bulk.id), bulkStep(s.bulk.id)]);
+  queue.length = 0;
+  let view = (await api(`/api/grading/auto/bulk?bulk=${s.bulk.id}`)).bulk;
+  for (let k = 0; k < 5 && view.status === 'running'; k++) { rolls(...new Array(20).fill(8)); await bulkStep(s.bulk.id); queue.length = 0; view = (await api(`/api/grading/auto/bulk?bulk=${s.bulk.id}`)).bulk; }
+  assert.equal(view.status, 'done', JSON.stringify(view));
+  assert.equal(view.tries, 9); assert.equal(a.tries.length + b.tries.length <= 9, true);
+  assert.equal(coinsOf('host'), money(coins0 - 9 * FEE));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM grade_runs WHERE request_id LIKE ?").get(`bulk:${s.bulk.id}:%`).n, 3);
+  assert.equal(active('host').length, 3);
 });
 
 crypto.getRandomValues = realRandom;

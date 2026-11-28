@@ -14,6 +14,7 @@
      /grading/send/<cardId>   fee, odds, disclaimer, the send button, then the reveal
      /grading/<slabId>        one slab large, guard controls, crack and sell
      /grading/<slabId>/auto   auto-regrade setup, /grading/auto/<runId> the run (js/grading-auto.js)
+     /grading/auto/bulk[/<id>] bulk auto-regrade: pick many slabs, then the results (js/grading-bulk.js)
 
    deps: { root, api, getSave, applySave, cardFace, findCard, loadSetData, inspect,
            toast, navigate, coinTag, user?, signIn? } */
@@ -37,11 +38,12 @@ import { gateLock, gateNoticeHTML, gateRefusal, roomLine } from "./gate-notice.j
 import { esc, coins, coinTag as defaultCoinTag } from "./battle-kit.js";
 import { ALL_SETS, sellValue } from "./catalog.js";
 import { COIN_I as COIN_IMG } from "./money.js?v=4";
-import { initAutoRegrade } from "./grading-auto.js?v=3";
+import { initAutoRegrade } from "./grading-auto.js?v=4";
+import { initBulkRegrade } from "./grading-bulk.js?v=1";
 import { slabViewerHTML, attachSlabViewers, flipSlab, openSlabFullscreen } from "./slab-viewer.js?v=2";
 
 /** The paths this page answers. app.js uses it to route and to allow navigate(). */
-export const GRADING_ROUTE = /^\/grading(?:\/send(?:\/([a-zA-Z0-9-]{1,60}))?|\/graded|\/guards|\/(\d{1,12})(\/auto)?|\/auto\/(\d{1,12}))?$/;
+export const GRADING_ROUTE = /^\/grading(?:\/send(?:\/([a-zA-Z0-9-]{1,60}))?|\/graded|\/guards|\/(\d{1,12})(\/auto)?|\/auto\/(\d{1,12})|\/auto\/(bulk)(?:\/(\d{1,12}))?)?$/;
 
 /** The public cert pages: /cert to look one up, /cert/<number> for one slab. Anyone can open them, signed in or not. */
 export const CERT_ROUTE = /^\/cert(?:\/([A-Za-z0-9-]{1,20}))?$/i;
@@ -278,7 +280,7 @@ export function initGrading(deps) {
       if (err?.status === 401) data.signedOut = true;
       else if (!data.loaded) toast(err?.message || "Couldn't load your slabs.");
     }
-    if (visible && (stage === "form" || route.kind !== "send") && !auto.busy()) render();
+    if (visible && (stage === "form" || route.kind !== "send") && !autoBusy()) render();
   }
 
   async function post(path, body) {
@@ -743,6 +745,7 @@ export function initGrading(deps) {
             </div>
             <div class="gd-graded-tools">
               <span class="gd-words" role="group" aria-label="Sort">${GRADED_SORTS.map(([id, label]) => `<button type="button" data-gd-gsort="${id}" class="rt-word ${gradedSort === id ? "on" : ""}" aria-pressed="${gradedSort === id}">${label}</button>`).join("")}</span>
+              <a class="ghost sm gd-bulk-link" href="/grading/auto/bulk" data-gd-link>Bulk auto-regrade</a>
             </div>
             ${shelfHTML(slabs)}`
           : data.loaded
@@ -1610,6 +1613,28 @@ export function initGrading(deps) {
     errorLine,
     refresh: () => refresh(),
   });
+  // Bulk auto-regrade (js/grading-bulk.js) draws /grading/auto/bulk and /grading/auto/bulk/<id>.
+  const bulkAuto = initBulkRegrade({
+    root,
+    api: deps.api,
+    post,
+    isVisible: () => visible,
+    slabs: () => sortedSlabs("value"),
+    findCard: (id) => deps.findCard(id),
+    bandOfCard: (id) => bandFor(setOfCard(id)),
+    ensureSlabCards,
+    gradePlate,
+    back,
+    coinTag,
+    coinsNow,
+    fine,
+    confirmSheet,
+    navigate,
+    toast,
+    errorLine,
+    refresh: () => refresh(),
+  });
+  const autoBusy = () => auto.busy() || bulkAuto.busy();
 
   // ---- Events -----------------------------------------------------------------
   root.addEventListener("click", async (e) => {
@@ -1625,6 +1650,7 @@ export function initGrading(deps) {
       navigate(href);
       return;
     }
+    if (route.kind.startsWith("bulk") && bulkAuto.click(t)) return;
     if (route.kind.startsWith("auto") && auto.click(t)) return;
     const flip = t.closest("[data-sv-flip]");
     if (flip) {
@@ -1779,8 +1805,14 @@ export function initGrading(deps) {
     navigate(`/cert/${cert}`);
   });
 
+  // A checkbox's "change" covers browsers that don't send "input" for it; the bulk page's handler reads .checked, so twice is harmless.
+  root.addEventListener("change", (e) => {
+    if (route.kind.startsWith("bulk") && e.target.matches?.('input[type="checkbox"]')) bulkAuto.input(e.target);
+  });
+
   root.addEventListener("input", (e) => {
     if (e.target.matches?.("[data-gd-cert-form] input")) e.target.setCustomValidity("");
+    if (route.kind.startsWith("bulk") && bulkAuto.input(e.target)) return;
     if (route.kind.startsWith("auto") && auto.input(e.target)) return;
     const search = e.target.closest?.("[data-gd-search]");
     if (!search) return;
@@ -1797,7 +1829,7 @@ export function initGrading(deps) {
   function render() {
     const gen = ++renderGen;
     const job =
-      route.kind === "auto-setup" || route.kind === "auto-run" ? auto.paint() : route.kind === "slab" ? paintSlab() : route.kind === "cert" ? paintCert() : route.kind === "guards" ? paintShop() : route.kind === "graded" ? paintGraded() : route.kind === "send" ? (route.cardId ? paintSend() : paintPicker()) : paintLanding();
+      route.kind === "bulk-setup" || route.kind === "bulk-run" ? bulkAuto.paint() : route.kind === "auto-setup" || route.kind === "auto-run" ? auto.paint() : route.kind === "slab" ? paintSlab() : route.kind === "cert" ? paintCert() : route.kind === "guards" ? paintShop() : route.kind === "graded" ? paintGraded() : route.kind === "send" ? (route.cardId ? paintSend() : paintPicker()) : paintLanding();
     const mark = picked;
     picked = null;
     if (mark) job.then(() => { if (gen === renderGen) root.querySelector(mark)?.classList.add("is-pick"); }, () => {});
@@ -1814,6 +1846,8 @@ export function initGrading(deps) {
     const c = clean.match(CERT_ROUTE);
     const next = c
       ? { kind: "cert", slabId: 0, cardId: "", cert: c[1] || "" }
+      : m?.[5]
+      ? m[6] ? { kind: "bulk-run", slabId: 0, bulkId: Number(m[6]), cardId: "" } : { kind: "bulk-setup", slabId: 0, cardId: "" }
       : m?.[4]
       ? { kind: "auto-run", slabId: 0, runId: Number(m[4]), cardId: "" }
       : m?.[2] && m?.[3]
@@ -1832,6 +1866,9 @@ export function initGrading(deps) {
     // The reveal keeps the screen even if the app repaints the same path.
     if (wasVisible && route.kind === "send" && next.kind === "send" && route.cardId === next.cardId && route.cardId && stage !== "form") return;
     if (route.kind.startsWith("auto") && (!wasVisible || !next.kind.startsWith("auto") || next.kind === "auto-setup")) auto.hide();
+    if (route.kind.startsWith("bulk") && (!wasVisible || !next.kind.startsWith("bulk") || next.kind === "bulk-setup")) bulkAuto.hide();
+    if (next.kind === "bulk-run") bulkAuto.show({ kind: "run", bulkId: next.bulkId });
+    else if (next.kind === "bulk-setup") bulkAuto.show({ kind: "setup" });
     if (next.kind === "auto-run") auto.show({ kind: "run", runId: next.runId });
     else if (next.kind === "auto-setup") auto.show({ kind: "setup", slabId: next.slabId });
     route = next;
@@ -1859,6 +1896,7 @@ export function initGrading(deps) {
   function hide() {
     visible = false;
     auto.hide();
+    bulkAuto.hide();
     refreshToken++;
     observer?.disconnect();
     observer = null;
