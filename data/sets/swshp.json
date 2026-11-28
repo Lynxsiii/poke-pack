@@ -919,7 +919,8 @@
         "swshp261",
         "swshp262"
       ],
-      "note": "Pack mix approximate: the real split isn't documented."
+      "note": "Pack mix approximate: the real split isn't documented.",
+      "imageVersion": 2
     }
   ]
 }
