@@ -8,6 +8,17 @@
     "summary": "Pokémon GO and Detective Pikachu, plus one wrapper each in Prismatic Evolutions (Eevee), Sword & Shield (Lapras), Team Up (Gengar & Mimikyu) and Cosmic Eclipse (Blastoise & Piplup), now use full-size official art."
   },
   {
+    "id": "2026-11-28-tall-grass-removed",
+    "date": "2026-11-28",
+    "kind": "better",
+    "title": "Tall Grass has left the beta games",
+    "summary": "The Tall Grass Voltorb game is gone from the casino. Mystery Tins stay.",
+    "items": [
+      "Tall Grass is no longer in Beta testing or on the Fairness page's odds list, and old links to it open the Beta page.",
+      "Your past patches and coins are unchanged, and you can still check old rounds on the Fairness page. If a patch was open when it was taken down, it was cashed out at what it had earned, or your stake came back."
+    ]
+  },
+  {
     "id": "2026-11-28-sharp-packs-every-era",
     "date": "2026-11-28",
     "kind": "better",
