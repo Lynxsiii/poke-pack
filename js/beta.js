@@ -386,7 +386,7 @@ function tinsPage(ctx, root) {
         watcher?.disconnect();
         lightFaces(t.cards.slice(0, TIN_CHASE));
         // The rest of the tin arrives once and fills the list in place.
-        if (t.full === false) fill(t).then(() => { const el = viewId === t.id && root.querySelector("[data-all]"); if (el && t.full !== false) el.innerHTML = allHTML(t); });
+        if (t.full === false) fill(t).then(() => { const el = viewId === t.id && root.querySelector("[data-all]"); if (el) el.innerHTML = t.full !== false ? allHTML(t) : `<p class="rt-empty bz-note">The full list did not load. Refresh to see every card and its odds.</p>`; });
       } else lightShelf();
     }
     const paintView = () => {
@@ -405,17 +405,27 @@ function tinsPage(ctx, root) {
       paintView();
       const box = root.querySelector(".bz-stage");
       box?.scrollIntoView?.({ block: "start", behavior: moving ? "smooth" : "auto" });
-      const pick = () => { let u = Math.random(); for (const c of tin.cards) { if (u < c.odds) return c; u -= c.odds; } return tin.cards[tin.cards.length - 1]; };
+      /* Filler only: the card you land on comes from the server. Weighted by the cards' real odds over the whole tin
+         (scaled to what this page holds, so a short list still spins through all of it and never piles onto its last
+         card), and never the same card twice in a row while the tin has another to show. */
+      const pool = tin.cards.some((c) => c.odds > 0) ? tin.cards.filter((c) => c.odds > 0) : tin.cards;
+      const sum = pool.reduce((s, c) => s + c.odds, 0);
+      const draw = () => { let u = Math.random() * sum; for (const c of pool) { if (u < c.odds) return c; u -= c.odds; } return pool[Math.floor(Math.random() * pool.length)]; };
+      const pick = (prev) => { let c = draw(); for (let i = 0; i < 8 && prev && c.id === prev.id && c.grade === prev.grade; i++) c = draw(); return c; };
+      const stripOf = (n) => { const out = []; for (let i = 0; i < n; i++) out.push(pick(out[i - 1])); return out; };
       // The real faces load while the reels turn (they are only needed where each one lands).
       const lit = lightFaces(cards);
       // Every reel starts together; each stops a beat after the one above it.
       const reels = [...root.querySelectorAll(".bz-reel")].map((reel, n) => {
         const card = cards[n];
-        const strip = Array.from({ length: 36 }, pick);
+        const strip = stripOf(36);
         // A chase card or two always goes by, so the spin shows what the tin holds.
         strip[9] = tin.cards[Math.floor(Math.random() * Math.min(3, tin.cards.length))];
         strip[31] = tin.cards[Math.floor(Math.random() * Math.min(TIN_CHASE, tin.cards.length))];
         strip[30] = card;
+        // Nothing next to your card is the same card.
+        const same = (c) => c.id === card.id && c.grade === card.grade;
+        for (const i of [29, 31]) for (let k = 0; k < 8 && same(strip[i]); k++) strip[i] = pick(card);
         reel.innerHTML = strip.map((c, i) => `<span class="bz-reel-card${i === 30 ? " is-won" : ""}"><img src="${esc(c.image)}" alt="" decoding="async" />${c.grade ? `<i class="bz-grade" data-g="${c.grade}">${c.grade}</i>` : ""}</span>`).join("");
         return { reel, card, item: reel.children[30], n };
       });
