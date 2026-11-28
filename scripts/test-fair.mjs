@@ -11,7 +11,7 @@ import {
   sha256, hmacSha256, toHex, hashSeed, fairStream, cleanClientSeed, gameClientSeed,
   flipWinner, jackpotTicket, jackpotSeat, upgradeRoll, grassBoard, tinPicks,
 } from '../js/fair.js';
-import { GAME_ODDS, grassTable } from '../js/fair-odds.js';
+import { GAME_ODDS } from '../js/fair-odds.js';
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -64,8 +64,7 @@ eq(cleanClientSeed(' lucky-7 '), 'lucky-7');
 eq(cleanClientSeed('has space'), null);
 eq(cleanClientSeed('x'.repeat(65)), null);
 eq(cleanClientSeed(''), null);
-ok(GAME_ODDS.length === 7 && GAME_ODDS.every((g) => g.name && g.how && g.payback), 'every game has odds text');
-ok(grassTable(3).every((r) => r.mult * r.chance <= 0.95 + 1e-9), 'Tall Grass never pays over 95%');
+ok(GAME_ODDS.length === 6 && !GAME_ODDS.some((g) => g.key === 'grass') && GAME_ODDS.every((g) => g.name && g.how && g.payback), 'every game has odds text');
 
 // ---- The Worker -----------------------------------------------------------------------------
 const db = new DatabaseSync(':memory:');
@@ -110,17 +109,25 @@ eq(f.seed.nonce, 0);
 ok(!JSON.stringify(f).includes(db.prepare('SELECT server_seed FROM fair_seeds WHERE user_id = ?').get(me.id).server_seed), 'the active server seed is never sent');
 const firstHash = f.seed.serverHash; const firstNext = f.seed.nextHash; const firstClient = f.seed.clientSeed;
 
-// A Tall Grass patch: nonce 0, logged with its board; the seed can't rotate while it is open.
-const g = await call('/api/casino/beta/grass/start', 'POST', { stake: 5, mines: 3, requestId: rid() }, me.sid);
-eq(g.status, 200, JSON.stringify(g.body));
-const runId = g.body.run.id;
-const board = JSON.parse(db.prepare('SELECT data FROM beta_runs WHERE id = ?').get(runId).data).board;
+// Tall Grass was removed (2026-11-28), but a patch from before still replays: made here the way the old game logged it (nonce 0, with its board).
+const seedRow = db.prepare('SELECT * FROM fair_seeds WHERE user_id = ?').get(me.id);
+const board = grassBoard(fairStream(seedRow.server_seed, seedRow.client_seed, 0), 25, 3);
+const legacy = (id, stake) => db.prepare("INSERT INTO beta_runs (id, user_id, game, request_id, stake, state, data, mult, payout, created_at) VALUES (?, ?, 'grass', ?, ?, 'open', ?, 0, 0, ?)")
+  .run(id, me.id, rid(), stake, JSON.stringify({ mines: 3, board, open: [] }), Date.now());
+await call('/api/casino/beta', 'GET', null, me.sid); // makes the beta tables
+legacy('old-grass-1', 500);
+db.prepare("INSERT INTO fair_rolls (user_id, game, ref, server_hash, client_seed, nonce, params, result, created_at) VALUES (?, 'grass', 'old-grass-1', ?, ?, 0, ?, ?, ?)")
+  .run(me.id, seedRow.server_hash, seedRow.client_seed, JSON.stringify({ mines: 3 }), JSON.stringify({ board }), Date.now());
+db.prepare('UPDATE fair_seeds SET nonce = 1 WHERE user_id = ?').run(me.id);
+db.prepare('UPDATE profiles SET coins = 995 WHERE user_id = ?').run(me.id);
+eq((await call('/api/casino/beta/grass/start', 'POST', { stake: 5, mines: 3, requestId: rid() }, me.sid)).status, 410, 'no new patches');
 f = (await call('/api/fair', 'GET', null, me.sid)).body;
 eq(f.seed.nonce, 1, 'one bet, one nonce');
 eq(f.rolls[0].game, 'grass'); eq(f.rolls[0].nonce, 0); eq(f.rolls[0].result.board, board); eq(f.rolls[0].serverSeed, null, 'not revealed yet');
-eq((await call('/api/fair/rotate', 'POST', { clientSeed: 'mine' }, me.sid)).status, 409, 'no rotating with a patch open');
-// Step on a Voltorb to close it.
-await call('/api/casino/beta/grass/tap', 'POST', { id: runId, tile: board[0] }, me.sid);
+// The patch left open is paid out on the player's next beta call: no clear tile yet, so the stake comes back.
+await call('/api/casino/beta', 'GET', null, me.sid);
+eq(db.prepare("SELECT state FROM beta_runs WHERE id = 'old-grass-1'").get().state, 'cashed');
+eq(db.prepare('SELECT coins FROM profiles WHERE user_id = ?').get(me.id).coins, 1000, 'the stake came back');
 
 // Mystery Tins: two at once is one nonce, one draw each.
 const tinList = (await call('/api/casino/beta/tins', 'GET', null, me.sid)).body.tins;
@@ -140,10 +147,16 @@ if (tinList?.length) {
   db.prepare('UPDATE profiles SET coins = 1000 WHERE user_id = ?').run(me.id);
 }
 
+// A patch still open when the player rotates their seed is cashed out first, so the seed can be revealed.
+legacy('old-grass-2', 500);
+db.prepare('UPDATE profiles SET coins = 995 WHERE user_id = ?').run(me.id);
+
 // Rotate: the old seed is revealed, matches its hash, and replays every bet; the next hash moves in.
 eq((await call('/api/fair/rotate', 'POST', { clientSeed: 'has space' }, me.sid)).status, 400);
 const rot = await call('/api/fair/rotate', 'POST', { clientSeed: 'lucky-7' }, me.sid);
 eq(rot.status, 200, JSON.stringify(rot.body));
+eq(db.prepare("SELECT state FROM beta_runs WHERE id = 'old-grass-2'").get().state, 'cashed', 'rotating cashed the open patch');
+eq(db.prepare('SELECT coins FROM profiles WHERE user_id = ?').get(me.id).coins, 1000, 'its stake came back');
 eq(hashSeed(rot.body.revealed.serverSeed), firstHash, 'the revealed seed is the one that was hashed');
 eq(rot.body.revealed.clientSeed, firstClient);
 eq(rot.body.seed.serverHash, firstNext, 'the next seed moves in');

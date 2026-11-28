@@ -1,13 +1,13 @@
 import { PLAYABLE_SETS, ALL_SETS, sellValue } from '../js/catalog.js';
 import {
-  BETA_RULES, BETA_ADMINS, stakeCents, payoutCents, GRASS, grassMultiplier,
+  BETA_RULES, BETA_ADMINS, stakeCents, payoutCents, grassMultiplier,
   TINS, TIN_MAX_OPEN, TIN_MAX_LEAN, tinTier, tinWeight, tinReturn, tinLean, tinPrice, isPieceCard,
 } from '../js/beta-rules.js';
 import { GRADING_LIMITS, bandFor, gradedValueOf } from '../js/grading-rules.js';
 import { ensureGradingSchema } from './grading.js';
 import { gateResponse } from './gates.js';
 import { takeRoll } from './fair.js';
-import { grassBoard, tinPicks } from '../js/fair.js';
+import { tinPicks } from '../js/fair.js';
 
 /* BETA TESTING (/api/casino/beta/...): invite codes, the tester flag, and the games against the house.
 
@@ -154,79 +154,16 @@ const respond = async (helpers, env, user, extra) => {
   return helpers.json({ ...extra, save, coins: save?.coins, serverNow: Date.now() });
 };
 
-// ---- Tall Grass ------------------------------------------------------------------------
-export function viewGrass(row, reveal = false) {
-  if (!row) return null;
-  const d = parse(row.data) || {};
-  const done = row.state !== 'open';
-  const safe = (d.open || []).length;
-  return { id: row.id, game: 'grass', state: row.state, stake: coins(row.stake), mines: d.mines, open: d.open || [], hit: d.hit ?? null,
-    voltorb: done || reveal ? d.board : null, mult: done ? row.mult : grassMultiplier(d.mines, safe),
-    next: done ? null : grassMultiplier(d.mines, safe + 1), payout: coins(row.payout), createdAt: row.created_at };
-}
-async function grass(env, helpers, user, action, body, method) {
-  if (method === 'GET') {
-    const open = await env.DB.prepare("SELECT * FROM beta_runs WHERE user_id = ? AND game = 'grass' AND state = 'open' ORDER BY created_at DESC LIMIT 1").bind(user.id).first();
-    return helpers.json({ run: viewGrass(open), recent: (await recent(env, user.id, 'grass')).map((r) => viewGrass(r)), serverNow: Date.now() });
-  }
-  const gate = await mayPlay(env, helpers, user);
-  if (gate) return gate;
-  const now = Date.now();
-  if (action === 'start') {
-    const mines = Number(body?.mines);
-    if (!Number.isInteger(mines) || mines < GRASS.minMines || mines > GRASS.maxMines) error(`Pick ${GRASS.minMines} to ${GRASS.maxMines} Voltorb.`);
-    const open = await env.DB.prepare("SELECT 1 FROM beta_runs WHERE user_id = ? AND game = 'grass' AND state = 'open'").bind(user.id).first();
-    if (open) error('Finish the patch you are in first.', 409);
-    const stake = await readStake(body);
-    const requestId = readRequestId(body);
-    const again = await byRequest(env, user.id, requestId);
-    if (again) return respond(helpers, env, user, { run: viewGrass(again) });
-    // The board is the next nonce of the player's seeds (worker/fair.js), drawn before the first tap.
-    const fair = await takeRoll(env, user.id);
-    const board = grassBoard(fair.stream, GRASS.tiles, mines);
-    const row = await startRun(env, helpers, user, 'grass', requestId, stake, { mines, board, open: [] }, {
-      extra: (id) => [fair.log('grass', id, { mines }, { board }, Date.now(), { sql: 'EXISTS(SELECT 1 FROM beta_runs WHERE id = ?)', args: [id] })] });
-    return respond(helpers, env, user, { run: viewGrass(row) });
-  }
-  const run = await getRun(env, String(body?.id || ''), user.id);
-  if (!run || run.game !== 'grass') error('Run not found.', 404);
-  if (run.state !== 'open') return respond(helpers, env, user, { run: viewGrass(run) });
-  const d = parse(run.data);
-  if (action === 'tap') {
-    const tile = Number(body?.tile);
-    if (!Number.isInteger(tile) || tile < 0 || tile >= GRASS.tiles) error('Pick a tile.');
-    if (d.open.includes(tile)) return respond(helpers, env, user, { run: viewGrass(run) });
-    if (d.board.includes(tile)) {
-      const data = JSON.stringify({ ...d, hit: tile });
-      await env.DB.prepare("UPDATE beta_runs SET state = 'lost', data = ?, mult = 0, ended_at = ? WHERE id = ? AND state = 'open' AND data = ?").bind(data, now, run.id, run.data).run();
-    } else {
-      const open = [...d.open, tile];
-      const data = JSON.stringify({ ...d, open });
-      const mult = grassMultiplier(d.mines, open.length);
-      const pay = payoutCents(run.stake, mult);
-      // The last clear tile, or the cap, cashes out on its own.
-      if (open.length === GRASS.tiles - d.mines || pay >= BETA_RULES.maxWin * 100) await env.DB.batch(cashOut(env, run, 'cashed', pay, mult, data, now));
-      else await env.DB.prepare("UPDATE beta_runs SET data = ? WHERE id = ? AND state = 'open' AND data = ?").bind(data, run.id, run.data).run();
-    }
-    return respond(helpers, env, user, { run: viewGrass(await getRun(env, run.id, user.id)) });
-  }
-  if (action === 'cash') {
-    if (!d.open.length) error('Clear at least one tile first.');
-    const mult = grassMultiplier(d.mines, d.open.length);
-    await env.DB.batch(cashOut(env, run, 'cashed', payoutCents(run.stake, mult), mult, run.data, now));
-    return respond(helpers, env, user, { run: viewGrass(await getRun(env, run.id, user.id)) });
-  }
-  error('Not found.', 404);
-}
-
 // ---- Retired games --------------------------------------------------------------------------
-/* Higher or Lower and Poké Ball Drop were removed on 2026-11-26 (Noah). A drop settled in one call, but a Higher or
-   Lower run could be left open with a stake in it: the next time its player calls the beta, it is cashed out at the
-   multiplier it had reached (1x before the first right guess, so at least the stake comes back). */
-async function settleRetired(env, user) {
-  const { results } = await env.DB.prepare("SELECT * FROM beta_runs WHERE user_id = ? AND game = 'higher' AND state = 'open'").bind(user.id).all();
+/* Higher or Lower and Poké Ball Drop were removed on 2026-11-26 and Tall Grass on 2026-11-28 (Noah). A drop settled in
+   one call, but a Higher or Lower run or a Tall Grass patch could be left open with a stake in it: the next time its
+   player calls the beta (or tries to change their fairness seed), it is cashed out at the multiplier it had reached
+   (1x before the first right guess or clear tile, so at least the stake comes back). The runs stay in beta_runs. */
+export async function settleRetired(env, user) {
+  const { results } = await env.DB.prepare("SELECT * FROM beta_runs WHERE user_id = ? AND game IN ('higher', 'grass') AND state = 'open'").bind(user.id).all();
   for (const run of results || []) {
-    const mult = Math.max(1, Number(parse(run.data)?.mult) || 1);
+    const d = parse(run.data);
+    const mult = run.game === 'grass' ? grassMultiplier(d?.mines, (d?.open || []).length) : Math.max(1, Number(d?.mult) || 1);
     await env.DB.batch(cashOut(env, run, 'cashed', payoutCents(run.stake, mult), mult, run.data, Date.now()));
   }
 }
@@ -394,7 +331,7 @@ function settleRound(env, r) {
 }
 
 // ---- Router ------------------------------------------------------------------------------
-const GAMES = { grass, tins };
+const GAMES = { tins };
 export async function handleBeta(path, method, request, env, helpers) {
   const m = path.match(/^\/api\/casino\/beta(?:\/([a-z]+))?(?:\/([a-z]+))?$/);
   if (!m) return helpers.json({ error: 'Not found.' }, 404);
@@ -424,6 +361,7 @@ export async function handleBeta(path, method, request, env, helpers) {
     await settleRetired(env, user);
     await closeRocket(env);
     if (part === 'rocket') error('Rayquaza has been taken down.', 410);
+    if (part === 'grass') error('Tall Grass has been taken down.', 410);
     if (!part) {
       if (method !== 'GET') error('Not found.', 404);
       return helpers.json({ member: isMember(user), admin, codes: admin ? await listCodes(env) : null, rules: BETA_RULES, serverNow: Date.now() });
