@@ -72,17 +72,18 @@ export async function gearSummary(env, userId) {
 
 async function readSummary(env, userId) {
   await ensureGearSchema(env);
-  const rows =
-    (
-      await env.DB.prepare(
-        "SELECT kind, item_id, qty, last_at FROM user_gear WHERE user_id = ? AND qty > 0 ORDER BY last_at DESC, item_id"
-      )
-        .bind(userId)
-        .all()
-    ).results || [];
-  const equipped = await env.DB.prepare("SELECT sleeve, coin FROM gear_equipped WHERE user_id = ?")
-    .bind(userId)
-    .first();
+  // Both reads at once: each is a database round trip, and this runs on every save.
+  const [listed, equipped] = await Promise.all([
+    env.DB.prepare(
+      "SELECT kind, item_id, qty, last_at FROM user_gear WHERE user_id = ? AND qty > 0 ORDER BY last_at DESC, item_id"
+    )
+      .bind(userId)
+      .all(),
+    env.DB.prepare("SELECT sleeve, coin FROM gear_equipped WHERE user_id = ?")
+      .bind(userId)
+      .first(),
+  ]);
+  const rows = listed.results || [];
   const raw = { sleeves: {}, coins: {}, guards: {}, equipped: { sleeve: equipped?.sleeve || null, coin: equipped?.coin || null }, recent: [] };
   for (const row of rows) {
     raw[row.kind === "sleeve" ? "sleeves" : row.kind === "guard" ? "guards" : "coins"][row.item_id] = row.qty;

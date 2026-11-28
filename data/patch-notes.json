@@ -1,5 +1,20 @@
 [
   {
+    "id": "2026-11-28-faster-everywhere",
+    "date": "2026-11-28",
+    "kind": "better",
+    "big": 2,
+    "title": "Packs, tins, selling and grading answer faster",
+    "summary": "The server now does its work side by side instead of one step at a time, so every rip, sale and grade comes back in about half the time.",
+    "items": [
+      "Opening a pack or a box waits on 8 trips to the database instead of 17, and the pack shows before the shop behind it redraws.",
+      "Sell bulk sells the whole pile in one go instead of one card at a time: about 0.3 seconds instead of 5 for ten cards.",
+      "Mystery tins start spinning the moment the server answers, and the card art loads while the reel turns.",
+      "Auto-regrade takes about half as long between each set of ten tries.",
+      "Odds, prices and payouts are exactly the same."
+    ]
+  },
+  {
     "id": "2026-11-28-mystery-tins-rebuilt",
     "date": "2026-11-28",
     "kind": "new",

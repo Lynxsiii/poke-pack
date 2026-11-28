@@ -279,11 +279,8 @@ async function tins(env, helpers, user, action, body, method, request) {
   const count = body?.count == null ? 1 : Number(body.count);
   if (!Number.isInteger(count) || count < 1 || count > TIN_MAX_OPEN) error(`Open between 1 and ${TIN_MAX_OPEN} tins at a time.`);
   const ids = Array.from({ length: count }, (_, i) => (i ? `${requestId}-${i}` : requestId));
-  const mine = async () => {
-    const rows = [];
-    for (const id of ids) { const row = await byRequest(env, user.id, id); if (row) rows.push(row); }
-    return rows;
-  };
+  // Each tin's row, looked up side by side (one round trip, not one per tin), in tin order.
+  const mine = async () => (await Promise.all(ids.map((id) => byRequest(env, user.id, id)))).filter(Boolean);
   let rows = await mine();
   if (!rows.length && tin.slab) {
     // A slab tin fills the player's case, which holds so many.
