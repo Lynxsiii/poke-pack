@@ -41,7 +41,6 @@
     "id": "2026-11-28-mega-jp-set-codes",
     "date": "2026-11-28",
     "kind": "fix",
-    "big": 1,
     "title": "Set codes on the Mega Japanese sets",
     "summary": "Mega Brave (M1L), Mega Symphonia (M1S), Inferno X (M2) and Nihil Zero (M3) were missing their set code badge and logo on the Packs page. They now show them like every other set."
   },
@@ -90,6 +89,7 @@
   {
     "id": "2026-11-28-phone-profile-bar",
     "date": "2026-11-28",
+    "kind": "better",
     "title": "Your profile moved to the bottom bar on phones",
     "summary": "Your picture now sits in the middle of the bottom bar, in reach of your thumb.",
     "items": [
@@ -101,6 +101,7 @@
   {
     "id": "2026-11-28-phone-layout-three",
     "date": "2026-11-28",
+    "kind": "better",
     "title": "Sleeves, coins and the lounge on phones",
     "summary": "Two more screens rearranged for phones.",
     "items": [

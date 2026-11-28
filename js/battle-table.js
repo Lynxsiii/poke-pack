@@ -6,6 +6,7 @@
    (.tb-stage) belongs to the reveal engine (js/battle-reveal.js). The server
    owns every pull and the clock: a round appears in `battle.rounds` only once
    the server has revealed it, and its animation plays until the next one is due. */
+import { smallSrc } from "./thumbs.js";
 import { api } from "./api.js";
 import { tintFrom } from "./fx.js";
 import { createReveal } from "./battle-reveal.js";
@@ -19,7 +20,7 @@ import { mountWinnings, winningsSlot } from "./casino-winnings.js";
 const MODE_NAME = { standard: "Standard", crazy: "Crazy", shared: "Shared" };
 const SCORED_BY = { total: "total value", last: "the last round", best: "best single card" };
 const uuid = () => globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-const smallImage = (card) => card?.imageSmall || String(card?.image || "").replace(/(\.\w+)$/, "-sm$1");
+const smallImage = (card) => smallSrc({ image: card?.image, imageSmall: card?.imageSmall || String(card?.image || "").replace(/(\.\w+)$/, "-sm$1") });
 const cents = (v) => Math.round(Number(v || 0) * 100);
 const plural = (n, word) => `${Number(n).toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 

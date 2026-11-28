@@ -9,7 +9,7 @@
 import { PLAYABLE_SETS, isBoosterSet } from "./catalog.js";
 import { ach, fmt } from "./achievement-kit.js";
 import { boosterSetsInEra, CROWN_ERAS, ERA_NAMES, eraSlug, eraTotal } from "./achievement-eras.js";
-import { crownTitle, masteryTitle } from "./titles.js";
+import { crownTitle, setMasteryTitle } from "./titles.js";
 import { CROWN_GIFTS, MASTERY_GIFTS } from "./mastery-gifts.js";
 
 const slug = eraSlug;
@@ -94,11 +94,11 @@ const rowsOf = (set) => {
       4,
       `set-${set.id}-master`,
       `${set.name} mastery`,
-      `Complete ${set.name}: own all ${fmt(total)} cards. Unlocks the ${masteryTitle(set.name)} title, an emblem, a banner${masteryGear(set.id).length ? " and the set's own gear" : ""}.`,
+      `Complete ${set.name}: own all ${fmt(total)} cards. Unlocks the ${setMasteryTitle(set)} title, an emblem, a banner${masteryGear(set.id).length ? " and the set's own gear" : ""}.`,
       total,
       (c) => c.setOwned(set.id),
       masteryCoins(total),
-      { mark: "100%", set: set.id, kind: "mastery", title: masteryTitle(set.name), reward: { gear: masteryGear(set.id) } }
+      { mark: "100%", set: set.id, kind: "mastery", title: setMasteryTitle(set), reward: { gear: masteryGear(set.id) } }
     ),
   ];
 };

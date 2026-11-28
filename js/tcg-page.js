@@ -23,6 +23,7 @@
  *   coinFaces()         { heads, tails } art of the equipped coin, or null for the house coin
  */
 
+import { smallSrc } from "./thumbs.js";
 import { ACTIVE, FORMATS, RuleError, abilityBlock, abilityOn, apply, attacksOf, canRetreat, costFor, dropBlock, conditionsOn, createGame, damageAfterTyping, defOf, energyOf, hpLeft, legalActions, markOn, marksOn, maxHp, other, retreatCost, shieldOn, stadiumBlock, toolOf, trainerBlock, unpaid, usableAttacks } from "./tcg/engine.js";
 import { ENERGY_TYPES, FREE_ENERGY, createDefs, isFreeEnergy } from "./tcg/cards.js";
 import { botAction } from "./tcg/bot.js";
@@ -148,7 +149,7 @@ export function initTcg(deps) {
   const cardOf = (id) => deps.findCard(id);
   const img = (id, big = false) => {
     const card = cardOf(id);
-    return card ? esc(big ? card.image : card.imageSmall || card.image) : "";
+    return card ? esc(big ? card.image : smallSrc(card)) : "";
   };
 
   /* ---------- small parts ---------- */

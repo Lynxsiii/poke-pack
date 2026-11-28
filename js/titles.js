@@ -96,6 +96,15 @@ export function masteryTitle(setName) {
   return `${name} Master`;
 }
 
+/**
+ * A set's mastery title. A Japanese set that shares an English set's name (Black Bolt)
+ * says "JP", so no two titles share a name (titles are looked up by name).
+ */
+export function setMasteryTitle(set) {
+  const shared = set?.lang && PLAYABLE_SETS.some((other) => other !== set && !other.lang && other.name === set.name);
+  return masteryTitle(shared ? `${set.name} JP` : set?.name);
+}
+
 /** The title an era crown pays: "<Era> Champion", cut to fit like masteryTitle. */
 export function crownTitle(era) {
   let name = String(era || "").trim();
@@ -120,7 +129,7 @@ for (const era of CROWN_ERAS) {
 for (const set of PLAYABLE_SETS) {
   AWARD_TITLES.push({
     id: `master-${set.id}`,
-    name: masteryTitle(set.name),
+    name: setMasteryTitle(set),
     ach: `set-${set.id}-master`,
     note: isBoosterSet(set) ? `Complete every card in ${set.name}.` : `Earned by completing ${set.name} before its mastery was retired.`,
     ...(isBoosterSet(set) ? {} : { legacy: true }),

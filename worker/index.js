@@ -377,6 +377,9 @@ export async function handleApi(request, env, url) {
     await ensureTermsSchema(env);
     return me(request, env);
   }
+  if (path === "/api/me/worth" && method === "PUT") {
+    return putWorth(request, env);
+  }
   if (path === "/api/me" && method === "PATCH") {
     await ensureSocialSchema(env);
     await ensureAchievementSchema(env);
@@ -659,6 +662,20 @@ async function me(request, env) {
   // Test mode looks like the real account on the owner's own screen.
   if (auth.user.testOf && user && typeof user === "object") user.handle = auth.user.realHandle;
   return json({ user, save });
+}
+
+/** The worth chart's samples alone: the same rows PATCH /api/me keeps, without re-saving the profile or sending the save back. */
+async function putWorth(request, env) {
+  const auth = await requireUser(request, env);
+  if (auth.response) return auth.response;
+  const body = await readJson(request);
+  if (!Array.isArray(body?.worthLog)) return json({ error: "Expected worthLog." }, 400);
+  const worthLog = body.worthLog
+    .filter((row) => Array.isArray(row) && row.length >= 2)
+    .slice(-200)
+    .map((row) => [Number(row[0]) || 0, money(row[1])]);
+  await env.DB.prepare("UPDATE profiles SET worth_log = ? WHERE user_id = ?").bind(JSON.stringify(worthLog), auth.user.id).run();
+  return json({ ok: true });
 }
 
 async function patchMe(request, env) {

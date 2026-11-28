@@ -22,6 +22,7 @@
  * cross-origin canvas is tainted and cannot be read); the type colour stands in.
  * Call it only when a look uses "cards" (colour or tint); it does nothing else.
  */
+import { smallSrc } from "./thumbs.js";
 import { hexToHsl, hslToHex, rgbToHex } from "./card-accent.js";
 
 const cache = new Map(); // card id -> hex, or null when this card could not be read
@@ -93,7 +94,7 @@ function sampleOne(card) {
   if (!id) return Promise.resolve(null);
   if (cache.has(id)) return Promise.resolve(cache.get(id));
   if (pending.has(id)) return pending.get(id);
-  const src = card.imageSmall || card.image;
+  const src = smallSrc(card);
   const job = (async () => {
     let hex = null;
     try {
