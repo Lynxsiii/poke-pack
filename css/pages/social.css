@@ -15,8 +15,9 @@
 }
 /* Online: a small green dot and the word. Green only ever means live. */
 .live-dot {
-  display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%;
-  background: var(--hp); box-shadow: 0 0 0 1.5px var(--k); vertical-align: 1px;
+  display: inline-block; flex: none; box-sizing: border-box; width: 11px; height: 11px; margin-right: 3.5px; border-radius: 50%;
+  background: var(--hp); vertical-align: 0; /* the ring is a border, inside the box: a status line clips its overflow, so a shadow lost its left edge */
+  border: 1.5px solid var(--k);
 }
 .live-word { color: #17803a; font-style: normal; font-weight: 800; }
 /* The picture on the slanted ink label at the start of a row. */
@@ -286,7 +287,7 @@
   .hub-lounge .online-chip { position: relative; flex: none; flex-direction: column; gap: 5px; width: 66px; min-height: 0; padding: 4px 2px; font-size: 12.5px; text-align: center; }
   .hub-lounge .online-chip > span:not([class]) { width: 100%; }
   .hub-lounge .online-chip .user-face { width: 44px; height: 44px; }
-  .hub-lounge .online-chip .live-dot { position: absolute; top: 4px; right: 10px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--box), 0 0 0 3.5px var(--k); }
+  .hub-lounge .online-chip .live-dot { position: absolute; top: 4px; right: 10px; width: 10px; height: 10px; border: 0; box-shadow: 0 0 0 2px var(--box), 0 0 0 3.5px var(--k); }
   .hub-lounge .hub-online .lounge-head { min-height: 44px; }
   .hub-lounge .hub-online .lounge-head h3 { font-size: 17px; }
   .hub-lounge .hub-chat { height: max(360px, calc(100svh - var(--tabbar, 64px) - 372px)); scroll-margin-bottom: 12px; }

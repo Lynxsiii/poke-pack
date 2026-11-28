@@ -17,6 +17,17 @@
     ]
   },
   {
+    "id": "2026-11-28-online-dot",
+    "date": "2026-11-28",
+    "kind": "fix",
+    "big": 1,
+    "title": "The green Online dot isn't cut off any more",
+    "summary": "On friends and messages, the little dot beside \"Online\" lost its left edge. It's whole now.",
+    "items": [
+      "The ring round the dot sits inside it, so no row can trim it."
+    ]
+  },
+  {
     "id": "2026-11-28-casino-tiles",
     "date": "2026-11-28",
     "kind": "better",
