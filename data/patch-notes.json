@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-11-28-mega-jp-set-codes",
+    "date": "2026-11-28",
+    "kind": "fix",
+    "big": 1,
+    "title": "Set codes on the Mega Japanese sets",
+    "summary": "Mega Brave (M1L), Mega Symphonia (M1S), Inferno X (M2) and Nihil Zero (M3) were missing their set code badge and logo on the Packs page. They now show them like every other set."
+  },
+  {
     "id": "2026-11-28-sharp-single-packs",
     "date": "2026-11-28",
     "kind": "better",
