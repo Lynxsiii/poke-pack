@@ -1428,32 +1428,32 @@ export const DELTA_REIGN = {
       name: "Mega Rayquaza",
       cardId: "me6-84",
       tag: "The chase",
-      art: "assets/packs/me6/rayquaza.avif",
-      artFallback: "assets/packs/me6/rayquaza.png",
+      art: "assets/packs/me6/rayquaza-v2.avif",
+      artFallback: "assets/packs/me6/rayquaza-v2.png",
     },
     {
       id: "golurk",
       name: "Mega Golurk",
       cardId: "me6-47",
       tag: "Ancient guard",
-      art: "assets/packs/me6/golurk.avif",
-      artFallback: "assets/packs/me6/golurk.png",
+      art: "assets/packs/me6/golurk-v2.avif",
+      artFallback: "assets/packs/me6/golurk-v2.png",
     },
     {
       id: "malamar",
       name: "Mega Malamar",
       cardId: "me6-69",
       tag: "Overturn",
-      art: "assets/packs/me6/malamar.avif",
-      artFallback: "assets/packs/me6/malamar.png",
+      art: "assets/packs/me6/malamar-v2.avif",
+      artFallback: "assets/packs/me6/malamar-v2.png",
     },
     {
       id: "golisopod",
       name: "Mega Golisopod",
       cardId: "me6-11",
       tag: "First impression",
-      art: "assets/packs/me6/golisopod.avif",
-      artFallback: "assets/packs/me6/golisopod.png",
+      art: "assets/packs/me6/golisopod-v2.avif",
+      artFallback: "assets/packs/me6/golisopod-v2.png",
     },
   ],
 };
@@ -1483,32 +1483,32 @@ export const PITCH_BLACK = {
       name: "Darkrai",
       cardId: "me5-48",
       tag: "The chase",
-      art: "assets/packs/me5/darkrai.avif",
-      artFallback: "assets/packs/me5/darkrai.png",
+      art: "assets/packs/me5/darkrai-v2.avif",
+      artFallback: "assets/packs/me5/darkrai-v2.png",
     },
     {
       id: "chandelure",
       name: "Chandelure",
       cardId: "me5-38",
       tag: "Ghost light",
-      art: "assets/packs/me5/chandelure.avif",
-      artFallback: "assets/packs/me5/chandelure.png",
+      art: "assets/packs/me5/chandelure-v2.avif",
+      artFallback: "assets/packs/me5/chandelure-v2.png",
     },
     {
       id: "zeraora",
       name: "Zeraora",
       cardId: "me5-27",
       tag: "Wild charge",
-      art: "assets/packs/me5/zeraora.avif",
-      artFallback: "assets/packs/me5/zeraora.png",
+      art: "assets/packs/me5/zeraora-v2.avif",
+      artFallback: "assets/packs/me5/zeraora-v2.png",
     },
     {
       id: "excadrill",
       name: "Excadrill",
       cardId: "me5-65",
       tag: "Ground break",
-      art: "assets/packs/me5/excadrill.avif",
-      artFallback: "assets/packs/me5/excadrill.png",
+      art: "assets/packs/me5/excadrill-v2.avif",
+      artFallback: "assets/packs/me5/excadrill-v2.png",
     },
   ],
 };
@@ -1538,32 +1538,32 @@ export const CHAOS_RISING = {
       name: "Greninja",
       cardId: "me4-22",
       tag: "The chase",
-      art: "assets/packs/me4/greninja.avif",
-      artFallback: "assets/packs/me4/greninja.png",
+      art: "assets/packs/me4/greninja-v2.avif",
+      artFallback: "assets/packs/me4/greninja-v2.png",
     },
     {
       id: "floette",
       name: "Floette",
       cardId: "me4-35",
       tag: "Lumiose bloom",
-      art: "assets/packs/me4/floette.avif",
-      artFallback: "assets/packs/me4/floette.png",
+      art: "assets/packs/me4/floette-v2.avif",
+      artFallback: "assets/packs/me4/floette-v2.png",
     },
     {
       id: "dragalge",
       name: "Dragalge",
       cardId: "me4-65",
       tag: "Poison tide",
-      art: "assets/packs/me4/dragalge.avif",
-      artFallback: "assets/packs/me4/dragalge.png",
+      art: "assets/packs/me4/dragalge-v2.avif",
+      artFallback: "assets/packs/me4/dragalge-v2.png",
     },
     {
       id: "pyroar",
       name: "Pyroar",
       cardId: "me4-15",
       tag: "Royal roar",
-      art: "assets/packs/me4/pyroar.avif",
-      artFallback: "assets/packs/me4/pyroar.png",
+      art: "assets/packs/me4/pyroar-v2.avif",
+      artFallback: "assets/packs/me4/pyroar-v2.png",
     },
   ],
 };
@@ -1593,32 +1593,32 @@ export const PERFECT_ORDER = {
       name: "Zygarde",
       cardId: "me3-47",
       tag: "The chase",
-      art: "assets/packs/me3/zygarde.avif",
-      artFallback: "assets/packs/me3/zygarde.png",
+      art: "assets/packs/me3/zygarde-v2.avif",
+      artFallback: "assets/packs/me3/zygarde-v2.png",
     },
     {
       id: "clefable",
       name: "Clefable",
       cardId: "me3-31",
       tag: "Moonlight",
-      art: "assets/packs/me3/clefable.avif",
-      artFallback: "assets/packs/me3/clefable.png",
+      art: "assets/packs/me3/clefable-v2.avif",
+      artFallback: "assets/packs/me3/clefable-v2.png",
     },
     {
       id: "starmie",
       name: "Starmie",
       cardId: "me3-21",
       tag: "Nebula",
-      art: "assets/packs/me3/starmie.avif",
-      artFallback: "assets/packs/me3/starmie.png",
+      art: "assets/packs/me3/starmie-v2.avif",
+      artFallback: "assets/packs/me3/starmie-v2.png",
     },
     {
       id: "meowth",
       name: "Meowth",
       cardId: "me3-62",
       tag: "Street cat",
-      art: "assets/packs/me3/meowth.avif",
-      artFallback: "assets/packs/me3/meowth.png",
+      art: "assets/packs/me3/meowth-v2.avif",
+      artFallback: "assets/packs/me3/meowth-v2.png",
     },
   ],
 };
@@ -1651,8 +1651,8 @@ export const ASCENDED_HEROES = {
       name: "Dragonite",
       cardId: "me2pt5-290",
       tag: "The chase",
-      art: "assets/packs/me2pt5/pack-0.avif",
-      artFallback: "assets/packs/me2pt5/pack-0.png",
+      art: "assets/packs/me2pt5/pack-0-v2.avif",
+      artFallback: "assets/packs/me2pt5/pack-0-v2.png",
     },
   ],
 };
@@ -1682,32 +1682,32 @@ export const PHANTASMAL_FLAMES = {
       name: "Charizard X",
       cardId: "me2-125",
       tag: "The chase",
-      art: "assets/packs/me2/pack-0.avif",
-      artFallback: "assets/packs/me2/pack-0.png",
+      art: "assets/packs/me2/pack-0-v2.avif",
+      artFallback: "assets/packs/me2/pack-0-v2.png",
     },
     {
       id: "gengar",
       name: "Gengar",
       cardId: "me2-56",
       tag: "Shadow play",
-      art: "assets/packs/me2/pack-1.avif",
-      artFallback: "assets/packs/me2/pack-1.png",
+      art: "assets/packs/me2/pack-1-v2.avif",
+      artFallback: "assets/packs/me2/pack-1-v2.png",
     },
     {
       id: "heracross",
       name: "Heracross",
       cardId: "me2-108",
       tag: "Megahorn",
-      art: "assets/packs/me2/pack-2.avif",
-      artFallback: "assets/packs/me2/pack-2.png",
+      art: "assets/packs/me2/pack-2-v2.avif",
+      artFallback: "assets/packs/me2/pack-2-v2.png",
     },
     {
       id: "lopunny",
       name: "Lopunny",
       cardId: "me2-128",
       tag: "Quick step",
-      art: "assets/packs/me2/pack-3.avif",
-      artFallback: "assets/packs/me2/pack-3.png",
+      art: "assets/packs/me2/pack-3-v2.avif",
+      artFallback: "assets/packs/me2/pack-3-v2.png",
     },
   ],
 };
@@ -1737,32 +1737,32 @@ export const MEGA_EVOLUTION = {
       name: "Venusaur",
       cardId: "me1-177",
       tag: "The chase",
-      art: "assets/packs/me1/pack-3.avif",
-      artFallback: "assets/packs/me1/pack-3.png",
+      art: "assets/packs/me1/pack-3-v2.avif",
+      artFallback: "assets/packs/me1/pack-3-v2.png",
     },
     {
       id: "gardevoir",
       name: "Gardevoir",
       cardId: "me1-178",
       tag: "Moonblast",
-      art: "assets/packs/me1/pack-0.avif",
-      artFallback: "assets/packs/me1/pack-0.png",
+      art: "assets/packs/me1/pack-0-v2.avif",
+      artFallback: "assets/packs/me1/pack-0-v2.png",
     },
     {
       id: "lucario",
       name: "Lucario",
       cardId: "me1-179",
       tag: "Aura sphere",
-      art: "assets/packs/me1/pack-2.avif",
-      artFallback: "assets/packs/me1/pack-2.png",
+      art: "assets/packs/me1/pack-2-v2.avif",
+      artFallback: "assets/packs/me1/pack-2-v2.png",
     },
     {
       id: "kangaskhan",
       name: "Kangaskhan",
       cardId: "me1-182",
       tag: "Parent and child",
-      art: "assets/packs/me1/pack-1.avif",
-      artFallback: "assets/packs/me1/pack-1.png",
+      art: "assets/packs/me1/pack-1-v2.avif",
+      artFallback: "assets/packs/me1/pack-1-v2.png",
     },
   ],
 };
@@ -2186,8 +2186,8 @@ export const BLACK_BOLT = {
       name: "Zekrom",
       cardId: "zsv10pt5-166",
       tag: "The chase",
-      art: "assets/packs/zsv10pt5/zekrom.avif",
-      artFallback: "assets/packs/zsv10pt5/zekrom.png",
+      art: "assets/packs/zsv10pt5/zekrom-v2.avif",
+      artFallback: "assets/packs/zsv10pt5/zekrom-v2.png",
     },
   ],
 };
@@ -2227,8 +2227,8 @@ export const WHITE_FLARE = {
       name: "Reshiram",
       cardId: "rsv10pt5-166",
       tag: "The chase",
-      art: "assets/packs/rsv10pt5/reshiram.avif",
-      artFallback: "assets/packs/rsv10pt5/reshiram.png",
+      art: "assets/packs/rsv10pt5/reshiram-v2.avif",
+      artFallback: "assets/packs/rsv10pt5/reshiram-v2.png",
     },
   ],
 };
@@ -2263,32 +2263,32 @@ export const PARADOX_RIFT = {
       name: "Roaring Moon",
       cardId: "sv4-124",
       tag: "The chase",
-      art: "assets/packs/sv4/roaring-moon.avif",
-      artFallback: "assets/packs/sv4/roaring-moon.png",
+      art: "assets/packs/sv4/roaring-moon-v2.avif",
+      artFallback: "assets/packs/sv4/roaring-moon-v2.png",
     },
     {
       id: "iron-valiant",
       name: "Iron Valiant",
       cardId: "sv4-89",
       tag: "Future",
-      art: "assets/packs/sv4/iron-valiant.avif",
-      artFallback: "assets/packs/sv4/iron-valiant.png",
+      art: "assets/packs/sv4/iron-valiant-v2.avif",
+      artFallback: "assets/packs/sv4/iron-valiant-v2.png",
     },
     {
       id: "garchomp",
       name: "Garchomp",
       cardId: "sv4-38",
       tag: "Tera",
-      art: "assets/packs/sv4/garchomp.avif",
-      artFallback: "assets/packs/sv4/garchomp.png",
+      art: "assets/packs/sv4/garchomp-v2.avif",
+      artFallback: "assets/packs/sv4/garchomp-v2.png",
     },
     {
       id: "armarouge",
       name: "Armarouge",
       cardId: "sv4-27",
       tag: "Fire armor",
-      art: "assets/packs/sv4/armarouge.avif",
-      artFallback: "assets/packs/sv4/armarouge.png",
+      art: "assets/packs/sv4/armarouge-v2.avif",
+      artFallback: "assets/packs/sv4/armarouge-v2.png",
     },
   ],
 };
@@ -2348,8 +2348,8 @@ export const SV_151 = {
       name: "Mew",
       cardId: "sv3pt5-151",
       tag: "The original 151",
-      art: "assets/packs/sv3pt5/mew.avif",
-      artFallback: "assets/packs/sv3pt5/mew.png",
+      art: "assets/packs/sv3pt5/mew-v2.avif",
+      artFallback: "assets/packs/sv3pt5/mew-v2.png",
     },
   ],
 };
@@ -4247,7 +4247,7 @@ export const DESTINED_RIVALS = {
     { id: "ho-oh", name: "Ho-Oh", cardId: "sv10-230", tag: "Ethan" },
     { id: "mewtwo", name: "Mewtwo", cardId: "sv10-231", tag: "The chase" },
     { id: "rocket", name: "Team Rocket", cardId: "sv10-237", tag: "Rocket" },
-  ]),
+  ], 2),
 };
 
 /**
@@ -4283,7 +4283,7 @@ export const JOURNEY_TOGETHER = {
     { id: "bellibolt", name: "Bellibolt", cardId: "sv9-183", tag: "Iono" },
     { id: "clefairy", name: "Clefairy", cardId: "sv9-184", tag: "The chase" },
     { id: "zoroark", name: "Zoroark", cardId: "sv9-185", tag: "N" },
-  ]),
+  ], 2),
 };
 
 export const PRISMATIC_EVOLUTIONS = {
@@ -4350,7 +4350,7 @@ export const SURGING_SPARKS = {
     { id: "latias", name: "Latias", cardId: "sv8-239", tag: "Eon" },
     { id: "archaludon", name: "Archaludon", cardId: "sv8-241", tag: "Bridge" },
     { id: "exeggutor", name: "Exeggutor", cardId: "sv8-242", tag: "Alola" },
-  ], 2),
+  ], 3),
 };
 
 export const STELLAR_CROWN = {
@@ -4382,7 +4382,7 @@ export const STELLAR_CROWN = {
     { id: "lapras", name: "Lapras", cardId: "sv7-32", tag: "Ferry" },
     { id: "galvantula", name: "Galvantula", cardId: "sv7-51", tag: "Electroweb" },
     { id: "cinderace", name: "Cinderace", cardId: "sv7-28", tag: "Pyro ball" },
-  ], 2),
+  ], 3),
 };
 
 export const SHROUDED_FABLE = {
@@ -4413,7 +4413,7 @@ export const SHROUDED_FABLE = {
     { id: "munkidori", name: "Munkidori", cardId: "sv6pt5-91", tag: "Three" },
     { id: "fezandipiti", name: "Fezandipiti", cardId: "sv6pt5-92", tag: "Toxic chain" },
     { id: "pecharunt", name: "Pecharunt", cardId: "sv6pt5-93", tag: "The chase" },
-  ], 2),
+  ], 3),
 };
 
 export const TWILIGHT_MASQUERADE = {
@@ -4446,7 +4446,7 @@ export const TWILIGHT_MASQUERADE = {
     { id: "ogerpon", name: "Ogerpon", cardId: "sv6-211", tag: "Teal mask" },
     { id: "dragapult", name: "Dragapult", cardId: "sv6-200", tag: "Phantom dive" },
     { id: "ursaluna", name: "Ursaluna", cardId: "sv6-216", tag: "Bloodmoon" },
-  ], 2),
+  ], 3),
 };
 
 /**
@@ -4478,7 +4478,7 @@ export const TEMPORAL_FORCES = {
     { id: "raging-bolt", name: "Raging Bolt", cardId: "sv5-208", tag: "Ancient" },
     { id: "iron-leaves", name: "Iron Leaves", cardId: "sv5-203", tag: "Future" },
     { id: "iron-crown", name: "Iron Crown", cardId: "sv5-206", tag: "Paradox" },
-  ], 2),
+  ], 3),
 };
 
 export const PALDEAN_FATES = {
@@ -4514,32 +4514,32 @@ export const PALDEAN_FATES = {
       name: "Pikachu",
       cardId: "sv4pt5-131",
       tag: "The chase",
-      art: "assets/packs/sv4pt5/pikachu-v2.avif",
-      artFallback: "assets/packs/sv4pt5/pikachu-v2.png",
+      art: "assets/packs/sv4pt5/pikachu-v3.avif",
+      artFallback: "assets/packs/sv4pt5/pikachu-v3.png",
     },
     {
       id: "tinkaton",
       name: "Tinkaton",
       cardId: "sv4pt5-167",
       tag: "Big hammer",
-      art: "assets/packs/sv4pt5/tinkaton-v2.avif",
-      artFallback: "assets/packs/sv4pt5/tinkaton-v2.png",
+      art: "assets/packs/sv4pt5/tinkaton-v3.avif",
+      artFallback: "assets/packs/sv4pt5/tinkaton-v3.png",
     },
     {
       id: "dondozo",
       name: "Dondozo",
       cardId: "sv4pt5-126",
       tag: "Deep sea",
-      art: "assets/packs/sv4pt5/dondozo-v2.avif",
-      artFallback: "assets/packs/sv4pt5/dondozo-v2.png",
+      art: "assets/packs/sv4pt5/dondozo-v3.avif",
+      artFallback: "assets/packs/sv4pt5/dondozo-v3.png",
     },
     {
       id: "ceruledge",
       name: "Ceruledge",
       cardId: "sv4pt5-162",
       tag: "Blue flame",
-      art: "assets/packs/sv4pt5/ceruledge-v2.avif",
-      artFallback: "assets/packs/sv4pt5/ceruledge-v2.png",
+      art: "assets/packs/sv4pt5/ceruledge-v3.avif",
+      artFallback: "assets/packs/sv4pt5/ceruledge-v3.png",
     },
   ],
 };
@@ -4579,8 +4579,8 @@ export const OBSIDIAN_FLAMES = {
     name,
     cardId,
     tag,
-    art: `assets/packs/sv3/${id}-v2.avif`,
-    artFallback: `assets/packs/sv3/${id}-v2.png`,
+    art: `assets/packs/sv3/${id}-v3.avif`,
+    artFallback: `assets/packs/sv3/${id}-v3.png`,
   })),
 };
 
@@ -4614,7 +4614,7 @@ export const PALDEA_EVOLVED = {
     { id: "quaquaval", name: "Quaquaval", cardId: "sv2-260", tag: "Water starter" },
     { id: "meowscarada", name: "Meowscarada", cardId: "sv2-256", tag: "Grass starter" },
     { id: "chien-pao", name: "Chien-Pao", cardId: "sv2-261", tag: "Ruinous" },
-  ], 2),
+  ], 3),
 };
 
 export const SCARLET_VIOLET = {
@@ -4641,7 +4641,7 @@ export const SCARLET_VIOLET = {
     { id: "miraidon", name: "Miraidon", cardId: "sv1-244", tag: "Violet" },
     { id: "gyarados", name: "Gyarados", cardId: "sv1-225", tag: "Tera" },
     { id: "koraidon", name: "Koraidon", cardId: "sv1-247", tag: "Scarlet" },
-  ], 2),
+  ], 3),
 };
 
 /**
@@ -4746,7 +4746,7 @@ export const CROWN_ZENITH = {
   heroIds: ["swsh12pt5-GG69", "swsh12pt5-GG44", "swsh12pt5-GG70", "swsh12pt5-GG68"],
   wrappers: boosterWrappers("swsh12pt5", [
     { id: "crown-zenith", name: "Zacian and Zamazenta", cardId: "swsh12pt5-96", tag: "Crown Zenith" },
-  ]),
+  ], 2),
 };
 
 export const SILVER_TEMPEST = {
@@ -4924,7 +4924,7 @@ export const FUSION_STRIKE = {
     { id: "genesect", name: "Genesect", cardId: "swsh8-255", tag: "Fusion Strike" },
     { id: "mew", name: "Mew", cardId: "swsh8-269", tag: "Fusion Strike" },
     { id: "gengar", name: "Gengar", cardId: "swsh8-271", tag: "Single Strike" },
-  ]),
+  ], 2),
 };
 
 export const CELEBRATIONS = {
@@ -4951,7 +4951,7 @@ export const CELEBRATIONS = {
   heroIds: ["cel25-cc4", "cel25-cc17", "cel25-25", "cel25-cc76"],
   wrappers: boosterWrappers("cel25", [
     { id: "celebrations", name: "Celebrations", cardId: "cel25-cc4", tag: "25 years" },
-  ]),
+  ], 2),
 };
 
 export const EVOLVING_SKIES = {
@@ -4981,7 +4981,7 @@ export const EVOLVING_SKIES = {
     { id: "sylveon", name: "Sylveon", cardId: "swsh7-212", tag: "Eeveelution" },
     { id: "rayquaza", name: "Rayquaza", cardId: "swsh7-218", tag: "Dragon" },
     { id: "umbreon", name: "Umbreon", cardId: "swsh7-215", tag: "The chase" },
-  ]),
+  ], 2),
 };
 
 export const CHILLING_REIGN = {
@@ -5009,10 +5009,10 @@ export const CHILLING_REIGN = {
   wrappers: boosterWrappers("swsh6", [
     { id: "moltres", name: "Galarian Moltres", cardId: "swsh6-176", tag: "Fiery wrath" },
     { id: "zapdos", name: "Galarian Zapdos", cardId: "swsh6-173", tag: "Thunderous kick" },
-    { id: "shadow-rider", name: "Shadow Rider Calyrex", cardId: "swsh6-204", tag: "Astral barrage", v: 2 },
+    { id: "shadow-rider", name: "Shadow Rider Calyrex", cardId: "swsh6-204", tag: "Astral barrage" },
     { id: "articuno", name: "Galarian Articuno", cardId: "swsh6-169", tag: "Cruel sight" },
     { id: "ice-rider", name: "Ice Rider Calyrex", cardId: "swsh6-202", tag: "Glacial lance" },
-  ]),
+  ], 3),
 };
 
 export const BATTLE_STYLES = {
@@ -5042,7 +5042,7 @@ export const BATTLE_STYLES = {
     { id: "tyranitar", name: "Tyranitar", cardId: "swsh5-155", tag: "Single Strike" },
     { id: "empoleon", name: "Empoleon", cardId: "swsh5-146", tag: "Rapid Strike" },
     { id: "urshifu-rapid", name: "Urshifu", cardId: "swsh5-170", tag: "Rapid Strike" },
-  ]),
+  ], 2),
 };
 
 export const SHINING_FATES = {
@@ -5069,10 +5069,10 @@ export const SHINING_FATES = {
   heroIds: ["swsh45-SV107", "swsh45-SV044", "swsh45-SV039", "swsh45-SV022"],
   wrappers: boosterWrappers("swsh45", [
     { id: "dragapult", name: "Dragapult", cardId: "swsh45-SV062", tag: "Shiny" },
-    { id: "toxtricity", name: "Toxtricity", cardId: "swsh45-SV113", tag: "Shiny", v: 2 },
-    { id: "crobat", name: "Crobat", cardId: "swsh45-45", tag: "Shiny", v: 2 },
-    { id: "charizard", name: "Charizard", cardId: "swsh45-SV107", tag: "Shiny chase", v: 2 },
-  ]),
+    { id: "toxtricity", name: "Toxtricity", cardId: "swsh45-SV113", tag: "Shiny" },
+    { id: "crobat", name: "Crobat", cardId: "swsh45-45", tag: "Shiny" },
+    { id: "charizard", name: "Charizard", cardId: "swsh45-SV107", tag: "Shiny chase" },
+  ], 3),
 };
 
 export const VIVID_VOLTAGE = {
@@ -5100,9 +5100,9 @@ export const VIVID_VOLTAGE = {
   wrappers: boosterWrappers("swsh4", [
     { id: "zarude", name: "Zarude", cardId: "swsh4-167", tag: "Jungle" },
     { id: "orbeetle", name: "Orbeetle", cardId: "swsh4-186", tag: "Psychic" },
-    { id: "celebi", name: "Celebi", cardId: "swsh4-9", tag: "Amazing", v: 2 },
-    { id: "pikachu", name: "Pikachu", cardId: "swsh4-188", tag: "The chase", v: 2 },
-  ]),
+    { id: "celebi", name: "Celebi", cardId: "swsh4-9", tag: "Amazing" },
+    { id: "pikachu", name: "Pikachu", cardId: "swsh4-188", tag: "The chase" },
+  ], 3),
 };
 
 export const CHAMPIONS_PATH = {
@@ -5192,7 +5192,7 @@ export const REBEL_CLASH = {
     { id: "inteleon", name: "Inteleon", cardId: "swsh2-195", tag: "Sniper" },
     { id: "cinderace", name: "Cinderace", cardId: "swsh2-194", tag: "Pyro ball" },
     { id: "rillaboom", name: "Rillaboom", cardId: "swsh2-193", tag: "Drum beat" },
-  ]),
+  ], 2),
 };
 
 export const SWORD_SHIELD = {
@@ -6514,11 +6514,11 @@ export const NEXT_DESTINIES = {
   slots: bwSlots({ holo: 0.2407, ex: 0.0556, ultra: 0.0278, secret: 0.0093 }),
   heroIds: ["bw4-102", "bw4-97", "bw4-98", "bw4-96"],
   wrappers: boosterWrappers("bw4", [
-    { id: "zekrom", name: "Zekrom", cardId: "bw4-51", tag: "Ideals", v: 2 },
-    { id: "reshiram", name: "Reshiram", cardId: "bw4-22", tag: "Truth", v: 2 },
+    { id: "zekrom", name: "Zekrom", cardId: "bw4-51", tag: "Ideals" },
+    { id: "reshiram", name: "Reshiram", cardId: "bw4-22", tag: "Truth" },
     { id: "regigigas", name: "Regigigas", cardId: "bw4-82", tag: "Colossus" },
     { id: "mewtwo", name: "Mewtwo", cardId: "bw4-54", tag: "Psystrike" },
-  ]),
+  ], 3),
 };
 
 export const DARK_EXPLORERS = {
@@ -6578,7 +6578,7 @@ export const DRAGONS_EXALTED = {
     { id: "giratina", name: "Giratina", cardId: "bw6-92", tag: "Distortion" },
     { id: "rayquaza", name: "Rayquaza", cardId: "bw6-85", tag: "Sky high" },
     { id: "gyarados", name: "Gyarados", cardId: "bw6-24", tag: "Atrocious" },
-  ]),
+  ], 2),
 };
 
 export const DRAGON_VAULT = {
@@ -6671,8 +6671,8 @@ export const PLASMA_STORM = {
     { id: "liepard", name: "Liepard", cardId: "bw8-84", tag: "Night claw" },
     { id: "infernape", name: "Infernape", cardId: "bw8-17", tag: "Blaze fist" },
     { id: "lugia", name: "Lugia", cardId: "bw8-108", tag: "Lugia-EX" },
-    { id: "articuno", name: "Articuno", cardId: "bw8-25", tag: "Articuno-EX", v: 2 },
-  ]),
+    { id: "articuno", name: "Articuno", cardId: "bw8-25", tag: "Articuno-EX" },
+  ], 3),
 };
 
 export const PLASMA_FREEZE = {
@@ -7168,7 +7168,7 @@ export const EMERGING_POWERS = {
     { id: "cobalion", name: "Cobalion", cardId: "bw2-77", tag: "Iron will" },
     { id: "braviary", name: "Braviary", cardId: "bw2-88", tag: "Valiant" },
     { id: "darmanitan", name: "Darmanitan", cardId: "bw2-21", tag: "Zen mode" },
-  ]),
+  ], 2),
 };
 
 export const NOBLE_VICTORIES = {

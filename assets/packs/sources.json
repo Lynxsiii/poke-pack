@@ -9,23 +9,23 @@
       "packs": [
         {
           "id": "golisopod",
-          "remote": "delta-reign-pack-0.avif",
-          "file": "me6/golisopod.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17872616690075.png",
+          "file": "me6/golisopod-v2.avif"
         },
         {
           "id": "golurk",
-          "remote": "delta-reign-pack-1.avif",
-          "file": "me6/golurk.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17872616880090.png",
+          "file": "me6/golurk-v2.avif"
         },
         {
           "id": "malamar",
-          "remote": "delta-reign-pack-2.avif",
-          "file": "me6/malamar.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17872617180066.png",
+          "file": "me6/malamar-v2.avif"
         },
         {
           "id": "rayquaza",
-          "remote": "delta-reign-pack-3.avif",
-          "file": "me6/rayquaza.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17872617370042.png",
+          "file": "me6/rayquaza-v2.avif"
         }
       ]
     },
@@ -35,23 +35,23 @@
       "packs": [
         {
           "id": "chandelure",
-          "remote": "pitch-black-pack-0.avif",
-          "file": "me5/chandelure.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1777561426003.png",
+          "file": "me5/chandelure-v2.avif"
         },
         {
           "id": "darkrai",
-          "remote": "pitch-black-pack-1.avif",
-          "file": "me5/darkrai.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17775614450065.png",
+          "file": "me5/darkrai-v2.avif"
         },
         {
           "id": "excadrill",
-          "remote": "pitch-black-pack-2.avif",
-          "file": "me5/excadrill.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1777561466006.png",
+          "file": "me5/excadrill-v2.avif"
         },
         {
           "id": "zeraora",
-          "remote": "pitch-black-pack-3.avif",
-          "file": "me5/zeraora.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17775615110099.png",
+          "file": "me5/zeraora-v2.avif"
         }
       ]
     },
@@ -61,23 +61,23 @@
       "packs": [
         {
           "id": "dragalge",
-          "remote": "chaos-rising-pack-0.avif",
-          "file": "me4/dragalge.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17733237070042.png",
+          "file": "me4/dragalge-v2.avif"
         },
         {
           "id": "floette",
-          "remote": "chaos-rising-pack-1.avif",
-          "file": "me4/floette.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1773323722002.png",
+          "file": "me4/floette-v2.avif"
         },
         {
           "id": "greninja",
-          "remote": "chaos-rising-pack-2.avif",
-          "file": "me4/greninja.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17733237380044.png",
+          "file": "me4/greninja-v2.avif"
         },
         {
           "id": "pyroar",
-          "remote": "chaos-rising-pack-3.avif",
-          "file": "me4/pyroar.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17733237540010.png",
+          "file": "me4/pyroar-v2.avif"
         }
       ]
     },
@@ -87,23 +87,23 @@
       "packs": [
         {
           "id": "clefable",
-          "remote": "perfect-order-pack-0.avif",
-          "file": "me3/clefable.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17678842530019.png",
+          "file": "me3/clefable-v2.avif"
         },
         {
           "id": "starmie",
-          "remote": "perfect-order-pack-1.avif",
-          "file": "me3/starmie.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1767884226001.png",
+          "file": "me3/starmie-v2.avif"
         },
         {
           "id": "zygarde",
-          "remote": "perfect-order-pack-2.avif",
-          "file": "me3/zygarde.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17678839130073.png",
+          "file": "me3/zygarde-v2.avif"
         },
         {
           "id": "meowth",
-          "remote": "perfect-order-pack-3.avif",
-          "file": "me3/meowth.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17678838840093.png",
+          "file": "me3/meowth-v2.avif"
         }
       ]
     },
@@ -155,8 +155,8 @@
       "packs": [
         {
           "id": "zekrom",
-          "remote": "black-bolt-pack-0.avif",
-          "file": "zsv10pt5/zekrom.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17465438440091.png",
+          "file": "zsv10pt5/zekrom-v2.avif"
         }
       ]
     },
@@ -166,8 +166,8 @@
       "packs": [
         {
           "id": "reshiram",
-          "remote": "white-flare-pack-0.avif",
-          "file": "rsv10pt5/reshiram.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17465438700055.png",
+          "file": "rsv10pt5/reshiram-v2.avif"
         }
       ]
     },
@@ -177,28 +177,28 @@
       "packs": [
         {
           "id": "ting-lu",
-          "remote": "paldea-evolved-pack-0.avif",
-          "file": "sv2/pack-0-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16795832540063.png",
+          "file": "sv2/pack-0-v3.avif"
         },
         {
           "id": "skeledirge",
-          "remote": "paldea-evolved-pack-1.avif",
-          "file": "sv2/pack-1-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16795832170076.png",
+          "file": "sv2/pack-1-v3.avif"
         },
         {
           "id": "quaquaval",
-          "remote": "paldea-evolved-pack-2.avif",
-          "file": "sv2/pack-2-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16795831950092.png",
+          "file": "sv2/pack-2-v3.avif"
         },
         {
           "id": "meowscarada",
-          "remote": "paldea-evolved-pack-3.avif",
-          "file": "sv2/pack-3-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16795831340075.png",
+          "file": "sv2/pack-3-v3.avif"
         },
         {
           "id": "chien-pao",
-          "remote": "paldea-evolved-pack-4.avif",
-          "file": "sv2/pack-4-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16795831040043.png",
+          "file": "sv2/pack-4-v3.avif"
         }
       ]
     },
@@ -208,23 +208,23 @@
       "packs": [
         {
           "id": "revavroom",
-          "remote": "obsidian-flames-pack-0.avif",
-          "file": "sv3/revavroom-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16850223520069.png",
+          "file": "sv3/revavroom-v3.avif"
         },
         {
           "id": "tyranitar",
-          "remote": "obsidian-flames-pack-1.avif",
-          "file": "sv3/tyranitar-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16850223820075.png",
+          "file": "sv3/tyranitar-v3.avif"
         },
         {
           "id": "charizard",
-          "remote": "obsidian-flames-pack-2.avif",
-          "file": "sv3/charizard-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1685022258005.png",
+          "file": "sv3/charizard-v3.avif"
         },
         {
           "id": "dragonite",
-          "remote": "obsidian-flames-pack-3.avif",
-          "file": "sv3/dragonite-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16850222750093.png",
+          "file": "sv3/dragonite-v3.avif"
         }
       ]
     },
@@ -234,23 +234,23 @@
       "packs": [
         {
           "id": "terapagos",
-          "remote": "stellar-crown-pack-0.avif",
-          "file": "sv7/pack-0-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17195033780033.png",
+          "file": "sv7/pack-0-v3.avif"
         },
         {
           "id": "lapras",
-          "remote": "stellar-crown-pack-1.avif",
-          "file": "sv7/pack-1-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1719503155007.png",
+          "file": "sv7/pack-1-v3.avif"
         },
         {
           "id": "galvantula",
-          "remote": "stellar-crown-pack-2.avif",
-          "file": "sv7/pack-2-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17195031350048.png",
+          "file": "sv7/pack-2-v3.avif"
         },
         {
           "id": "cinderace",
-          "remote": "stellar-crown-pack-3.avif",
-          "file": "sv7/pack-3-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/17195030980094.png",
+          "file": "sv7/pack-3-v3.avif"
         }
       ]
     },
@@ -260,23 +260,23 @@
       "packs": [
         {
           "id": "garchomp",
-          "remote": "paradox-rift-pack-0.avif",
-          "file": "sv4/garchomp.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16922926860013.png",
+          "file": "sv4/garchomp-v2.avif"
         },
         {
           "id": "iron-valiant",
-          "remote": "paradox-rift-pack-1.avif",
-          "file": "sv4/iron-valiant.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16922930240046.png",
+          "file": "sv4/iron-valiant-v2.avif"
         },
         {
           "id": "armarouge",
-          "remote": "paradox-rift-pack-2.avif",
-          "file": "sv4/armarouge.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16922916500023.png",
+          "file": "sv4/armarouge-v2.avif"
         },
         {
           "id": "roaring-moon",
-          "remote": "paradox-rift-pack-3.avif",
-          "file": "sv4/roaring-moon.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16922930400053.png",
+          "file": "sv4/roaring-moon-v2.avif"
         }
       ]
     },
@@ -286,23 +286,23 @@
       "packs": [
         {
           "id": "starters",
-          "remote": "scarlet-and-violet-pack-0.avif",
-          "file": "sv1/pack-0-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16740637330086.png",
+          "file": "sv1/pack-0-v3.avif"
         },
         {
           "id": "miraidon",
-          "remote": "scarlet-and-violet-pack-1.avif",
-          "file": "sv1/pack-1-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16740636880017.png",
+          "file": "sv1/pack-1-v3.avif"
         },
         {
           "id": "gyarados",
-          "remote": "scarlet-and-violet-pack-2.avif",
-          "file": "sv1/pack-2-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16740635720036.png",
+          "file": "sv1/pack-2-v3.avif"
         },
         {
           "id": "koraidon",
-          "remote": "scarlet-and-violet-pack-3.avif",
-          "file": "sv1/pack-3-v2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16740636030017.png",
+          "file": "sv1/pack-3-v3.avif"
         }
       ]
     },
@@ -313,8 +313,8 @@
       "packs": [
         {
           "id": "mew",
-          "remote": "151-pack-0.avif",
-          "file": "sv3pt5/mew.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16869275620034.png",
+          "file": "sv3pt5/mew-v2.avif"
         }
       ]
     },
@@ -350,23 +350,23 @@
       "packs": [
         {
           "id": "toxtricity",
-          "remote": "rebel-clash-pack-0.avif",
-          "file": "swsh2/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15822968130096.png",
+          "file": "swsh2/pack-0-v2.avif"
         },
         {
           "id": "inteleon",
-          "remote": "rebel-clash-pack-1.avif",
-          "file": "swsh2/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15822967050047.png",
+          "file": "swsh2/pack-1-v2.avif"
         },
         {
           "id": "cinderace",
-          "remote": "rebel-clash-pack-2.avif",
-          "file": "swsh2/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15822966770039.png",
+          "file": "swsh2/pack-2-v2.avif"
         },
         {
           "id": "rillaboom",
-          "remote": "rebel-clash-pack-3.avif",
-          "file": "swsh2/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15822967320035.png",
+          "file": "swsh2/pack-3-v2.avif"
         }
       ]
     },
@@ -428,23 +428,23 @@
       "packs": [
         {
           "id": "zarude",
-          "remote": "vivid-voltage-pack-0.avif",
-          "file": "swsh4/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15986536200050.png",
+          "file": "swsh4/pack-0-v3.avif"
         },
         {
           "id": "orbeetle",
-          "remote": "vivid-voltage-pack-1.avif",
-          "file": "swsh4/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15986535790086.png",
+          "file": "swsh4/pack-1-v3.avif"
         },
         {
           "id": "celebi",
-          "remote": "vivid-voltage-pack-2.avif",
-          "file": "swsh4/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/1598653549001.png",
+          "file": "swsh4/pack-2-v3.avif"
         },
         {
           "id": "pikachu",
-          "remote": "vivid-voltage-pack-3.avif",
-          "file": "swsh4/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/15986536000015.png",
+          "file": "swsh4/pack-3-v3.avif"
         }
       ]
     },
@@ -454,23 +454,23 @@
       "packs": [
         {
           "id": "dragapult",
-          "remote": "shining-fates-pack-0.avif",
-          "file": "swsh45/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16070239300098.png",
+          "file": "swsh45/pack-0-v3.avif"
         },
         {
           "id": "toxtricity",
-          "remote": "shining-fates-pack-1.avif",
-          "file": "swsh45/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16070239410071.png",
+          "file": "swsh45/pack-1-v3.avif"
         },
         {
           "id": "crobat",
-          "remote": "shining-fates-pack-2.avif",
-          "file": "swsh45/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16070239200094.png",
+          "file": "swsh45/pack-2-v3.avif"
         },
         {
           "id": "charizard",
-          "remote": "shining-fates-pack-3.avif",
-          "file": "swsh45/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16070239110035.png",
+          "file": "swsh45/pack-3-v3.avif"
         }
       ]
     },
@@ -480,23 +480,23 @@
       "packs": [
         {
           "id": "urshifu",
-          "remote": "battle-styles-pack-0.avif",
-          "file": "swsh5/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16080426730061.png",
+          "file": "swsh5/pack-0-v2.avif"
         },
         {
           "id": "tyranitar",
-          "remote": "battle-styles-pack-1.avif",
-          "file": "swsh5/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16080426830063.png",
+          "file": "swsh5/pack-1-v2.avif"
         },
         {
           "id": "empoleon",
-          "remote": "battle-styles-pack-2.avif",
-          "file": "swsh5/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16080426210047.png",
+          "file": "swsh5/pack-2-v2.avif"
         },
         {
           "id": "urshifu-rapid",
-          "remote": "battle-styles-pack-3.avif",
-          "file": "swsh5/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16080426320014.png",
+          "file": "swsh5/pack-3-v2.avif"
         }
       ]
     },
@@ -506,28 +506,28 @@
       "packs": [
         {
           "id": "moltres",
-          "remote": "chilling-reign-pack-0.avif",
-          "file": "swsh6/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16171971280035.png",
+          "file": "swsh6/pack-0-v3.avif"
         },
         {
           "id": "zapdos",
-          "remote": "chilling-reign-pack-1.avif",
-          "file": "swsh6/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16171971500070.png",
+          "file": "swsh6/pack-1-v3.avif"
         },
         {
           "id": "shadow-rider",
-          "remote": "chilling-reign-pack-2.avif",
-          "file": "swsh6/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16171971940068.png",
+          "file": "swsh6/pack-2-v3.avif"
         },
         {
           "id": "articuno",
-          "remote": "chilling-reign-pack-3.avif",
-          "file": "swsh6/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16171971060036.png",
+          "file": "swsh6/pack-3-v3.avif"
         },
         {
           "id": "ice-rider",
-          "remote": "chilling-reign-pack-4.avif",
-          "file": "swsh6/pack-4.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16171971720027.png",
+          "file": "swsh6/pack-4-v3.avif"
         }
       ]
     },
@@ -537,23 +537,23 @@
       "packs": [
         {
           "id": "duraludon",
-          "remote": "evolving-skies-pack-0.avif",
-          "file": "swsh7/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16233399940036.png",
+          "file": "swsh7/pack-0-v2.avif"
         },
         {
           "id": "sylveon",
-          "remote": "evolving-skies-pack-1.avif",
-          "file": "swsh7/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16233400150024.png",
+          "file": "swsh7/pack-1-v2.avif"
         },
         {
           "id": "rayquaza",
-          "remote": "evolving-skies-pack-2.avif",
-          "file": "swsh7/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16233400050074.png",
+          "file": "swsh7/pack-2-v2.avif"
         },
         {
           "id": "umbreon",
-          "remote": "evolving-skies-pack-3.avif",
-          "file": "swsh7/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16233400270075.png",
+          "file": "swsh7/pack-3-v2.avif"
         }
       ]
     },
@@ -563,8 +563,8 @@
       "packs": [
         {
           "id": "celebrations",
-          "remote": "celebrations-pack-0.avif",
-          "file": "cel25/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16245428030099.png",
+          "file": "cel25/pack-0-v2.avif"
         }
       ]
     },
@@ -574,23 +574,23 @@
       "packs": [
         {
           "id": "boltund",
-          "remote": "fusion-strike-pack-0.avif",
-          "file": "swsh8/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16299874880014.png",
+          "file": "swsh8/pack-0-v2.avif"
         },
         {
           "id": "genesect",
-          "remote": "fusion-strike-pack-1.avif",
-          "file": "swsh8/pack-1.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16299875100050.png",
+          "file": "swsh8/pack-1-v2.avif"
         },
         {
           "id": "mew",
-          "remote": "fusion-strike-pack-2.avif",
-          "file": "swsh8/pack-2.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16299875460045.png",
+          "file": "swsh8/pack-2-v2.avif"
         },
         {
           "id": "gengar",
-          "remote": "fusion-strike-pack-3.avif",
-          "file": "swsh8/pack-3.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16299875280055.png",
+          "file": "swsh8/pack-3-v2.avif"
         }
       ]
     },
@@ -720,8 +720,8 @@
       "packs": [
         {
           "id": "crown-zenith",
-          "remote": "crown-zenith-pack-0.avif",
-          "file": "swsh12pt5/pack-0.avif"
+          "remote": "https://media.pocketmonsters.net/imageboard/30/16674835360029.jpg",
+          "file": "swsh12pt5/pack-0-v2.avif"
         }
       ]
     },
@@ -1307,5 +1307,6 @@
         }
       ]
     }
-  }
+  },
+  "note2": "Sets listed in scripts/recut_wrapper_art.py SOURCES now use the official 780x1429 wrapper renders from pocketmonsters.net (full URL in remote), cut by that script."
 }

@@ -21,8 +21,8 @@ This script:
   * writes the next free -vN .avif and .png (assets/ is cached for a year:
     never overwrite) and prints the version to set in js/catalog.js.
 
-    python3 scripts/recut_wrapper_art.py            # cut every wrapper in SOURCES
-    python3 scripts/recut_wrapper_art.py swsh11     # one set
+    python3 scripts/recut_wrapper_art.py            # every set in SOURCES not yet upgraded
+    python3 scripts/recut_wrapper_art.py swsh11     # one set (again)
     python3 scripts/recut_wrapper_art.py --check    # flag torn outlines on every pack the catalog uses
 
 --check measures each live pack's outline (top, bottom and sides) against a
@@ -47,19 +47,55 @@ from scipy import ndimage as ndi
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "assets" / "packs"
 UA = "Mozilla/5.0 (poke-pack art fetch)"
-PM = "https://media.pocketmonsters.net/imageboard/30/{}.png"
+PM = "https://media.pocketmonsters.net/imageboard/30/{}"
 AVIF_QUALITY = 72
 
-# set -> wrapper files in catalog order (pack-0, pack-1, ...).
-# Threads: Brilliant Stars 5881, Astral Radiance 6006, Lost Origin 6094,
-# Silver Tempest 6141 on pocketmonsters.net/imageboard/thread/<id>.
-# Matched to the old pokesymbols art by picture (scripts would mis-order
-# otherwise: the threads post them in a different order).
+# set -> wrapper files in catalog wrapper order, from the set's thread on
+# pocketmonsters.net/imageboard/30 (Brilliant Stars 5881, Astral Radiance 6006,
+# Lost Origin 6094, Silver Tempest 6141, ...). Each was matched to the art the
+# site already showed by picture (the threads post wrappers in another order)
+# and looked at side by side before it went in. Sets missing here had no
+# official render there (Sun & Moon, most XY, older eras, 11-28).
 SOURCES: dict[str, list[str]] = {
-    "swsh9": ["16359554060034", "16359553920012", "16359553790028", "16359553660086"],
-    "swsh10": ["16467511960018", "16467509840028", "1646751006007", "16467511380069", "16467510610083"],
-    "swsh11": ["16560138340060", "16560138200043", "16560138470021", "16560137350021"],
-    "swsh12": ["16614584000060", "16614584270023", "16614583660030", "16614583410058"],
+    "swsh9": ["16359554060034.png", "16359553920012.png", "16359553790028.png", "16359553660086.png"],
+    "swsh10": ["16467511960018.png", "16467509840028.png", "1646751006007.png", "16467511380069.png", "16467510610083.png"],
+    "swsh11": ["16560138340060.png", "16560138200043.png", "16560138470021.png", "16560137350021.png"],
+    "swsh12": ["16614584000060.png", "16614584270023.png", "16614583660030.png", "16614583410058.png"],
+    "me6": ["17872617370042.png", "17872616880090.png", "17872617180066.png", "17872616690075.png"],
+    "me5": ["17775614450065.png", "1777561426003.png", "17775615110099.png", "1777561466006.png"],
+    "me4": ["17733237380044.png", "1773323722002.png", "17733237070042.png", "17733237540010.png"],
+    "me3": ["17678839130073.png", "17678842530019.png", "1767884226001.png", "17678838840093.png"],
+    "me2pt5": ["17637343980075.png"],
+    "me2": ["17570292380083.png", "17570292580080.png", "17570292830079.png", "17570293420089.png"],
+    "me1": ["17638236170063.png", "17638236890020.png", "17638236280029.png", "17638236750062.png"],
+    "zsv10pt5": ["17465438440091.png"],
+    "rsv10pt5": ["17465438700055.png"],
+    "sv10": ["17428271840045.png", "17428272170058.png", "17428273720018.png", "17428273920061.png"],
+    "sv9": ["1736433580003.png", "17364336390044.png", "17364336710021.png", "17364337390065.png"],
+    "sv8": ["1724335610002.png", "17243355960070.png", "17243355470091.png", "1724335531004.png"],
+    "sv6": ["17104309260089.png", "17104308410032.png", "17104308230088.png", "17104308090092.png"],
+    "sv5": ["17049133180054.png", "17049133040095.png", "17049132910085.png", "1704913277009.png"],
+    "sv4pt5": ["17001667460037.png", "17001662150096.png", "17001661850048.png", "17001660840092.png"],
+    "sv4": ["16922930400053.png", "16922930240046.png", "16922926860013.png", "16922916500023.png"],
+    "sv3": ["1685022258005.png", "16850223820075.png", "16850222750093.png", "16850223520069.png"],
+    "sv7": ["17195033780033.png", "1719503155007.png", "17195031350048.png", "17195030980094.png"],
+    "sv2": ["16795832540063.png", "16795832170076.png", "16795831950092.png", "16795831340075.png", "16795831040043.png"],
+    "sv6pt5": ["17158733980026.png", "17158733830094.png", "17158734260095.png", "17158733130099.png"],
+    "sv1": ["16740637330086.png", "16740636880017.png", "16740635720036.png", "16740636030017.png"],
+    "sv3pt5": ["16869275620034.png"],
+    "swsh12pt5": ["16674835360029.jpg"],
+    "swsh8": ["16299874880014.png", "16299875100050.png", "16299875460045.png", "16299875280055.png"],
+    "cel25": ["16245428030099.png"],
+    "swsh7": ["16233399940036.png", "16233400150024.png", "16233400050074.png", "16233400270075.png"],
+    "swsh6": ["16171971280035.png", "16171971500070.png", "16171971940068.png", "16171971060036.png", "16171971720027.png"],
+    "swsh5": ["16080426730061.png", "16080426830063.png", "16080426210047.png", "16080426320014.png"],
+    "swsh45": ["16070239300098.png", "16070239410071.png", "16070239200094.png", "16070239110035.png"],
+    "swsh4": ["15986536200050.png", "15986535790086.png", "1598653549001.png", "15986536000015.png"],
+    "swsh2": ["15822968130096.png", "15822967050047.png", "15822966770039.png", "15822967320035.png"],
+    "bw8": ["13553397150081.png", "13553396920034.png", "13553397520010.png", "13553380730016.png"],
+    "bw6": ["13402345350066.png", "1340234439007.png", "13402345060053.png", "13402344720024.png"],
+    "bw4": ["17330862320050.jpg", "17330862100013.jpg", "17330861960013.jpg", "17330861750041.jpg"],
+    "bw2": ["17331568230049.jpg", "17331567880096.jpg", "17331566770057.jpg", "17331568070096.jpg"],
 }
 
 CRIMP = 0.035  # crimp band, share of pack height, top and bottom
@@ -84,6 +120,10 @@ def cut(img: Image.Image) -> Image.Image:
     h, w, _ = a.shape
     mn, mx = a.min(2), a.max(2)
     ink = ndi.binary_opening((mn < 238) | ((mx - mn) > 22), iterations=1)
+    if (src_alpha < 0.5).mean() > 0.02:
+        # The render is already cut out: trust its alpha for the outline, or a
+        # white wrapper (151, Celebrations) loses its white edges to the page test.
+        ink = src_alpha > 0.5
     rowfrac = ink.mean(1)
     rows = np.where(rowfrac > 0.06)[0]
     top, bot = int(rows[0]), int(rows[-1])
@@ -141,27 +181,74 @@ def cut(img: Image.Image) -> Image.Image:
     return out.crop(out.getbbox())
 
 
-def next_version(set_id: str, index: int) -> int:
-    """One past the highest version on disk for this wrapper (pack-0.avif counts as v1)."""
-    found = [1]
-    for f in (PACKS / set_id).glob(f"pack-{index}*"):
-        m = re.fullmatch(rf"pack-{index}(?:-v(\d+))?\.(?:avif|png)", f.name)
-        if m:
-            found.append(int(m.group(1) or 1))
-    return max(found) + 1
+def catalog_arts() -> dict[str, list[str]]:
+    """set id -> current wrapper art (.avif) in catalog order."""
+    js = (
+        "const m = await import(process.argv[1]); const out = {};"
+        "const walk = (o) => { if (!o || typeof o !== 'object') return;"
+        " if (o.id && Array.isArray(o.wrappers) && o.wrappers[0]?.art) { out[o.id] = o.wrappers.map(w => w.art); return; }"
+        " for (const v of Object.values(o)) if (typeof v === 'object') walk(v); };"
+        "for (const v of Object.values(m)) walk(v); console.log(JSON.stringify(out));"
+    )
+    out = subprocess.run(["node", "--input-type=module", "-e", js, (ROOT / "js" / "catalog.js").as_uri()],
+                         capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
 
 
-def recut(set_id: str) -> int:
+def split_version(path: str) -> tuple[str, int]:
+    """assets/packs/sv3/charizard-v2.avif -> ("assets/packs/sv3/charizard", 2); no -vN counts as 1."""
+    m = re.fullmatch(r"(.*?)(?:-v(\d+))?\.avif", path)
+    return m.group(1), int(m.group(2) or 1)
+
+
+def wire(set_id: str, old: list[str], new: list[str], version: int) -> None:
+    """Point js/catalog.js at the new files."""
+    cat = ROOT / "js" / "catalog.js"
+    src = cat.read_text()
+    start = src.index(f'  id: "{set_id}",')
+    end = src.index("\n};", start)
+    block = src[start:end]
+    call = re.search(r'boosterWrappers\("' + re.escape(set_id) + r'", \[(.*?)\]\s*(?:,\s*(\d+))?\s*\)', block, re.S)
+    if call:
+        faces = re.sub(r",\s*v:\s*\d+", "", call.group(1))
+        block = block[:call.start()] + f'boosterWrappers("{set_id}", [{faces}], {version})' + block[call.end():]
+    elif all(o not in block for o in old):
+        # Paths built from a template, like `assets/packs/sv3/${id}-v2.avif`.
+        v_old = split_version(old[0])[1]
+        suffix = f"-v{v_old}" if v_old > 1 else ""
+        for ext in (".avif", ".png"):
+            hits = block.count(f"{suffix}{ext}`")
+            if hits != 1:
+                raise SystemExit(f"{set_id}: can't place the new version in js/catalog.js; wire it by hand")
+            block = block.replace(f"{suffix}{ext}`", f"-v{version}{ext}`")
+    else:
+        for o, n in zip(old, new):
+            for ext in (".avif", ".png"):
+                oo, nn = o[:-5] + ext, n[:-5] + ext
+                if oo not in block:
+                    raise SystemExit(f"{set_id}: can't find {oo} in js/catalog.js; wire it by hand")
+                block = block.replace(oo, nn)
+    cat.write_text(src[:start] + block + src[end:])
+
+
+def recut(set_id: str, arts: list[str]) -> None:
     ids = SOURCES[set_id]
-    version = max(next_version(set_id, i) for i in range(len(ids)))
-    for i, fid in enumerate(ids):
+    if len(ids) != len(arts):
+        raise SystemExit(f"{set_id}: {len(ids)} sources for {len(arts)} wrappers")
+    version = max(split_version(a)[1] for a in arts) + 1
+    for a in arts:  # never overwrite: bump past anything already on disk
+        stem = split_version(a)[0]
+        while (ROOT / f"{stem}-v{version}.avif").exists() or (ROOT / f"{stem}-v{version}.png").exists():
+            version += 1
+    new = []
+    for a, fid in zip(arts, ids):
         art = cut(fetch(PM.format(fid)))
-        dest = PACKS / set_id / f"pack-{i}-v{version}"
+        dest = ROOT / f"{split_version(a)[0]}-v{version}"
         art.save(dest.with_suffix(".avif"), "AVIF", quality=AVIF_QUALITY)
         art.save(dest.with_suffix(".png"), optimize=True)
-        print(f"{set_id} pack-{i}-v{version}  {art.width}x{art.height}  "
-              f"{dest.with_suffix('.avif').stat().st_size // 1024} KB avif")
-    return version
+        new.append(dest.with_suffix(".avif").relative_to(ROOT).as_posix())
+        print(f"{new[-1]}  {art.width}x{art.height}  {dest.with_suffix('.avif').stat().st_size // 1024} KB avif")
+    wire(set_id, arts, new, version)
 
 
 # ---------------------------------------------------------------- check
@@ -221,9 +308,12 @@ def main() -> int:
     args = ap.parse_args()
     if args.check:
         return check()
+    arts = catalog_arts()
     for s in args.sets or SOURCES:
-        v = recut(s)
-        print(f"  -> js/catalog.js: boosterWrappers(\"{s}\", [...], {v})")
+        # With no sets named, only wrappers not yet upgraded (still under 600 px).
+        if not args.sets and Image.open(ROOT / arts[s][0].replace(".avif", ".png")).width >= 600:
+            continue
+        recut(s, arts[s])
     return 0
 
 

@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-11-28-sharp-packs-every-era",
+    "date": "2026-11-28",
+    "kind": "better",
+    "title": "Sharper packs for 35 more sets",
+    "summary": "124 more wrappers, from Black & White to Mega Evolution, now use the full-size official art, so they stay crisp on a phone.",
+    "items": [
+      "Scarlet & Violet and Mega Evolution: every set except Prismatic Evolutions and 30th Celebration.",
+      "Sword & Shield: Rebel Clash, Vivid Voltage, Shining Fates, Battle Styles, Chilling Reign, Evolving Skies, Fusion Strike, Celebrations and Crown Zenith.",
+      "Black & White: Emerging Powers, Next Destinies, Dragons Exalted and Plasma Storm."
+    ]
+  },
+  {
     "id": "2026-11-28-sharp-swsh-packs",
     "date": "2026-11-28",
     "kind": "fix",
