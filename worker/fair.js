@@ -2,7 +2,7 @@
 
    Each player has one active seed pair: a secret server seed (shown only as its hash), the next server seed (also shown
    only as a hash, so a player can see it was fixed before they rotate), their client seed and the nonce of the next bet.
-   Every house game (Upgrader, Tall Grass, Mystery Tins, a coinflip against a bot, opening packs and boxes) takes the next
+   Every house game (Upgrader, Mystery Tins, a coinflip against a bot, opening packs and boxes) takes the next
    nonce of that pair and logs a row in fair_rolls. Rotating reveals the old server seed, moves the next one in, makes a
    new next one, and resets the nonce to 0.
 
@@ -83,7 +83,7 @@ export async function takeRoll(env, userId) {
   return { stream, serverHash: row.server_hash, clientSeed: row.client_seed, nonce: row.nonce, log, choose };
 }
 
-/** True while the player has a Tall Grass patch open: its board is already drawn, so the seed can't be revealed yet. */
+/** True while the player has a game open whose result is already drawn (a Tall Grass patch from before it was removed), so the seed can't be revealed yet. */
 async function openRun(env, userId) {
   try {
     const row = await env.DB.prepare("SELECT 1 FROM beta_runs WHERE user_id = ? AND state = 'open' LIMIT 1").bind(userId).first();
@@ -96,8 +96,10 @@ async function openRun(env, userId) {
 /** Rotate: reveal the active server seed, move the next one in, make a new next one, set the client seed, nonce 0. */
 export async function rotatePair(env, userId, clientSeed) {
   await ensurePair(env, userId);
+  // A Tall Grass patch left open when the game was removed is cashed out here, so the seed can be rotated.
+  try { await (await import('./beta.js')).settleRetired(env, { id: userId }); } catch { /* no beta table yet */ }
   if (await openRun(env, userId)) {
-    const err = new Error('Finish your Tall Grass patch first. Its board comes from this seed.');
+    const err = new Error('Finish your open round first. Its result comes from this seed.');
     err.status = 409;
     throw err;
   }

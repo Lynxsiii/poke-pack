@@ -102,6 +102,20 @@ CRIMP = 0.035  # crimp band, share of pack height, top and bottom
 CRIMP_FLOOR = 0.75  # lowest crimp opacity
 
 
+# One wrapper at a time, where no full set of renders exists: TCGplayer's
+# original product upload (product-images.tcgplayer.com/<id>.jpg) is often the
+# official render of one wrapper. set id -> {wrapper index: url}.
+TCP = "https://product-images.tcgplayer.com/{}.jpg"
+SINGLES: dict[str, dict[int, str]] = {
+    "sv8pt5": {1: TCP.format(593294)},   # Eevee
+    "swsh1": {1: TCP.format(206028)},    # Lapras
+    "pgo": {0: TCP.format(274421)},
+    "sm12": {2: TCP.format(199263)},     # Blastoise & Piplup
+    "sm9": {1: TCP.format(181699)},      # Gengar & Mimikyu
+    "det1": {0: TCP.format(187239)},
+}
+
+
 def fetch(url: str) -> Image.Image:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=60) as resp:
@@ -251,6 +265,31 @@ def recut(set_id: str, arts: list[str]) -> None:
     wire(set_id, arts, new, version)
 
 
+def recut_one(set_id: str, k: int, art: str, url: str) -> None:
+    """Upgrade wrapper k of a boosterWrappers() set and give that face its own `v:`."""
+    stem = split_version(art)[0]
+    version = split_version(art)[1] + 1
+    while (ROOT / f"{stem}-v{version}.avif").exists() or (ROOT / f"{stem}-v{version}.png").exists():
+        version += 1
+    img = cut(fetch(url))
+    if img.width > 900:  # match the 780 px renders; a 1400 px PNG is 4 MB
+        img = img.resize((780, round(img.height * 780 / img.width)), Image.LANCZOS)
+    dest = ROOT / f"{stem}-v{version}"
+    img.save(dest.with_suffix(".avif"), "AVIF", quality=AVIF_QUALITY)
+    img.save(dest.with_suffix(".png"), optimize=True)
+    print(f"{dest.with_suffix('.avif').relative_to(ROOT)}  {img.width}x{img.height}")
+    cat = ROOT / "js" / "catalog.js"
+    src = cat.read_text()
+    start = src.index(f'boosterWrappers("{set_id}", [')
+    end = src.index("]", start)
+    faces = list(re.finditer(r"\{ id: [^\n]*?\}", src[start:end]))
+    face = faces[k]
+    body = re.sub(r",\s*v:\s*\d+", "", face.group(0)[:-1].rstrip())
+    new = f"{body}, v: {version} }}"
+    a, b = start + face.start(), start + face.end()
+    cat.write_text(src[:a] + new + src[b:])
+
+
 # ---------------------------------------------------------------- check
 
 def roughness(path: Path) -> dict:
@@ -305,10 +344,17 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sets", nargs="*")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--singles", action="store_true", help="upgrade the single wrappers in SINGLES")
     args = ap.parse_args()
     if args.check:
         return check()
     arts = catalog_arts()
+    if args.singles:
+        for s, picks in SINGLES.items():
+            for k, url in picks.items():
+                if Image.open(ROOT / arts[s][k].replace(".avif", ".png")).width < 600:
+                    recut_one(s, k, arts[s][k], url)
+        return 0
     for s in args.sets or SOURCES:
         # With no sets named, only wrappers not yet upgraded (still under 600 px).
         if not args.sets and Image.open(ROOT / arts[s][0].replace(".avif", ".png")).width >= 600:

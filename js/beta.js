@@ -1,12 +1,11 @@
 /* BETA TESTING: the casino's invite-only games (worker/beta.js settles every one).
 
    /casino/beta     join with an invite code, the perks, the games; the owner makes codes here
-   /casino/grass    Tall Grass: clear tiles, dodge the Voltorb, cash out
    /casino/tins     Mystery Tins: a themed tin, one card out
 
    The page only asks and shows. Every stake, roll and payout is the Worker's. */
 import { api, esc, coinTag, uuid } from "./casino-kit.js";
-import { BETA_GAMES, BETA_RULES, GRASS, TIN_MAX_OPEN, TIN_TIERS, grassMultiplier } from "./beta-rules.js?v=6";
+import { BETA_GAMES, BETA_RULES, TIN_MAX_OPEN, TIN_TIERS } from "./beta-rules.js?v=7";
 import { slabHTML } from "./slab.js?v=3";
 
 const fmtX = (m) => `${Number(m || 0).toFixed(2)}x`;
@@ -14,9 +13,7 @@ const num = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 
 const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body) });
 
 // ---- Art ---------------------------------------------------------------------------------
-const VOLTORB = `<svg class="bz-voltorb" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="var(--hp-low)" stroke="var(--k0)" stroke-width="2.5"/><path d="M4 20a16 16 0 0 0 32 0z" fill="#fff" stroke="var(--k0)" stroke-width="2.5"/><path d="M11 15l7 3M29 15l-7 3" stroke="var(--k0)" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 const ART = {
-  grass: `<svg viewBox="0 0 70 70" aria-hidden="true"><g stroke="var(--k0)" stroke-width="2.5"><rect x="4" y="4" width="18" height="18" fill="var(--hp)"/><rect x="26" y="4" width="18" height="18" fill="var(--hp)"/><rect x="48" y="4" width="18" height="18" fill="var(--box)"/><rect x="4" y="26" width="18" height="18" fill="var(--box)"/><rect x="26" y="26" width="18" height="18" fill="var(--hp)"/><rect x="48" y="26" width="18" height="18" fill="var(--hp)"/><rect x="4" y="48" width="18" height="18" fill="var(--hp)"/><rect x="26" y="48" width="18" height="18" fill="var(--hp-low)"/><rect x="48" y="48" width="18" height="18" fill="var(--hp)"/></g></svg>`,
   tins: `<svg viewBox="0 0 70 70" aria-hidden="true"><g stroke="var(--k0)" stroke-width="2.5"><rect x="8" y="22" width="54" height="34" fill="var(--cy)"/><rect x="5" y="14" width="60" height="10" fill="var(--yel)"/></g><circle cx="35" cy="39" r="7" fill="var(--box)" stroke="var(--k0)" stroke-width="2.5"/></svg>`,
 };
 
@@ -201,151 +198,6 @@ function homePage(ctx, root) {
     }
     return { show() { paint(); load(); } };
   });
-}
-
-// ---- Tall Grass -----------------------------------------------------------------------------
-/* A patch of tall grass, five by five, swaying. Cutting a clear tile sends the blades flying and leaves a sparkle
-   stamped with the multiplier it took you to. Over the field: what cashing out pays now, and an HP bar for how
-   likely the next tile is clear. Under it: what the next tiles pay. A Voltorb shakes the whole patch. */
-const TUFT = `<svg class="bz-tuft is-b" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38c1-8 2-13 4-18 1 6 2 9 3 12 1-9 3-17 6-23 1 8 2 15 3 21 1-7 3-13 5-19 2 7 3 14 4 20 1-5 2-9 5-13 1 7 2 13 6 20z"/></svg>
-  <svg class="bz-tuft is-f" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 39c1-7 2-11 5-16 1 5 1 8 2 11 2-8 4-14 8-20 1 8 2 13 3 19 1-4 3-8 6-11 1 6 2 11 6 17z"/><path class="bz-glint" d="M19 17c-2 5-3 9-4 14M29 25c-1 3-2 6-2 9"/></svg>`;
-const STUBBLE = `<svg class="bz-stubble" viewBox="0 0 40 12" aria-hidden="true"><path d="M3 11l2-7 3 7 3-9 3 9 3-7 3 7 3-9 3 9 3-6 3 6 3-7 2 7z"/></svg>`;
-const SPARK = `<svg class="bz-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.800 8.200L23 12l-8.200 2.800L12 23l-2.800-8.200L1 12l8.200-2.800z"/></svg>`;
-const ZAP = `<svg class="bz-zap" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 2l6 14 13-8-4 15 14 3-12 8 9 12-15-2-2 15-9-12-9 12-2-15-15 2 9-12-12-8 14-3-4-15 13 8z"/></svg>`;
-function grassPage(ctx, root) {
-  return page(ctx, root, "grass", (p) => {
-    let run = null;
-    let recent = [];
-    let last = { stake: 10, mines: 3 };
-    let fresh = -1; // the tile the last tap turned over: only it animates
-    let ended = false; // true for the one paint where the run just ended: the board reveals
-    const tile = (i) => {
-      const at = run?.open?.indexOf(i) ?? -1;
-      const open = at >= 0;
-      const volt = run?.voltorb?.includes(i);
-      const hit = run?.hit === i;
-      const live = run?.state === "open";
-      const cls = open ? "is-open" : volt ? `is-volt${hit ? " is-hit" : ""}` : run && !live ? "is-left" : "";
-      const inner = volt ? `${hit ? ZAP : ""}${VOLTORB}`
-        : open ? `${STUBBLE}${SPARK}<b>${fmtX(grassMultiplier(run.mines, at + 1))}</b>${fresh === i ? `<i class="bz-bit"></i><i class="bz-bit"></i><i class="bz-bit"></i><i class="bz-bit"></i>` : ""}`
-        : TUFT;
-      return `<button type="button" class="bz-tile ${cls}${fresh === i ? " is-new" : ""}" style="--i:${i}" data-tile="${i}" ${live && !open ? "" : "disabled"} aria-label="Tile ${i + 1}${open ? ", clear" : volt ? ", Voltorb" : ""}">${inner}</button>`;
-    };
-    /** What the next clear tiles pay, the very next one first. */
-    const ladder = (mines, n) => {
-      const left = GRASS.tiles - mines - n;
-      const steps = Array.from({ length: Math.min(4, left) }, (_, k) => grassMultiplier(mines, n + k + 1));
-      return steps.length ? `<p class="bz-ladder" aria-label="What the next clear tiles pay"><small>Next</small>${steps.map((m, k) => `<span class="${k ? "" : "is-next"}">${fmtX(m)}</span>`).join("")}</p>` : `<p class="bz-ladder"><small>The field is clear. Cash out.</small></p>`;
-    };
-    /** How likely the next tile is clear, as an HP bar. */
-    const safety = (mines, n) => {
-      const left = GRASS.tiles - n;
-      const safe = left > 0 ? Math.max(0, (left - mines) / left) : 0;
-      const tone = safe >= 0.6 ? "" : safe >= 0.35 ? " is-mid" : " is-low";
-      return `<p class="bz-safe${tone}"><span class="bz-safe-bar" aria-hidden="true"><i style="transform:scaleX(${safe.toFixed(3)})"></i></span><small><b>${Math.round(safe * 100)}%</b> the next tile is clear</small><span class="bz-safe-volt">${VOLTORB}<b>${mines}</b></span></p>`;
-    };
-    const clearLine = (m) => `${GRASS.tiles - m} clear tiles, ${Math.round(((GRASS.tiles - m) / GRASS.tiles) * 100)}% safe`;
-    /** Before a run: how many Voltorb hide, as quick picks with a step either side. */
-    const picker = () => `<div class="bz-volts" role="group" aria-label="How many Voltorb hide in the grass"><span class="bz-safe-volt">${VOLTORB}<b data-mines-out>${last.mines}</b></span>
-      <button type="button" class="ghost sm" data-mines-step="-1" aria-label="One fewer Voltorb">-</button>
-      ${[1, 3, 5, 10, 20].map((m) => `<button type="button" class="rt-word${last.mines === m ? " on" : ""}" data-mines="${m}">${m}</button>`).join("")}
-      <button type="button" class="ghost sm" data-mines-step="1" aria-label="One more Voltorb">+</button></div>`;
-    const recentHTML = () => recentRows(recent.map((r) => ({ won: r.state === "cashed", line: `${r.mines} Voltorb, ${r.open.length} clear`, mult: r.mult, stake: r.stake, payout: r.payout })));
-    function paint() {
-      const live = run?.state === "open";
-      const n = run?.open?.length || 0;
-      const pay = live ? Math.min(BETA_RULES.maxWin, Math.floor(run.stake * run.mult * 100) / 100) : 0;
-      const mines = run ? run.mines : last.mines;
-      const bump = fresh >= 0 && live ? " is-bump" : "";
-      const hud = !run ? `<div class="bz-hud"><p class="bz-hud-fig"><small>First clear tile pays</small><b data-first-hud>${fmtX(grassMultiplier(last.mines, 1))}</b></p><p class="bz-hud-side"><small data-clear-hud>${clearLine(last.mines)}</small><small>More Voltorb, bigger steps</small></p></div>`
-        : live ? `<div class="bz-hud is-live"><p class="bz-hud-fig"><small>${n ? "Cash out now for" : "Tap a tile"}</small><b class="${bump}">${n ? fmtX(run.mult) : "1.00x"}</b></p><p class="bz-hud-side">${n ? coinTag(pay) : coinTag(run.stake)}<small>${GRASS.tiles - run.mines - n} clear left</small></p></div>`
-        : run.state === "lost" ? `<div class="bz-hud is-bad"><p class="bz-hud-fig"><small>A wild Voltorb</small><b>Boom</b></p><p class="bz-hud-side">${coinTag(run.stake)}<small>stake lost after ${n} clear</small></p></div>`
-        : `<div class="bz-hud is-good"><p class="bz-hud-fig"><small>Cashed out at</small><b>${fmtX(run.mult)}</b></p><p class="bz-hud-side">${coinTag(run.payout)}<small>${n} clear, ${run.mines} Voltorb dodged</small></p></div>`;
-      root.innerHTML = `<div class="cs-page bz-page bz-grass">${p.head("Tall Grass")}
-        <div class="bz-play">
-          <div class="bz-board-wrap"><div class="bz-patch${run && !live ? " is-over" : ""}${ended ? " is-ended" : ""}${ended && run?.state === "lost" ? " is-boom" : ""}">${hud}
-            ${live ? safety(mines, n) : picker()}
-            <div class="bz-grid${run ? "" : " is-idle"}" style="--n:5">${Array.from({ length: GRASS.tiles }, (_, i) => tile(i)).join("")}</div>
-            <div data-ladder>${ladder(mines, live ? n : 0)}</div></div></div>
-          <form class="rt-box bz-box bz-controls" data-go>
-            ${live ? `<button type="button" class="solid rt-go" data-cash ${n ? "" : "disabled"}>Cash out ${n ? coinTag(pay) : ""}</button>
-              <p class="bz-note">${n ? `Or keep walking: the next clear tile takes it to ${fmtX(run.next)}.` : "Every clear tile raises the payout. Hit a Voltorb and the stake is gone."}</p>`
-            : `${stakeField("gr-stake", last.stake)}
-              <button class="solid rt-go" type="submit">${run ? "Walk in again" : "Walk into the grass"}</button>`}
-          </form>
-        </div>
-        <div data-recent>${recentHTML()}</div>
-      </div>`;
-      ended = false;
-    }
-    /** Pick how many Voltorb hide: everything that depends on it follows at once. */
-    function setMines(n) {
-      last.mines = Math.max(GRASS.minMines, Math.min(GRASS.maxMines, n));
-      const put = (sel, text) => { const el = root.querySelector(sel); if (el) el.textContent = text; };
-      put("[data-mines-out]", last.mines);
-      put("[data-clear-hud]", clearLine(last.mines));
-      put("[data-first-hud]", fmtX(grassMultiplier(last.mines, 1)));
-      root.querySelectorAll("[data-mines]").forEach((x) => x.classList.toggle("on", Number(x.dataset.mines) === last.mines));
-      root.querySelector("[data-ladder]").innerHTML = ladder(last.mines, 0);
-    }
-    root.addEventListener("click", (e) => {
-      if (run?.state === "open") return;
-      const pick = e.target.closest("[data-mines]"), step = e.target.closest("[data-mines-step]");
-      if (pick) setMines(Number(pick.dataset.mines));
-      else if (step) setMines(last.mines + Number(step.dataset.minesStep));
-    });
-    root.addEventListener("submit", async (e) => {
-      if (!e.target.closest("[data-go]")) return;
-      e.preventDefault();
-      if (p.state.busy) return;
-      last.stake = readStake(root, "gr-stake");
-      p.state.busy = true;
-      try {
-        const res = p.apply(await post("/api/casino/beta/grass/start", { stake: last.stake, mines: last.mines, requestId: uuid() }));
-        run = res.run;
-        fresh = -1;
-        paint();
-      } catch (err) { p.fail(err); } finally { p.state.busy = false; }
-    });
-    root.addEventListener("click", async (e) => {
-      const t = e.target.closest("[data-tile]");
-      const cash = e.target.closest("[data-cash]");
-      if ((!t && !cash) || p.state.busy || run?.state !== "open") return;
-      p.state.busy = true;
-      t?.classList.add("is-wait");
-      try {
-        const res = p.apply(t ? await post("/api/casino/beta/grass/tap", { id: run.id, tile: Number(t.dataset.tile) }) : await post("/api/casino/beta/grass/cash", { id: run.id }));
-        run = res.run;
-        fresh = t ? Number(t.dataset.tile) : -1;
-        ended = run.state !== "open";
-        if (run.state === "lost") { fresh = run.hit; ctx.buzz?.([60, 40, 90]); }
-        else if (t) ctx.buzz?.(12);
-        paint();
-        if (run.state !== "open") load(true);
-      } catch (err) { p.fail(err); } finally { p.state.busy = false; }
-    });
-    async function load(quiet) {
-      try {
-        const res = await api("/api/casino/beta/grass");
-        recent = res.recent || [];
-        if (!p.visible()) return;
-        // After a round the board is mid-reveal: only the list under it changes.
-        if (quiet) { const el = root.querySelector("[data-recent]"); if (el) el.innerHTML = recentHTML(); return; }
-        run = res.run;
-        fresh = -1;
-        paint();
-      } catch (err) { p.fail(err); }
-    }
-    return { show() { paint(); load(); } };
-  });
-}
-
-/** The player's last rounds of a game, as rows. */
-function recentRows(rows) {
-  if (!rows.length) return "";
-  return `<section class="cs-section bz-recent"><h2 class="cs-h">Your last rounds</h2><div class="cs-rows">${rows.map((r) => `<div class="rt-row bz-row${r.won ? " is-won" : ""}">
-    <span class="rt-row-lab">${r.won ? fmtX(r.mult) : "Lost"}</span><span class="rt-row-name">${esc(r.line)}<small>Stake ${num(r.stake)}</small></span>
-    <span class="rt-row-val">${r.won ? coinTag(r.payout) : ""}</span></div>`).join("")}</div></section>`;
 }
 
 // ---- Mystery Tins ------------------------------------------------------------------------
@@ -633,9 +485,8 @@ function tinsPage(ctx, root) {
 export function createBetaPages(ctx, roots) {
   return {
     beta: homePage(ctx, roots.beta),
-    grass: grassPage(ctx, roots.grass),
     tins: tinsPage(ctx, roots.tins),
   };
 }
-export const BETA_KEYS = ["beta", "grass", "tins"];
+export const BETA_KEYS = ["beta", "tins"];
 export { ART as BETA_ART };

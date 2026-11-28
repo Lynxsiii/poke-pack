@@ -157,31 +157,6 @@ export async function testRoll(env, userId) {
   return roll;
 }
 
-/** The casino mode of a test account ('fair' for anyone else), for games forced outside one roll (Tall Grass taps). */
-export async function casinoModeOf(env, userId) {
-  if (!isShadowId(userId)) return 'fair';
-  const row = await shadowRow(env, userId).catch(() => null);
-  return CASINO_MODES.includes(row?.casino) ? row.casino : 'fair';
-}
-
-/** Tall Grass in a forced mode: on win a Voltorb under the tapped tile moves to a tile nobody has opened; on lose the
-    first tap finds one. Returns the board to use (the same array when nothing moves). */
-export function rigGrassBoard(mode, board, open, tile, tiles) {
-  if (mode === 'win' && board.includes(tile)) {
-    const free = [];
-    for (let t = 0; t < tiles; t += 1) if (t !== tile && !board.includes(t) && !open.includes(t)) free.push(t);
-    if (!free.length) return board;
-    const to = free[Math.floor(Math.random() * free.length)];
-    return board.map((t) => (t === tile ? to : t)).sort((a, b) => a - b);
-  }
-  if (mode === 'lose' && !board.includes(tile)) {
-    const from = board.find((t) => !open.includes(t));
-    if (from == null) return board;
-    return board.map((t) => (t === from ? tile : t)).sort((a, b) => a - b);
-  }
-  return board;
-}
-
 /** What the cards in a roll are worth, for picking the best pack. */
 export const pullsValue = (cards, value) => (cards || []).reduce((sum, c) => sum + (Number(value(c)) || 0), 0);
 

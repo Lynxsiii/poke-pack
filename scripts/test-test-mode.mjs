@@ -6,17 +6,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../worker/index.js';
 import { seedLevel } from './lib/level-seed.mjs';
-import { rigGrassBoard, blockedReason } from '../worker/test-mode.js';
+import { blockedReason } from '../worker/test-mode.js';
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 // ---- Pure rules ---------------------------------------------------------------------------
-eq(rigGrassBoard('fair', [1, 2], [], 1, 25), [1, 2], 'normal odds never move a Voltorb');
-ok(!rigGrassBoard('win', [1, 2], [0], 1, 25).includes(1), 'win moves the Voltorb off the tapped tile');
-eq(rigGrassBoard('win', [1, 2], [0], 1, 25).length, 2, 'win keeps the Voltorb count');
-ok(rigGrassBoard('lose', [1, 2], [], 7, 25).includes(7), 'lose puts a Voltorb under the tap');
 eq(blockedReason('/api/trades', 'GET'), null, 'reads stay open');
 ok(blockedReason('/api/trades', 'POST'), 'trades are refused');
 eq(blockedReason('/api/casino/coinflips/bot', 'POST'), null, 'a flip against the bot is allowed');
@@ -102,17 +98,6 @@ for (let i = 0; i < 6; i++) {
 }
 await call('/api/test-mode', 'POST', { casino: 'win' }, owner.sid);
 eq(db.prepare('SELECT COUNT(*) n FROM coinflips WHERE host_id = ?').get(owner.id).n, 0, 'no flips on the real account');
-
-// Tall Grass: on win the field can be cleared tile by tile.
-const g = await call('/api/casino/beta/grass/start', 'POST', { stake: 5, mines: 10, requestId: rid() }, owner.sid);
-eq(g.status, 200, JSON.stringify(g.body));
-let run = g.body.run;
-for (let t = 0; t < 25 && run.state === 'open'; t++) run = (await call('/api/casino/beta/grass/tap', 'POST', { id: run.id, tile: t }, owner.sid)).body.run;
-eq(run.state, 'cashed', 'always win clears the whole field');
-await call('/api/test-mode', 'POST', { casino: 'lose' }, owner.sid);
-const g2 = (await call('/api/casino/beta/grass/start', 'POST', { stake: 5, mines: 1, requestId: rid() }, owner.sid)).body.run;
-eq((await call('/api/casino/beta/grass/tap', 'POST', { id: g2.id, tile: 0 }, owner.sid)).body.run.state, 'lost', 'always lose: the first tap finds a Voltorb');
-await call('/api/test-mode', 'POST', { casino: 'win' }, owner.sid);
 
 // Mystery Tins on win: the best card the tin holds.
 const tins = (await call('/api/casino/beta/tins', 'GET', null, owner.sid)).body.tins;
