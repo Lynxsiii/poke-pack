@@ -668,7 +668,7 @@ html[data-theme="dark"] #overlay.is-spread {
   padding: 3px 10px 4px;
   border-radius: var(--r-tag);
   background: var(--k);
-  color: #fff;
+  color: var(--on-k, #fff);
   font: 700 13.5px/1.2 var(--font-h);
   white-space: nowrap;
 }
@@ -1383,7 +1383,7 @@ html[data-theme="dark"] #overlay.is-spread {
   padding: 2px 11px 4px;
   border-radius: var(--r-tag);
   background: var(--k);
-  color: #fff;
+  color: var(--on-k, #fff);
   font: italic 800 16px/1.1 var(--font-xc);
   white-space: nowrap;
   pointer-events: none;
@@ -1446,6 +1446,7 @@ html[data-theme="dark"] #overlay.is-spread {
 #overlay .spread-card:focus-visible { outline: 3px solid var(--cy-2); outline-offset: 3px; }
 #overlay .box-cards { width: min(980px, 100%); margin: 28px auto 0; padding: 0; }
 #overlay .box-cards-title { margin: 0 0 12px; padding-bottom: 8px; border-bottom: var(--line-w) solid var(--k); font: italic 800 22px/1.1 var(--font-xc); }
+#overlay .box-cards-note { margin: -4px 0 12px; color: var(--k-2); font: 600 13px/1.3 var(--font); }
 #overlay .box-cards-group + .box-cards-group { margin-top: 16px; }
 #overlay .box-cards-group h4 { margin: 0 0 8px; color: var(--k-2); font: 700 14px/1.2 var(--font); }
 #overlay .box-cards-group h4 span { margin-left: 6px; font-variant-numeric: tabular-nums; }
@@ -1459,12 +1460,13 @@ html[data-theme="dark"] #overlay.is-spread {
   padding: 1px 6px 2px;
   border-radius: var(--r-tag);
   background: var(--k);
-  color: #fff;
+  color: var(--on-k, #fff);
   font: 700 12px/1.25 var(--font-h);
   pointer-events: none;
 }
 #overlay .box-count { right: 0; bottom: 0; font-variant-numeric: tabular-nums; }
-#overlay .box-new { left: 0; top: 0; background: var(--hp-low); }
+/* Bottom left: a card's name is printed top left, so the tag never covers it. */
+#overlay .box-new { left: 0; bottom: 0; background: var(--hp-low); color: #fff; }
 #overlay .spread-tip { margin: 18px 0 0; color: var(--k-2); font: 500 14px/1.4 var(--font); text-align: left; }
 /* What a first pack teaches, once, under the cards it is about. */
 #overlay .first-tip { max-width: 46ch; padding-top: 14px; border-top: var(--line-w) solid var(--line); color: var(--k); font-size: 15px; line-height: 1.45; }
