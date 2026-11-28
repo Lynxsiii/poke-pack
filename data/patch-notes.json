@@ -1,5 +1,20 @@
 [
   {
+    "id": "2026-11-28-casino-tiles",
+    "date": "2026-11-28",
+    "kind": "better",
+    "big": 2,
+    "title": "New art on the casino's game tiles",
+    "summary": "Coinflip, Jackpot, Upgrader and Pack battles each got a proper picture on the casino page.",
+    "items": [
+      "Coinflip shows the coin caught mid-flip.",
+      "Jackpot is a fan of cards around a stack of coins.",
+      "Upgrader shows a bulk card, the dial and the chase card of the set you're on.",
+      "Pack battles is two packs either side of a VS plate.",
+      "The Beta testing row matches the others now."
+    ]
+  },
+  {
     "id": "2026-11-28-faster-everywhere",
     "date": "2026-11-28",
     "kind": "better",

@@ -303,11 +303,13 @@ a.cs-row-lab:hover { color: var(--on-k); }
   background-color: var(--box-2); background-image: var(--dots); background-size: 14px 14px;
   overflow: hidden;
 }
-.hub-game-art::before {
-  content: ""; position: absolute; z-index: -1; top: -10px; bottom: -10px; left: 50%; width: 52%;
-  background: var(--cy-3); transform: translateX(-50%) skewX(var(--skew));
-  transition: transform 0.24s var(--ease-out), background-color 0.16s ease;
+.hub-game-art::before, .hub-game-art::after {
+  content: ""; position: absolute; z-index: -1; top: -10px; bottom: -10px; left: 50%; width: 58%;
+  background: var(--slab); transform: translateX(-50%) skewX(var(--skew));
+  transition: transform 0.24s var(--ease-out);
 }
+/* a thin second band beside the first, the way the page's own ground is cut */
+.hub-game-art::after { left: 91%; width: 5%; }
 .hub-game-obj { display: grid; place-items: center; transition: transform 0.3s var(--ease-out); }
 .hub-game-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px 16px; }
 .hub-game-copy b { font: italic 800 clamp(21px, 5.8vw, 28px)/1 var(--font-xc); letter-spacing: -0.02em; }
@@ -327,8 +329,9 @@ a.cs-row-lab:hover { color: var(--on-k); }
 }
 @media (hover: hover) {
   .hub-game:hover { transform: translate(-2px, -3px); box-shadow: var(--drop-sm); }
-  .hub-game:hover .hub-game-obj { transform: translateY(-7px) rotate(-5deg) scale(1.05); }
-  .hub-game:hover .hub-game-art::before { background-color: var(--cy); transform: translateX(-50%) skewX(var(--skew)) scaleX(1.08); }
+  .hub-game:hover .hub-game-obj { transform: translateY(-5px) rotate(-3deg) scale(1.05); }
+  .hub-game:hover .hub-game-art::before { transform: translateX(-50%) skewX(var(--skew)) scaleX(1.1); }
+  .hub-game:hover .hub-game-art::after { transform: translateX(120%) skewX(var(--skew)); }
   .hub-game:hover .hub-game-go { transform: translateX(4px); }
 }
 .hub-game:active { transform: translateY(2px); box-shadow: none; }
@@ -364,12 +367,12 @@ a.cs-row-lab:hover { color: var(--on-k); }
 }
 @media (min-width: 720px) {
   .hub-games { gap: 16px; }
-  .hub-game-art { height: 150px; }
+  .hub-game-art { height: 160px; }
 }
 @media (min-width: 961px) {
   .hub-head { margin-bottom: 24px; }
   .hub-games { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-  .hub-game-art { height: 170px; }
+  .hub-game-art { height: 190px; }
   .hub-game-art .cs-art { transform: scale(1.18); }
   .hub-game-copy { padding: 14px 16px 18px; }
   .hub-game-copy span { font-size: 14px; }
@@ -382,6 +385,69 @@ a.cs-row-lab:hover { color: var(--on-k); }
   .hub-game-art { height: 118px; }
   .hub-game-copy { padding: 10px 11px 14px; }
 }
+
+/* ---- The hub's scenes (js/hub-art.js) ---------------------------------------------
+   A 3:2 box, --u px tall. Everything inside is a share of it. Objects carry one hard
+   shadow, down and to the right, like every object on the site. */
+.ha {
+  --u: 114; --s: calc(var(--u) * 1px);
+  --ha-drop: drop-shadow(calc(var(--s) * 0.035) calc(var(--s) * 0.045) 0 rgb(0 0 0 / 0.34));
+  position: relative; display: block; flex: none; width: calc(var(--s) * 1.5); height: var(--s);
+  pointer-events: none; color: var(--k);
+}
+.ha > * { position: absolute; }
+.ha img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; user-select: none; }
+/* a coin: drawn at 160px (its facets are cut for that size) and scaled to the scene */
+.ha-coin { --d: 0.5; display: block; width: 160px; height: 160px; margin: -80px 0 0 -80px; transform: scale(calc(var(--u) * var(--d) / 160)); }
+.ha-coin .cf-tilt { transition: none; }
+
+/* Coinflip: the coin in the air, mid turn, its shadow small on the ground under it */
+.ha-flip .ha-coin.is-hero { --d: 0.8; left: 50%; top: 46%; --rx0: 24; --ry0: -34; rotate: -10deg; }
+.ha-flip .ha-ground { left: 50%; bottom: 0; width: 44%; height: 9%; margin-left: -20%; border-radius: 50%; background: rgb(0 0 0 / 0.34); }
+.ha-flip-arcs { inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* Jackpot: five cards thrown in, a stack of coins in front and one that rolled off it */
+.ha-fan { left: 50%; top: 0; width: 0; height: 66%; }
+.ha-fan span {
+  position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 63 / 88; margin-left: calc(var(--s) * -0.236);
+  border-radius: 5%; overflow: hidden; transform-origin: 50% 118%;
+  transform: rotate(calc((var(--i) - 2) * 21deg)); filter: var(--ha-drop);
+}
+.ha-fan span[style*="--i:2"] { z-index: 1; }
+.ha-stack { left: 44%; top: 0; width: 0; height: 100%; z-index: 2; }
+.ha-stack .ha-coin { position: absolute; --d: 0.5; left: 0; --rx0: 64; }
+.ha-stack .is-c1 { top: 84%; }
+.ha-stack .is-c2 { top: 76%; margin-left: -77px; }
+.ha-stack .is-c3 { top: 68%; margin-left: -82px; }
+.ha-pot .is-loose { --d: 0.34; left: 73%; top: 80%; z-index: 3; --rx0: 14; --ry0: 22; rotate: 12deg; }
+
+/* Upgrader: the card you put up, the dial, the card you are after */
+.ha-card { display: block; aspect-ratio: 63 / 88; border-radius: 5%; overflow: hidden; filter: var(--ha-drop); }
+.ha-card.is-from { left: 5%; bottom: 6%; height: 50%; z-index: 2; transform: rotate(-11deg); }
+.ha-card.is-to { right: 4%; top: 6%; height: 86%; z-index: 2; transform: rotate(7deg); }
+.ha-dial { left: 50%; top: 50%; width: calc(var(--s) * 0.74); height: calc(var(--s) * 0.74); margin: calc(var(--s) * -0.4) 0 0 calc(var(--s) * -0.47); z-index: 1; filter: var(--ha-drop); }
+.ha-dial-plate { fill: var(--box); stroke: var(--k); stroke-width: 3.4; }
+.ha-dial-track { stroke: var(--rule-2); }
+.ha-dial-win { stroke: var(--hp); }
+.ha-dial-needle { stroke: var(--k); }
+.ha-dial-hub { fill: var(--k); }
+
+/* Pack battles: two boosters squared up, the VS plate between them */
+.ha-pack { display: block; bottom: 4%; height: 90%; filter: var(--ha-drop); }
+.ha-pack img { width: auto; max-width: none; }
+.ha-pack.is-left { right: 55%; transform-origin: 100% 100%; transform: rotate(-9deg); }
+.ha-pack.is-right { left: 55%; transform-origin: 0 100%; transform: rotate(9deg); }
+.ha-vs {
+  left: 50%; top: 56%; z-index: 3; display: grid; place-items: center;
+  min-width: calc(var(--s) * 0.4); padding: calc(var(--s) * 0.035) calc(var(--s) * 0.07) calc(var(--s) * 0.05);
+  border: var(--line-w) solid var(--on-k); background: var(--k); color: var(--on-k);
+  font: italic 800 calc(var(--s) * 0.25)/1 var(--font-xc); letter-spacing: -0.02em;
+  transform: translate(-50%, -50%) skewX(var(--skew)); filter: var(--ha-drop);
+}
+.ha-vs span { display: block; transform: skewX(var(--unskew)); }
+@media (min-width: 720px) { .ha { --u: 138; } }
+@media (min-width: 961px) { .ha { --u: 164; } }
+@media (max-width: 370px) { .ha { --u: 98; } }
 
 /* ---- The table arts (casino-kit.js coinArtHTML / potArtHTML / battlesArtHTML) ----
    One family: the real objects, drawn large, each with the look's hard shadow.
