@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-11-28-mystery-tins-rebuilt",
+    "date": "2026-11-28",
+    "kind": "new",
+    "big": 3,
+    "title": "Mystery Tins rebuilt: 150 tins, 30 a shelf",
+    "summary": "Every tin now has a clear theme: starters by region, Eeveelutions, legendary birds and beasts, fossils, ghosts, Team Rocket, Gold Star, Shining, Crystal and more, with a smaller share of one-Pokémon tins. Each shelf has 30 tins, 10 of them Japanese, and tins now draw from every era back to Base Set. The shelves are renamed Rookie, Trainer, Ace, Elite and Champion, with odds labels from Long shot to Best odds. Paybacks are unchanged."
+  },
+  {
     "id": "2026-11-28-mega-jp-set-codes",
     "date": "2026-11-28",
     "kind": "fix",

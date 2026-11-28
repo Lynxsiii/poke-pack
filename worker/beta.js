@@ -1,7 +1,7 @@
 import { PLAYABLE_SETS, ALL_SETS, sellValue } from '../js/catalog.js';
 import {
   BETA_RULES, BETA_ADMINS, stakeCents, payoutCents, grassMultiplier,
-  TINS, TIN_MAX_OPEN, TIN_MAX_LEAN, tinTier, tinWeight, tinReturn, tinLean, tinPrice, isPieceCard,
+  TINS, TIN_MAX_OPEN, TIN_MAX_LEAN, tinTier, tinWeight, tinReturn, tinLean, tinPrice, tinTakesPrice,
 } from '../js/beta-rules.js';
 import { GRADING_LIMITS, bandFor, gradedValueOf } from '../js/grading-rules.js';
 import { ensureGradingSchema } from './grading.js';
@@ -170,44 +170,55 @@ export async function settleRetired(env, user) {
   }
 }
 
-const cardBrief = (c, cents) => ({ id: c.id, name: c.name, image: c.imageSmall || c.image, number: c.number ?? null, rarity: c.rarity ?? null, price: coins(cents) });
-async function pricedCards(env, helpers, request, set) {
-  const cards = await helpers.loadSetCards(env, request, set);
-  return cards.filter((c) => typeof c.market === 'number' && c.market > 0 && c.image && !String(c.id).startsWith('energy-'))
-    .map((c) => ({ card: c, cents: Math.round(sellValue(c) * 100) }));
-}
 // ---- Mystery Tins ------------------------------------------------------------------------
 let tinCache = { at: 0, tins: null };
+let tinPool = null;
+/** Which cards each tin can hold, worked out ahead of time (scripts/build_tin_pool.mjs): one file, not every set. */
+async function loadTinPool(env, request) {
+  if (tinPool) return tinPool;
+  const res = await env.ASSETS.fetch(new Request(new URL('/data/tin-pool.json', request.url), { method: 'GET' }));
+  if (!res.ok) error('The tins are being restocked. Try again in a minute.', 503);
+  const raw = await res.json();
+  const sets = raw.sets.map((id) => ALL_SETS.find((s) => s.id === id) || null);
+  tinPool = {
+    cards: raw.cards.map(([id, name, image, number, rarity, set, market]) => ({ id, name, image, number, rarity, market, set: sets[set] })),
+    tins: raw.tins,
+  };
+  return tinPool;
+}
 /** Every tin with what is inside, the odds and the price. A tin's price is fixed (TINS); the lean of its odds is solved here so
     that its shelf's share of the price comes back on average, valued like selling (a slab at what the slab sells for). */
 export async function loadTins(env, helpers, request) {
   if (tinCache.tins && Date.now() - tinCache.at < 10 * 60 * 1000) return tinCache.tins;
+  const pool = await loadTinPool(env, request);
+  // Today's prices where the price book has them, the file's otherwise: the same figure the card sells for.
+  const latest = helpers.latestPrices ? await helpers.latestPrices(env).catch(() => null) : null;
+  const worth = new Map();
+  const centsOf = (c) => {
+    let cents = worth.get(c.id);
+    if (cents == null) {
+      const live = latest?.sets?.get(c.set.id)?.cards?.[c.id];
+      cents = Math.round(sellValue({ market: live > 0 ? live : c.market, rarity: c.rarity }) * 100);
+      worth.set(c.id, cents);
+    }
+    return cents;
+  };
   const out = [];
   for (const tin of TINS) {
-    const seen = new Set();
     const cards = [];
-    for (const id of tin.sets) {
-      const set = ALL_SETS.find((s) => s.id === id);
-      if (!set) continue;
-      for (const p of await pricedCards(env, helpers, request, set)) {
-        if (seen.has(p.card.id)) continue;
-        if (p.card.energy || p.card.supertype === 'Energy') continue;
-        if (isPieceCard(p.card)) continue;
-        if (tin.names && !tin.names.test(p.card.name || '')) continue;
-        if (tin.types && !(p.card.supertype === 'Pokémon' && tin.types.some((t) => p.card.types?.includes(t)))) continue;
-        if (tin.kind === 'supporter' && !(p.card.supertype === 'Trainer' && p.card.subtypes?.includes('Supporter'))) continue;
-        if (tin.kind === 'tagteam' && !p.card.subtypes?.some((x) => /tag team/i.test(x))) continue;
-        if (tin.hits && /^(common|uncommon)$/i.test(p.card.rarity || '')) continue;
-        if (tin.min && p.cents < tin.min * 100) continue;
-        if (tin.gap && p.cents > tin.gap[0] * 100 && p.cents < tin.gap[1] * 100) continue;
-        seen.add(p.card.id);
-        if (!tin.slab) { cards.push({ ...cardBrief(p.card, p.cents), cents: p.cents, setName: set.name }); continue; }
-        // A slab tin: the card once per grade, each worth what that slab sells for.
-        const band = bandFor(set);
-        for (const grade of tin.slab) {
-          const cents = Math.round(gradedValueOf(p.cents / 100, p.card.id, grade, set) * 100);
-          cards.push({ ...cardBrief(p.card, cents), cents, setName: set.name, grade, band: band.id });
-        }
+    for (const i of pool.tins[tin.id] || []) {
+      const c = pool.cards[i];
+      if (!c?.set) continue;
+      const raw = centsOf(c);
+      if (!tinTakesPrice(tin, raw)) continue;
+      const brief = { id: c.id, name: c.name, image: c.image, number: c.number, rarity: c.rarity, setName: c.set.name };
+      if (!tin.slab) { cards.push({ ...brief, price: coins(raw), cents: raw }); continue; }
+      // A slab tin: the card once per grade, each worth what that slab sells for.
+      const band = bandFor(c.set);
+      for (const grade of tin.slab) {
+        const cents = Math.round(gradedValueOf(raw / 100, c.id, grade, c.set) * 100);
+        if (tin.slabMin && cents < tin.slabMin * 100) continue;
+        cards.push({ ...brief, price: coins(cents), cents, grade, band: band.id });
       }
     }
     if (cards.length < 5) continue;
@@ -222,7 +233,7 @@ export async function loadTins(env, helpers, request) {
     let ev = 0;
     for (const c of cards) { c.odds = tinWeight(c.cents, pow) / total; ev += c.odds * c.cents; }
     cards.sort((a, b) => b.cents - a.cents);
-    out.push({ id: tin.id, name: tin.name, line: tin.line || '', color: tin.color || '', tier: tier.id, slab: Boolean(tin.slab), price, ev, cards });
+    out.push({ id: tin.id, name: tin.name, line: tin.line || '', color: tin.color || '', tier: tier.id, ja: Boolean(tin.ja), slab: Boolean(tin.slab), price, ev, cards });
   }
   tinCache = { at: Date.now(), tins: out };
   return out;
@@ -232,11 +243,30 @@ const viewTinRun = (row) => {
   const d = parse(row.data) || {};
   return { id: row.id, game: 'tins', tin: d.tin, tinName: d.tinName, card: d.card, price: coins(row.stake), createdAt: row.created_at };
 };
+/** How many of a tin's cards the shelves carry: the chase cards. A tin's own page asks for the rest (?tin=<id>). */
+const TIN_SHOWN = 6;
 // `risk` is for a page loaded before the shelves: it only knew the high roller shelf.
-const publicTin = (t) => ({ id: t.id, name: t.name, line: t.line, color: t.color, tier: t.tier, slab: t.slab, risk: t.tier === 'roller' ? 'high' : '', back: Math.round((t.ev / t.price) * 1000) / 1000, price: coins(t.price), cards: t.cards.map(({ cents, band, ...c }) => c) });
+const publicTin = (t, all = true) => {
+  const beat = t.cards.filter((c) => c.cents >= t.price);
+  return {
+    id: t.id, name: t.name, line: t.line, color: t.color, tier: t.tier, ja: t.ja, slab: t.slab, risk: t.tier === 'roller' ? 'high' : '',
+    back: Math.round((t.ev / t.price) * 1000) / 1000, price: coins(t.price),
+    count: t.cards.length, beat: beat.length, chance: beat.reduce((sum, c) => sum + c.odds, 0), full: all,
+    cards: (all ? t.cards : t.cards.slice(0, TIN_SHOWN)).map(({ cents, band, ...c }) => c),
+  };
+};
 async function tins(env, helpers, user, action, body, method, request) {
   const list = await loadTins(env, helpers, request);
-  if (method === 'GET') return helpers.json({ tins: list.map(publicTin), recent: (await recent(env, user.id, 'tins')).map(viewTinRun), serverNow: Date.now() });
+  if (method === 'GET') {
+    // One tin in full (every card and its odds), or every tin with its chase cards.
+    const one = new URL(request.url).searchParams.get('tin');
+    if (one) {
+      const tin = list.find((t) => t.id === one);
+      if (!tin) error('That tin is gone.', 404);
+      return helpers.json({ tin: publicTin(tin), serverNow: Date.now() });
+    }
+    return helpers.json({ tins: list.map((t) => publicTin(t, false)), recent: (await recent(env, user.id, 'tins')).map(viewTinRun), serverNow: Date.now() });
+  }
   if (action !== 'open') error('Not found.', 404);
   const gate = await mayPlay(env, helpers, user);
   if (gate) return gate;
