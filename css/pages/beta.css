@@ -216,6 +216,27 @@
 .bz-view-keys .solid { min-height: 54px; font-size: 18px; }
 .bz-view-keys .bz-note { text-align: center; }
 .bz-all { margin-top: 26px; }
+.bz-all > .cs-h { padding-bottom: 6px; }
+.bz-all-note { margin: 0 0 14px; }
+/* The bulk: everything worth less than the tin, folded into one bar that opens on the full list. */
+.bz-bulk { margin-top: 28px; }
+.bz-bulk > summary {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 14px; align-items: baseline; gap: 12px;
+  min-height: 56px; padding: 15px 16px; box-sizing: border-box; list-style: none; cursor: pointer;
+  border: var(--line-w) solid var(--k); border-radius: var(--r); background: var(--box);
+}
+.bz-bulk > summary::-webkit-details-marker { display: none; }
+.bz-bulk > summary b { font: italic 800 21px/1 var(--font-xc); letter-spacing: -0.015em; }
+.bz-bulk > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-2); font: 700 13.5px var(--font-h); font-variant-numeric: tabular-nums; }
+.bz-bulk > summary::after {
+  content: ""; align-self: center; width: 8px; height: 8px; margin-top: -4px;
+  border-right: 3px solid var(--k); border-bottom: 3px solid var(--k);
+  transform: rotate(45deg); transition: transform 0.2s ease;
+}
+.bz-bulk[open] > summary::after { transform: translateY(3px) rotate(225deg); }
+.bz-bulk > summary:focus-visible { outline: 3px solid var(--yel); outline-offset: 3px; }
+@media (hover: hover) { .bz-bulk > summary:hover { background: var(--box-2); } }
+.bz-bulk[open] > .bz-all-note { margin-top: 12px; }
 .bz-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
 @media (min-width: 640px) { .bz-cards { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 20px 14px; } }
 .bz-cell { all: unset; display: grid; align-content: start; gap: 2px; cursor: pointer; min-width: 0; }
