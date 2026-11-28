@@ -51,177 +51,285 @@ export function grassMultiplier(mines, safe) {
 
 // ---- Mystery Tins -------------------------------------------------------------
 /* A tin is never about a set (anyone can just open that set). It is a Pokémon, an evolution line, a type or a kind
-   of card, drawn from the pool of sets below.
+   of card, drawn from every English set or every Japanese one.
 
-   Tins sit on five shelves (TIN_TIERS), cheapest first. A shelf sets what its tins cost and how much of the price
-   comes back on average: the bargain bin is a coin a go and nearly always bulk, the high rollers cost hundreds and
-   every card inside is a hit. Noah, 2026-11-28: "low priced ones with terrible odds, eh odds, mid tier, high tier,
-   then high roller".
+   Tins sit on five shelves (TIN_TIERS), cheapest first, 30 tins a shelf, 10 of them Japanese. A shelf sets what its
+   tins cost and how much of the price comes back on average: the first is a coin a go and nearly always bulk, the
+   last costs hundreds and every card inside is a hit.
 
-   Each tin: id, name, line, color (the tin's paint, art only), tier, price (coins), and which cards count:
-     names   a pattern the card's name must match
-     types   Pokémon of any of these types
-     kind    "supporter" (Supporter cards), "tagteam" (TAG TEAM Pokémon)
-     hits    true leaves out commons and uncommons
-     min     only cards worth at least this many coins
-     gap     [low, high] leaves out every card worth between the two: bulk or a big hit, nothing in the middle
-     slab    [grades]: the tin holds graded slabs, not raw cards. Every card comes in each of these grades, each
-             worth what that slab sells for (js/grading-rules.js), and the one you land on is minted into your case.
-     back    the share of the price that comes back on average, when it differs from the shelf's (never over
-             BETA_RULES.tinMaxEdge)
+   Noah, 2026-11-28: "use different cards, use japenese, I want though 30 tins in each section". So no two tins are
+   the same cut of the same cards: a Pokémon has one English tin (two for the few everyone asks for) and at most one
+   Japanese one, a Tag Team card lives only in the Tag Team tins, and no card is the best card of more than two tins
+   (scripts/test-beta.mjs holds the line-up to that).
+
+   Each tin: id, name, line, tier, price (coins), and which cards count:
+     ja       true: Japanese sets only. Otherwise English sets only.
+     from     only sets whose id matches (an era, never one set)
+     names    a pattern the card's name must match
+     not      a pattern the card's name must not match
+     types    Pokémon of any of these types
+     kind     "supporter" (Supporter cards), "tagteam" (TAG TEAM cards)
+     rarity   a pattern the card's rarity must match
+     pokemon  true leaves out Trainers
+     min      only cards worth at least this many coins
+     gap      [low, high] leaves out every card worth between the two: bulk or a big hit, nothing in the middle
+     slab     [grades]: the tin holds graded slabs, not raw cards. Every card comes in each of these grades, each
+              worth what that slab sells for (js/grading-rules.js), and the one you land on is minted into your case.
+     slabMin  only slabs worth at least this many coins
+     back     the share of the price that comes back on average, when it differs from the shelf's (never over
+              BETA_RULES.tinMaxEdge)
+
+   Which cards a tin can hold is worked out ahead of time (scripts/build_tin_pool.mjs writes data/tin-pool.json), so
+   the Worker reads one file and not two hundred sets. Run that script after adding a set or changing a tin.
 
    The price is fixed. The odds are what move: cheap cards come up more often than dear ones (tinWeight), and the
    lean is solved each time prices update (tinLean) so that the tin returns its share and no more. If the cheapest
    cards alone would return more than that, the price goes up instead (tinPrice). Every tin's page shows its real
    figure and every card's real odds. */
-const POOL = ["sv3pt5", "sv4pt5", "sv3", "sv8", "sv8pt5", "sv10", "sv6pt5", "me1", "me2", "swsh7", "swsh9", "swsh11", "swsh12pt5", "cel25", "sm115", "sm12", "xy12",
-  "sv1", "sv2", "sv4", "sv5", "sv6", "sv7", "sv9", "swsh12", "swsh10", "swsh8", "swsh5", "swsh6", "swsh45", "sm11", "sm10", "sm9", "sm8", "sm3", "xy1", "xy8"];
 /** The shelves, cheapest first. `back` is the share of a tin's price that comes back on average. */
 export const TIN_TIERS = [
-  { id: "bargain", name: "Bargain bin", odds: "Terrible odds", back: 0.65, line: "Bulk nearly every time, with a tiny shot at the big one." },
-  { id: "budget", name: "Budget", odds: "Eh odds", back: 0.75, line: "One Pokémon's whole line, bulk and all. Hits are in there, just not often." },
-  { id: "mid", name: "Mid", odds: "Fair odds", back: 0.85, line: "No bulk under 2 coins. A decent pull turns up every few tins." },
-  { id: "high", name: "High", odds: "Good odds", back: 0.9, line: "Hits only. Every card is worth 10 coins or more." },
-  { id: "roller", name: "High roller", odds: "Best odds", back: 0.94, line: "Nothing inside is worth under 100 coins." },
+  { id: "bargain", name: "Rookie", odds: "Long shot", back: 0.65, line: "Bulk nearly every time, with a tiny shot at one big card." },
+  { id: "budget", name: "Trainer", odds: "Slim odds", back: 0.75, line: "Every print of one Pokémon, bulk and all. Hits are in there, just not often." },
+  { id: "mid", name: "Ace", odds: "Fair odds", back: 0.85, line: "No bulk under 2 coins. A decent pull turns up every few tins." },
+  { id: "high", name: "Elite", odds: "Strong odds", back: 0.9, line: "Hits only. Every card is worth 25 coins or more." },
+  { id: "roller", name: "Champion", odds: "Best odds", back: 0.94, line: "Nothing inside is worth under 100 coins." },
 ];
 export const tinTier = (id) => TIN_TIERS.find((t) => t.id === id) || TIN_TIERS[1];
-const EEVEES = /\b(eevee|vaporeon|jolteon|flareon|espeon|umbreon|leafeon|glaceon|sylveon)\b/i;
-const CHARIZARD = /\b(charmander|charmeleon|charizard)\b/i;
-const PIKACHU = /\b(pichu|pikachu|raichu)\b/i;
-const GENGAR = /\b(gastly|haunter|gengar)\b/i;
-const MEWS = /\b(mew|mewtwo)\b/i;
-const DRAGONS = /\b(dragonite|garchomp|salamence|dragapult|giratina|latias|latios|hydreigon|haxorus|rayquaza)\b/i;
-const STARTERS = /\b(bulbasaur|ivysaur|venusaur|squirtle|wartortle|blastoise)\b/i;
-const MEGAS = /^(mega |m )/i;
-const SLEEPY = /\b(snorlax|munchlax|psyduck|slowpoke|mimikyu)\b/i;
-const LEGENDS = /\b(mew|mewtwo|lugia|ho-oh|rayquaza|giratina)\b/i;
-const tin = (tier, price, id, name, line, color, rule) => ({ id, name, line, color, tier, price, sets: POOL, ...rule });
-const typeTin = (id, type, color) => tin("high", 50, id, `${type} type tin`, `${type} Pokémon worth 25 coins or more.`, color, { types: [type], hits: true, min: 25 });
-export const TINS = [
-  // Bargain bin: bulk, or one of the big ones. Nothing in between.
-  tin("bargain", 1, "zard-bust", "Charizard or bust tin", "Bulk, or a Charizard worth 100 coins or more.", "#7d1f12", { names: CHARIZARD, gap: [1, 100] }),
-  tin("bargain", 1, "umbreon-bust", "Umbreon or bust tin", "Bulk, or an Umbreon worth 100 coins or more.", "#1f2333", { names: /\b(umbreon|eevee)\b/i, gap: [1, 100] }),
-  tin("bargain", 1, "pika-bust", "Pikachu or bust tin", "Bulk, or a Pikachu worth 75 coins or more.", "#c99a0c", { names: PIKACHU, gap: [1, 75] }),
-  tin("bargain", 1, "gengar-bust", "Gengar or bust tin", "Bulk, or a Gengar worth 100 coins or more.", "#4a3587", { names: GENGAR, gap: [1, 100] }),
-  tin("bargain", 1, "mew-bust", "Mew or bust tin", "Bulk, or a Mew or Mewtwo worth 100 coins or more.", "#c66a9f", { names: MEWS, gap: [1, 100] }),
-  tin("bargain", 2, "dragon-bust", "Dragon or bust tin", "Bulk, or a dragon worth 100 coins or more.", "#4f3d9a", { names: DRAGONS, gap: [1, 100] }),
-  tin("bargain", 2, "eevee-bust", "Eeveelution or bust tin", "Bulk, or an Eeveelution worth 100 coins or more.", "#8a5a2c", { names: EEVEES, gap: [1, 100] }),
-  // Budget: one Pokémon or one line, every print of it.
-  tin("budget", 5, "eevee", "Eeveelution tin", "Eevee and all eight evolutions.", "#c98a4b", { names: EEVEES }),
-  tin("budget", 5, "charizard", "Charizard tin", "The whole Charmander line.", "#e8622c", { names: CHARIZARD }),
-  tin("budget", 5, "pikachu", "Pikachu tin", "Pichu, Pikachu and Raichu.", "#f2c418", { names: PIKACHU }),
-  tin("budget", 5, "gengar", "Gengar tin", "Gastly, Haunter and Gengar.", "#6b4fb3", { names: GENGAR }),
-  tin("budget", 5, "mew", "Mew and Mewtwo tin", "The two psychic legends.", "#e58fbf", { names: MEWS }),
-  tin("budget", 5, "gyarados", "Gyarados tin", "Magikarp and Gyarados.", "#2d6fc4", { names: /\b(magikarp|gyarados)\b/i }),
-  tin("budget", 5, "greninja", "Greninja tin", "Froakie, Frogadier and Greninja.", "#31508f", { names: /\b(froakie|frogadier|greninja)\b/i }),
-  tin("budget", 5, "gardevoir", "Gardevoir tin", "Ralts, Kirlia, Gardevoir and Gallade.", "#59b98c", { names: /\b(ralts|kirlia|gardevoir|gallade)\b/i }),
-  tin("budget", 5, "lucario", "Lucario tin", "Riolu and Lucario.", "#3c6fb0", { names: /\b(riolu|lucario)\b/i }),
-  tin("budget", 5, "starters", "Kanto starters tin", "Bulbasaur and Squirtle lines.", "#3aa6a0", { names: STARTERS }),
-  tin("budget", 5, "snorlax", "Sleepy favourites tin", "Snorlax, Psyduck, Slowpoke and Mimikyu.", "#3d7c86", { names: SLEEPY }),
-  // Mid: a group of Pokémon, nothing under 2 coins.
-  tin("mid", 25, "rayquaza", "Rayquaza tin", "The sky dragon, every print.", "#2f8a5e", { names: /\brayquaza\b/i, min: 2 }),
-  tin("mid", 25, "dragons", "Dragon tin", "Dragonite, Giratina, Garchomp and more.", "#7a63c9", { names: DRAGONS, min: 2 }),
-  tin("mid", 25, "birds", "Legendary birds tin", "Articuno, Zapdos and Moltres.", "#3f7fd0", { names: /\b(articuno|zapdos|moltres)\b/i, min: 2 }),
-  tin("mid", 25, "beasts", "Legendary beasts tin", "Raikou, Entei and Suicune.", "#b5683a", { names: /\b(raikou|entei|suicune)\b/i, min: 2 }),
-  tin("mid", 25, "towers", "Lugia and Ho-Oh tin", "The two tower guardians.", "#b9c4d6", { names: /\b(lugia|ho-oh)\b/i, min: 2 }),
-  tin("mid", 25, "creation", "Sinnoh legends tin", "Dialga, Palkia, Giratina and Arceus.", "#566a9c", { names: /\b(dialga|palkia|giratina|arceus)\b/i, min: 2 }),
-  tin("mid", 25, "night", "Umbreon and Darkrai tin", "Dark types after midnight.", "#2b3046", { names: /\b(umbreon|darkrai|zoroark|tyranitar)\b/i, min: 2 }),
-  tin("mid", 25, "mega", "Mega Evolution tin", "Only Mega Pokémon.", "#c44a8a", { names: MEGAS, min: 2 }),
-  tin("mid", 25, "supporters", "Supporter tin", "Trainers of every region, 5 coins and up.", "#d9577a", { kind: "supporter", min: 5 }),
-  tin("mid", 30, "slab-pikachu", "Graded Pikachu tin", "A Pikachu in a slab: RIP 8, 9 or 10.", "#d8a90e", { names: PIKACHU, min: 3, slab: [8, 9, 10] }),
-  // High: hits only.
-  typeTin("fire", "Fire", "#e2532f"),
-  typeTin("water", "Water", "#3a8fd6"),
-  typeTin("grass", "Grass", "#58a83c"),
-  typeTin("lightning", "Lightning", "#edc22a"),
-  typeTin("psychic", "Psychic", "#9a5fc0"),
-  typeTin("fighting", "Fighting", "#c0703a"),
-  typeTin("dark", "Darkness", "#3b4257"),
-  typeTin("steel", "Metal", "#8794a3"),
-  tin("high", 100, "tagteam", "Tag Team tin", "Two Pokémon on one card, 25 coins and up.", "#e09a2b", { kind: "tagteam", min: 25 }),
-  tin("high", 100, "zard-hits", "Charizard hits tin", "Only Charizards worth 25 coins or more.", "#a8321a", { names: /\bcharizard\b/i, min: 25 }),
-  tin("high", 100, "eevee-hits", "Eeveelution hits tin", "Only Eeveelutions worth 25 coins or more.", "#8a5a2c", { names: EEVEES, min: 25 }),
-  tin("high", 100, "legend-hits", "Legends hits tin", "Mew, Mewtwo, Lugia, Rayquaza and Giratina, 25 coins and up.", "#4b3f8f", { names: LEGENDS, min: 25 }),
-  tin("high", 150, "slab-zard", "Graded Charizard tin", "A Charizard in a slab: RIP 9 or 10.", "#b3401c", { names: /\bcharizard\b/i, min: 10, slab: [9, 10] }),
-  tin("high", 150, "slab-eevee", "Graded Eeveelution tin", "An Eeveelution in a slab: RIP 9 or 10.", "#9c6a35", { names: EEVEES, min: 10, slab: [9, 10] }),
-  // High rollers: nothing inside under 100 coins.
-  tin("roller", 300, "zard-roller", "Charizard high roller tin", "Only Charizards worth 100 coins or more.", "#8f2413", { names: /\bcharizard\b/i, min: 100 }),
-  tin("roller", 300, "legend-roller", "Legends high roller tin", "Mew, Mewtwo, Lugia, Rayquaza and Giratina worth 100 coins or more.", "#3d3378", { names: LEGENDS, min: 100 }),
-  tin("roller", 350, "eevee-roller", "Eeveelution high roller tin", "Only Eeveelutions worth 100 coins or more.", "#74481f", { names: EEVEES, min: 100 }),
-  tin("roller", 350, "tagteam-roller", "Tag Team high roller tin", "Only Tag Teams worth 100 coins or more.", "#b87a17", { kind: "tagteam", min: 100 }),
-  tin("roller", 400, "grails", "Grail tin", "Every card inside is worth 150 coins or more.", "#b08a1e", { min: 150 }),
-  tin("roller", 650, "slab-gems", "Gem mint tin", "Every slab is a RIP 10 of a card worth 100 coins or more.", "#1d1d22", { min: 100, slab: [10] }),
-  // ---- 2026-11-28, second batch (Noah: "add like 50 more mystery tins, maybe more expensive ones maybe cheaper up to you").
-  // Bargain bin.
-  tin("bargain", 1, "ray-bust", "Rayquaza or bust tin", "Bulk, or a dragon worth 100 coins or more.", "#1f6e49", { names: /\b(rayquaza|dragonite|dratini|dragonair)\b/i, gap: [1, 100] }),
-  tin("bargain", 1, "lugia-bust", "Lugia or bust tin", "Bulk, or a Lugia or Ho-Oh worth 50 coins or more.", "#8f9db5", { names: /\b(lugia|ho-oh|articuno|zapdos|moltres)\b/i, gap: [1, 50] }),
-  tin("bargain", 1, "giratina-bust", "Giratina or bust tin", "Bulk, or a Sinnoh legend worth 100 coins or more.", "#44506f", { names: /\b(dialga|palkia|giratina|arceus)\b/i, gap: [1, 100] }),
-  tin("bargain", 1, "gyarados-bust", "Gyarados or bust tin", "Magikarp bulk, or a Gyarados worth 50 coins or more.", "#24579a", { names: /\b(magikarp|gyarados)\b/i, gap: [1, 50] }),
-  tin("bargain", 1, "gardevoir-bust", "Gardevoir or bust tin", "Bulk, or a Gardevoir worth 50 coins or more.", "#3f9770", { names: /\b(ralts|kirlia|gardevoir|gallade)\b/i, gap: [1, 50] }),
-  tin("bargain", 1, "greninja-bust", "Greninja or bust tin", "Bulk, or a Greninja worth 50 coins or more.", "#263f73", { names: /\b(froakie|frogadier|greninja)\b/i, gap: [1, 50] }),
-  tin("bargain", 1, "blastoise-bust", "Starter or bust tin", "Bulk, or a Kanto starter worth 75 coins or more.", "#2e8782", { names: STARTERS, gap: [1, 75] }),
-  tin("bargain", 1, "mega-bust", "Mega or bust tin", "Bulk, or a Mega worth 100 coins or more.", "#9c3a6e", { names: MEGAS, gap: [0.5, 100] }),
-  tin("bargain", 2, "supporter-bust", "Supporter or bust tin", "Bulk Trainers, or a Supporter worth 50 coins or more.", "#b0435f", { kind: "supporter", gap: [0.5, 50] }),
-  tin("bargain", 2, "tagteam-bust", "Tag Team or bust tin", "A cheap Tag Team, or one worth 100 coins or more.", "#b87a17", { kind: "tagteam", gap: [8, 100] }),
-  tin("bargain", 2, "sleepy-bust", "Snorlax or bust tin", "Bulk, or a sleepy favourite worth 100 coins or more.", "#2f626a", { names: SLEEPY, gap: [1, 100] }),
-  // Budget: more lines.
-  tin("budget", 5, "dragonite", "Dragonite tin", "Dratini, Dragonair and Dragonite.", "#e0913a", { names: /\b(dratini|dragonair|dragonite)\b/i }),
-  tin("budget", 5, "garchomp", "Garchomp tin", "Gible, Gabite and Garchomp.", "#3b4f9a", { names: /\b(gible|gabite|garchomp)\b/i }),
-  tin("budget", 5, "tyranitar", "Tyranitar tin", "Larvitar, Pupitar and Tyranitar.", "#6f8a4c", { names: /\b(larvitar|pupitar|tyranitar)\b/i }),
-  tin("budget", 5, "blastoise", "Blastoise tin", "Squirtle, Wartortle and Blastoise.", "#3f86c9", { names: /\b(squirtle|wartortle|blastoise)\b/i }),
-  tin("budget", 5, "venusaur", "Venusaur tin", "Bulbasaur, Ivysaur and Venusaur.", "#4d9f6a", { names: /\b(bulbasaur|ivysaur|venusaur)\b/i }),
-  tin("budget", 5, "alakazam", "Alakazam tin", "Abra, Kadabra and Alakazam.", "#c9a03a", { names: /\b(abra|kadabra|alakazam)\b/i }),
-  tin("budget", 5, "machamp", "Machamp tin", "Machop, Machoke and Machamp.", "#7f8fa6", { names: /\b(machop|machoke|machamp)\b/i }),
-  tin("budget", 5, "arcanine", "Fire dogs tin", "Growlithe, Arcanine, Vulpix and Ninetales.", "#e07a2e", { names: /\b(growlithe|arcanine|vulpix|ninetales)\b/i }),
-  tin("budget", 5, "zoroark", "Zoroark tin", "Zorua and Zoroark, every form.", "#7a2f3d", { names: /\b(zorua|zoroark)\b/i }),
-  tin("budget", 5, "mimikyu", "Mimikyu tin", "Mimikyu, every print.", "#c9b56a", { names: /\bmimikyu\b/i }),
-  tin("budget", 5, "dragapult", "Dragapult tin", "Dreepy, Drakloak and Dragapult.", "#4a6a8f", { names: /\b(dreepy|drakloak|dragapult)\b/i }),
-  tin("budget", 5, "blaziken", "Hoenn starters tin", "Blaziken, Sceptile and Swampert lines.", "#d9552e", { names: /\b(torchic|combusken|blaziken|treecko|grovyle|sceptile|mudkip|marshtomp|swampert)\b/i }),
-  tin("budget", 4, "johto", "Johto starters tin", "Typhlosion, Feraligatr and Meganium lines.", "#b8892f", { names: /\b(cyndaquil|quilava|typhlosion|totodile|croconaw|feraligatr|chikorita|bayleef|meganium)\b/i }),
-  tin("budget", 5, "sinnoh", "Sinnoh starters tin", "Infernape, Empoleon and Torterra lines.", "#3d74a8", { names: /\b(chimchar|monferno|infernape|piplup|prinplup|empoleon|turtwig|grotle|torterra)\b/i }),
-  tin("budget", 5, "paldea", "Paldea starters tin", "Meowscarada, Skeledirge and Quaquaval lines.", "#5aa860", { names: /\b(sprigatito|floragato|meowscarada|fuecoco|crocalor|skeledirge|quaxly|quaxwell|quaquaval)\b/i }),
-  tin("budget", 4, "cats", "Cats tin", "Meowth, Persian, Espeon, Luxray and more.", "#c7a96b", { names: /\b(meowth|persian|skitty|delcatty|glameow|purugly|purrloin|liepard|litten|torracat|incineroar|shinx|luxio|luxray|espurr|meowstic|sprigatito|floragato|meowscarada)\b/i }),
-  tin("budget", 5, "ghosts", "Ghosts tin", "Chandelure, Banette, Dusknoir and friends.", "#5a4a86", { names: /\b(litwick|lampent|chandelure|shuppet|banette|duskull|dusclops|dusknoir|misdreavus|mismagius|sableye|spiritomb|greavard|houndstone|gholdengo|gimmighoul)\b/i }),
-  // Mid.
-  tin("mid", 25, "pseudo", "Powerhouse tin", "Dragonite, Tyranitar, Metagross, Garchomp and the other heavy hitters.", "#6a5c8f", { names: /\b(dragonite|tyranitar|salamence|metagross|garchomp|hydreigon|goodra|kommo-o|dragapult|baxcalibur)\b/i, min: 2 }),
-  tin("mid", 25, "regional", "Regional forms tin", "Alolan, Galarian, Hisuian and Paldean Pokémon.", "#4a9a94", { names: /\b(alolan|galarian|hisuian|paldean)\b/i, min: 2 }),
-  tin("mid", 15, "paradox", "Paradox tin", "Ancient and Future Pokémon.", "#8a4fb0", { names: /\b(iron (valiant|hands|bundle|treads|moth|thorns|jugulis|leaves|boulder|crown)|roaring moon|great tusk|scream tail|brute bonnet|flutter mane|slither wing|sandy shocks|walking wake|raging bolt|gouging fire|koraidon|miraidon)\b/i, min: 2 }),
-  tin("mid", 12, "beasts-ultra", "Ultra Beast tin", "Visitors from Ultra Space.", "#3fa6c4", { names: /\b(nihilego|buzzwole|pheromosa|xurkitree|celesteela|kartana|guzzlord|poipole|naganadel|stakataka|blacephalon|necrozma)\b/i, min: 2 }),
-  tin("mid", 25, "hoenn-legends", "Hoenn legends tin", "Kyogre, Groudon, Rayquaza, Latias and Latios.", "#2f7fa8", { names: /\b(kyogre|groudon|rayquaza|latias|latios|deoxys|jirachi)\b/i, min: 2 }),
-  tin("mid", 25, "unova-legends", "Unova legends tin", "Reshiram, Zekrom and Kyurem.", "#4b4f58", { names: /\b(reshiram|zekrom|kyurem|victini|keldeo|genesect)\b/i, min: 2 }),
-  tin("mid", 12, "galar-legends", "Galar legends tin", "Zacian, Zamazenta, Eternatus and Calyrex.", "#b03a5a", { names: /\b(zacian|zamazenta|eternatus|calyrex|urshifu|regieleki|regidrago)\b/i, min: 2 }),
-  tin("mid", 25, "mythical", "Mythical tin", "Mew, Celebi, Jirachi, Darkrai and more.", "#5fb07a", { names: /\b(mew|celebi|jirachi|manaphy|darkrai|shaymin|arceus|victini|meloetta|genesect|diancie|hoopa|volcanion|marshadow|zeraora|pecharunt)\b/i, min: 2 }),
-  tin("mid", 25, "pika-mid", "Pikachu picks tin", "Pikachu line, nothing under 2 coins.", "#e0b416", { names: PIKACHU, min: 2 }),
-  tin("mid", 25, "eevee-mid", "Eeveelution picks tin", "Eeveelutions, nothing under 2 coins.", "#b97c40", { names: EEVEES, min: 2 }),
-  tin("mid", 30, "slab-gengar", "Graded Gengar tin", "A Gengar in a slab: RIP 8, 9 or 10.", "#5b4399", { names: GENGAR, min: 3, slab: [8, 9, 10] }),
-  tin("mid", 30, "slab-starters", "Graded starters tin", "A Kanto starter in a slab: RIP 8, 9 or 10.", "#2f8f8a", { names: STARTERS, min: 3, slab: [8, 9, 10] }),
-  // High.
-  tin("high", 75, "dragon", "Dragon type tin", "Dragon Pokémon worth 25 coins or more.", "#6a58b8", { types: ["Dragon"], hits: true, min: 25 }),
-  typeTin("colorless", "Colorless", "#a8a39a"),
-  tin("high", 50, "supporter-hits", "Supporter hits tin", "Only Supporters worth 25 coins or more.", "#c44868", { kind: "supporter", min: 25 }),
-  tin("high", 75, "pika-hits", "Pikachu hits tin", "Only Pikachu line cards worth 25 coins or more.", "#d9a90e", { names: PIKACHU, min: 25 }),
-  tin("high", 100, "mega-hits", "Mega hits tin", "Only Megas worth 25 coins or more.", "#b03f7c", { names: MEGAS, min: 25 }),
-  tin("high", 100, "dragon-hits", "Dragon hits tin", "Rayquaza, Giratina, Dragonite and more, 25 coins and up.", "#5b47a8", { names: DRAGONS, min: 25 }),
-  tin("high", 100, "gengar-hits", "Gengar hits tin", "Only Gengars worth 25 coins or more.", "#57408f", { names: GENGAR, min: 25 }),
-  tin("high", 100, "starter-hits", "Starter hits tin", "Kanto starters worth 25 coins or more.", "#2a807b", { names: STARTERS, min: 25 }),
-  tin("high", 150, "slab-legends", "Graded legends tin", "Mew, Mewtwo, Lugia, Rayquaza or Giratina in a slab: RIP 9 or 10.", "#43377f", { names: LEGENDS, min: 10, slab: [9, 10] }),
-  tin("high", 150, "slab-tagteam", "Graded Tag Team tin", "A Tag Team in a slab: RIP 9 or 10.", "#c7861f", { kind: "tagteam", min: 10, slab: [9, 10] }),
-  tin("high", 75, "slab-supporter", "Graded Supporter tin", "A Supporter in a slab: RIP 9 or 10.", "#b54060", { kind: "supporter", min: 10, slab: [9, 10] }),
-  // High rollers.
-  tin("roller", 175, "pika-roller", "Pikachu high roller tin", "Only Pikachu line cards worth 100 coins or more.", "#b88f0a", { names: PIKACHU, min: 100 }),
-  tin("roller", 250, "mega-roller", "Mega high roller tin", "Only Megas worth 100 coins or more.", "#8f2f63", { names: MEGAS, min: 100 }),
-  tin("roller", 175, "supporter-roller", "Supporter high roller tin", "Only Supporters worth 100 coins or more.", "#9c3350", { kind: "supporter", min: 100 }),
-  tin("roller", 275, "fire-roller", "Fire high roller tin", "Fire Pokémon worth 100 coins or more.", "#b53d1f", { types: ["Fire"], min: 100 }),
-  tin("roller", 225, "water-roller", "Water high roller tin", "Water Pokémon worth 100 coins or more.", "#2a6fb0", { types: ["Water"], min: 100 }),
-  tin("roller", 300, "psychic-roller", "Psychic high roller tin", "Psychic Pokémon worth 100 coins or more.", "#7a479c", { types: ["Psychic"], min: 100 }),
-  tin("roller", 400, "dragon-roller", "Dragon high roller tin", "Dragons worth 100 coins or more.", "#473690", { names: DRAGONS, min: 100 }),
-  tin("roller", 450, "dark-roller", "Darkness high roller tin", "Darkness Pokémon worth 100 coins or more.", "#2c3245", { types: ["Darkness"], min: 100 }),
-  tin("roller", 450, "slab-zard-gems", "Gem mint Charizard tin", "Every slab is a RIP 10 Charizard.", "#7a1d0f", { names: /\bcharizard\b/i, min: 65, slab: [10] }),
-  tin("roller", 450, "slab-eevee-gems", "Gem mint Eeveelution tin", "Every slab is a RIP 10 Eeveelution.", "#5f3a18", { names: EEVEES, min: 65, slab: [10] }),
-  tin("roller", 650, "vault", "Vault tin", "Every card inside is worth 300 coins or more.", "#14161b", { min: 300 }),
-];
+const words = (list) => new RegExp(`\\b(${list})\\b`, "i");
+const either = (...res) => new RegExp(res.map((re) => re.source).join("|"), "i");
+/** Evolution lines and groups, by name. */
+const P = {
+  charizard: words("charizard"), pikachu: words("pichu|pikachu|raichu"), eevee: words("eevee"), umbreon: words("umbreon"), espeon: words("espeon"),
+  sylveon: words("sylveon"), glaceon: words("glaceon"), leafeon: words("leafeon"), flareon: words("flareon"), vaporeon: words("vaporeon"),
+  mewtwo: words("mewtwo"), mew: words("mew"), rayquaza: words("rayquaza"), gengar: words("gastly|haunter|gengar"), dragonite: words("dratini|dragonair|dragonite"),
+  gardevoir: words("ralts|kirlia|gardevoir|gallade"), gyarados: words("magikarp|gyarados"), snorlax: words("munchlax|snorlax"), blastoise: words("squirtle|wartortle|blastoise"),
+  venusaur: words("bulbasaur|ivysaur|venusaur"), darkrai: words("darkrai"), tyranitar: words("larvitar|pupitar|tyranitar"), ninetales: words("vulpix|ninetales"),
+  ampharos: words("mareep|flaaffy|ampharos"), ditto: words("ditto"), deoxys: words("deoxys"), lucario: words("riolu|lucario"), celebi: words("celebi"), giratina: words("giratina"),
+  garchomp: words("gible|gabite|garchomp"), blaziken: words("torchic|combusken|blaziken"), sceptile: words("treecko|grovyle|sceptile"), alakazam: words("abra|kadabra|alakazam"),
+  lati: words("latias|latios"), houndoom: words("houndour|houndoom"), machamp: words("machop|machoke|machamp"), typhlosion: words("cyndaquil|quilava|typhlosion"),
+  feraligatr: words("totodile|croconaw|feraligatr"), salamence: words("bagon|shelgon|salamence"), mimikyu: words("mimikyu"), scizor: words("scyther|scizor|kleavor"),
+  crobat: words("zubat|golbat|crobat"), psyduck: words("psyduck|golduck"), arcanine: words("growlithe|arcanine"), metagross: words("beldum|metang|metagross"),
+  vileplume: words("oddish|gloom|vileplume|bellossom"), steelix: words("onix|steelix"), magnezone: words("magnemite|magneton|magnezone"),
+  fossils: words("kabuto|kabutops|omanyte|omastar|aerodactyl|cranidos|rampardos|shieldon|bastiodon|lileep|cradily|anorith|armaldo|tyrunt|tyrantrum|amaura|aurorus|archen|archeops|tirtouga|carracosta"),
+  nido: words("nidoran|nidorino|nidorina|nidoking|nidoqueen"), slowpoke: words("slowpoke|slowbro|slowking"), lapras: words("lapras"), absol: words("absol"),
+  pidgeot: words("pidgey|pidgeotto|pidgeot"), kingdra: words("horsea|seadra|kingdra"), milotic: words("feebas|milotic"), unown: words("unown"), togekiss: words("togepi|togetic|togekiss"),
+  zoroark: words("zorua|zoroark|deino|zweilous|hydreigon"), starmie: words("staryu|starmie"), clefairy: words("cleffa|clefairy|clefable"), blissey: words("happiny|chansey|blissey"),
+  jigglypuff: words("igglybuff|jigglypuff|wigglytuff"), meowth: words("meowth|persian|perrserker"), poliwrath: words("poliwag|poliwhirl|poliwrath|politoed"), jirachi: words("jirachi"),
+  bugs: words("caterpie|metapod|butterfree|weedle|kakuna|beedrill|scatterbug|vivillon|heracross|pinsir|volcarona|larvesta"),
+  mice: words("plusle|minun|pachirisu|emolga|dedenne|togedemaru|morpeko|pawmi|pawmo|pawmot"),
+  sinnoh: words("chimchar|monferno|infernape|piplup|prinplup|empoleon|turtwig|grotle|torterra"),
+  paldea: words("sprigatito|floragato|meowscarada|fuecoco|crocalor|skeledirge|quaxly|quaxwell|quaquaval"),
+  pals: words("tinkatink|tinkatuff|tinkaton|gimmighoul|gholdengo|tandemaus|maushold|fidough|dachsbun|tadbulb|bellibolt"),
+  ogerpon: words("ogerpon|terapagos|pecharunt|okidogi|munkidori|fezandipiti"),
+  paradox: words("roaring moon|great tusk|scream tail|brute bonnet|flutter mane|slither wing|sandy shocks|walking wake|raging bolt|gouging fire|koraidon|iron (valiant|hands|bundle|treads|moth|thorns|jugulis|leaves|boulder|crown)|miraidon"),
+  babies: words("pichu|cleffa|igglybuff|togepi|tyrogue|smoochum|elekid|magby|azurill|wynaut|budew|chingling|bonsly|mime jr\\.?|happiny|munchlax|riolu|mantyke|toxel"),
+  birds: words("articuno|zapdos|moltres"), beasts: words("raikou|entei|suicune"), towers: words("lugia|ho-oh"), weather: words("groudon|kyogre"),
+  spacetime: words("dialga|palkia"), tao: words("reshiram|zekrom|kyurem"), eevees: words("eevee|vaporeon|jolteon|flareon|espeon|umbreon|leafeon|glaceon|sylveon"),
+};
+/** Two Pokémon on one card: those live in the Tag Team tins and nowhere else. */
+const PAIR = /&/;
+/** The paint on a tin (art only): the type's colour for a type tin, otherwise one from the rack, picked by the tin's id. */
+const TYPE_PAINT = { Fire: "#e2532f", Water: "#3a8fd6", Grass: "#58a83c", Lightning: "#edc22a", Psychic: "#9a5fc0", Fighting: "#c0703a", Darkness: "#3b4257", Metal: "#8794a3", Dragon: "#6a58b8", Colorless: "#a8a39a" };
+const RACK = ["#a8321a", "#c98a4b", "#d8a90e", "#58a83c", "#2f8a5e", "#3aa6a0", "#2d6fc4", "#31508f", "#566a9c", "#6b4fb3", "#9a5fc0", "#c44a8a", "#d9577a", "#b5683a", "#7f8fa6", "#2b3046"];
+const paint = (id, rule) => {
+  if (rule.types) return TYPE_PAINT[rule.types[0]];
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return RACK[h % RACK.length];
+};
+const JA = { ja: true };
+const TINS_LIST = [];
+const tin = (tier, price, id, name, line, rule) => TINS_LIST.push({ id, name: `${name} tin`, line, color: paint(id, rule), tier, price, ...rule });
+
+// Rookie: bulk, or one of the big ones. Nothing in between.
+const bust = (price, id, name, hit, names, high, more) => tin("bargain", price, id, name, `Bulk, or ${hit} worth ${high} coins or more.`, { names, not: PAIR, gap: [1, high], ...more });
+bust(1, "charmander", "Charmander", "a Charmander or Charmeleon", words("charmander|charmeleon"), 50);
+bust(1, "gardevoir", "Gardevoir", "a Gardevoir", P.gardevoir, 100);
+bust(1, "tyranitar", "Tyranitar", "a Tyranitar", P.tyranitar, 100);
+bust(1, "ninetales", "Ninetales", "a Ninetales", P.ninetales, 100);
+bust(1, "ampharos", "Ampharos", "an Ampharos", P.ampharos, 100);
+bust(1, "houndoom", "Houndoom", "a Houndoom", P.houndoom, 100);
+bust(1, "scizor", "Scizor", "a Scyther or Scizor", P.scizor, 100);
+bust(1, "crobat", "Crobat", "a Crobat", P.crobat, 100);
+bust(1, "arcanine", "Arcanine", "an Arcanine", P.arcanine, 100);
+bust(1, "steelix", "Steelix", "a Steelix", P.steelix, 100);
+bust(1, "fossils", "Fossil", "a fossil Pokémon", P.fossils, 100);
+bust(1, "nido", "Nidoking and Nidoqueen", "a Nidoking or Nidoqueen", P.nido, 100);
+bust(1, "kingdra", "Kingdra", "a Kingdra", P.kingdra, 100);
+bust(1, "feraligatr", "Feraligatr", "a Feraligatr", P.feraligatr, 100);
+bust(1, "typhlosion", "Typhlosion", "a Typhlosion", P.typhlosion, 100);
+bust(1, "machamp", "Machamp", "a Machamp", P.machamp, 100);
+bust(1, "magnezone", "Magnezone", "a Magneton or Magnezone", P.magnezone, 50);
+bust(1, "bugs", "Bug catcher", "a bug", P.bugs, 50);
+bust(1, "blaziken", "Blaziken", "a Torchic or Blaziken", P.blaziken, 100);
+bust(1, "sceptile", "Sceptile", "a Treecko or Sceptile", P.sceptile, 100);
+bust(1, "j-rocket", "Japanese Team Rocket", "one of Team Rocket's Pokémon", /^team rocket's /i, 25, JA);
+bust(1, "j-kanto", "Japanese Kanto starters", "a Venusaur or Blastoise", either(P.venusaur, P.blastoise), 25, JA);
+bust(1, "j-garchomp", "Japanese Garchomp", "a Garchomp", P.garchomp, 25, JA);
+bust(1, "j-paldea", "Japanese Paldea starters", "a Meowscarada, Skeledirge or Quaquaval", P.paldea, 25, JA);
+bust(1, "j-pals", "Japanese Paldea pals", "a Tinkaton, Gholdengo, Maushold, Dachsbun or Bellibolt", P.pals, 25, JA);
+bust(1, "j-dopey", "Japanese Slowpoke and Psyduck", "a Slowpoke or Psyduck", either(P.slowpoke, P.psyduck), 25, JA);
+bust(1, "j-eevee", "Japanese Eevee", "an Eevee", P.eevee, 25, JA);
+bust(1, "j-zoroark", "Japanese Zoroark and Hydreigon", "a Zoroark or Hydreigon", P.zoroark, 25, JA);
+bust(1, "j-ogerpon", "Japanese Ogerpon and Terapagos", "an Ogerpon, Terapagos or one of the Loyal Three", P.ogerpon, 10, JA);
+bust(1, "j-mice", "Japanese electric mice", "a Dedenne, Plusle, Minun, Morpeko or Pawmot", P.mice, 10, JA);
+
+// Trainer: one Pokémon or one line, every print of it.
+const line = (price, id, name, text, names, more) => tin("budget", price, id, name, text, { names, not: PAIR, ...more });
+line(5, "pikachu", "Pikachu", "Pichu, Pikachu and Raichu.", P.pikachu);
+line(5, "eevee", "Eevee", "Eevee, every print.", P.eevee);
+line(5, "dragonite", "Dragonite", "Dratini, Dragonair and Dragonite.", P.dragonite);
+line(5, "leafeon", "Leafeon", "Leafeon, every print.", P.leafeon);
+line(5, "snorlax", "Snorlax", "Munchlax and Snorlax.", P.snorlax);
+line(5, "ditto", "Ditto", "Ditto, every print.", P.ditto);
+line(5, "unown", "Unown", "Every letter of the alphabet.", P.unown);
+line(5, "slowpoke", "Slowpoke", "Slowpoke, Slowbro and Slowking.", P.slowpoke);
+line(5, "lapras", "Lapras", "Lapras, every print.", P.lapras);
+line(5, "psyduck", "Psyduck", "Psyduck and Golduck.", P.psyduck);
+line(4, "jigglypuff", "Jigglypuff", "Igglybuff, Jigglypuff and Wigglytuff.", P.jigglypuff);
+line(4, "meowth", "Meowth", "Meowth and Persian.", P.meowth);
+line(5, "clefairy", "Clefairy", "Cleffa, Clefairy and Clefable.", P.clefairy);
+line(5, "togekiss", "Togepi", "Togepi, Togetic and Togekiss.", P.togekiss);
+line(5, "blissey", "Chansey", "Happiny, Chansey and Blissey.", P.blissey);
+line(5, "mimikyu", "Mimikyu", "Mimikyu, every print.", P.mimikyu);
+line(5, "poliwrath", "Poliwag", "Poliwag, Poliwhirl, Poliwrath and Politoed.", P.poliwrath);
+line(4, "pidgeot", "Pidgeot", "Pidgey, Pidgeotto and Pidgeot.", P.pidgeot);
+line(5, "vileplume", "Oddish", "Oddish, Gloom, Vileplume and Bellossom.", P.vileplume);
+line(5, "starmie", "Starmie", "Staryu and Starmie.", P.starmie);
+line(5, "j-trio", "Japanese Jolteon, Flareon and Vaporeon", "The first three Eeveelutions, in Japanese.", words("jolteon|flareon|vaporeon"), JA);
+line(5, "j-mew", "Japanese Mew", "Mew, every Japanese print.", P.mew, JA);
+line(5, "j-birds", "Japanese legendary birds", "Articuno, Zapdos and Moltres, in Japanese.", P.birds, JA);
+line(5, "j-lucario", "Japanese Lucario", "Riolu and Lucario, in Japanese.", P.lucario, JA);
+line(5, "j-lati", "Japanese Latias and Latios", "The Eon twins, in Japanese.", P.lati, JA);
+line(4, "j-snorlax", "Japanese Snorlax", "Munchlax and Snorlax, in Japanese.", P.snorlax, JA);
+line(5, "j-clefairy", "Japanese Clefairy", "Cleffa, Clefairy and Clefable, in Japanese.", P.clefairy, JA);
+line(4, "j-alakazam", "Japanese Alakazam", "Abra, Kadabra and Alakazam, in Japanese.", P.alakazam, JA);
+line(4, "j-meowth", "Japanese Meowth", "Meowth and Persian, in Japanese.", P.meowth, JA);
+tin("budget", 5, "j-art", "Japanese art rare", "Illustration Rares from Japan, every one.", { rarity: /^illustration rare$/i, ...JA });
+
+// Ace: nothing under 2 coins.
+const mid = (price, id, name, text, rule) => tin("mid", price, id, name, text, { min: 2, ...rule });
+const midLine = (price, id, name, text, names, more) => mid(price, id, name, text, { names, not: PAIR, ...more });
+midLine(30, "gengar", "Gengar", "Gastly, Haunter and Gengar.", P.gengar);
+midLine(25, "gyarados", "Gyarados", "Magikarp and Gyarados.", P.gyarados);
+midLine(25, "sylveon", "Sylveon", "Sylveon, every print over 2 coins.", P.sylveon);
+midLine(25, "glaceon", "Glaceon", "Glaceon, every print over 2 coins.", P.glaceon);
+midLine(25, "flareon", "Flareon", "Flareon, every print over 2 coins.", P.flareon);
+midLine(25, "blastoise", "Blastoise", "Squirtle, Wartortle and Blastoise.", P.blastoise);
+midLine(20, "venusaur", "Venusaur", "Bulbasaur, Ivysaur and Venusaur.", P.venusaur);
+midLine(25, "absol", "Absol", "Absol, every print over 2 coins.", P.absol);
+midLine(25, "milotic", "Milotic", "Feebas and Milotic.", P.milotic);
+midLine(30, "alakazam", "Alakazam", "Abra, Kadabra and Alakazam.", P.alakazam);
+midLine(25, "salamence", "Salamence", "Bagon, Shelgon and Salamence.", P.salamence);
+midLine(15, "metagross", "Metagross", "Beldum, Metang and Metagross.", P.metagross);
+midLine(15, "sinnoh", "Sinnoh starters", "Infernape, Empoleon and Torterra lines.", P.sinnoh);
+midLine(25, "jirachi", "Jirachi", "Jirachi, every print over 2 coins.", P.jirachi);
+midLine(20, "babies", "Baby Pokémon", "Pichu, Togepi, Cleffa, Riolu and the other babies.", P.babies);
+mid(25, "dark", "Dark Pokémon", "Team Rocket's Dark Charizard, Dark Raichu and the rest of the gang.", { names: /^dark /i });
+mid(25, "gym", "Gym Leaders' Pokémon", "Brock's, Misty's, Sabrina's, Blaine's and Giovanni's teams.", { names: /^(brock|misty|lt\. surge|erika|koga|sabrina|blaine|giovanni)'s /i, pokemon: true });
+mid(25, "delta", "Delta Species", "Pokémon printed in the wrong type.", { names: /δ/ });
+mid(15, "shiny", "Shiny", "Shiny Pokémon in their other colours.", { rarity: /^(shiny rare|rare shiny|shiny ultra rare|rare shiny gx)$/i });
+mid(30, "slab-eevee", "Graded Eevee", "An Eevee in a slab: RIP 8, 9 or 10.", { names: P.eevee, not: PAIR, min: 3, slab: [8, 9, 10], slabMin: 2 });
+midLine(30, "j-umbreon", "Japanese Umbreon", "Umbreon, in Japanese.", P.umbreon, JA);
+midLine(20, "j-gardevoir", "Japanese Gardevoir", "Ralts, Kirlia and Gardevoir, in Japanese.", P.gardevoir, JA);
+midLine(30, "j-tao", "Japanese Reshiram and Zekrom", "The two Unova dragons, in Japanese.", words("reshiram|zekrom"), JA);
+midLine(12, "j-paradox", "Japanese Paradox", "Ancient and Future Pokémon from Japan.", P.paradox, JA);
+mid(25, "j-trainers", "Japanese Trainer's Pokémon", "Cynthia's Garchomp, Lillie's Clefairy, N's Zoroark and more.", { names: /'s /, pokemon: true, ...JA });
+mid(12, "j-chr", "Japanese character rare", "A Pokémon drawn with its Trainer, from Japan.", { rarity: /trainer gallery/i, ...JA });
+mid(25, "j-dragon", "Japanese Dragon type", "Dragon Pokémon from Japan.", { types: ["Dragon"], not: PAIR, ...JA });
+mid(12, "j-fighting", "Japanese Fighting type", "Fighting Pokémon from Japan.", { types: ["Fighting"], not: PAIR, ...JA });
+mid(12, "j-grass", "Japanese Grass type", "Grass Pokémon from Japan.", { types: ["Grass"], not: PAIR, ...JA });
+mid(12, "j-dark", "Japanese Darkness type", "Darkness Pokémon from Japan. Umbreon has its own tin.", { types: ["Darkness"], not: /umbreon|&/i, ...JA });
+
+// Elite: hits only.
+const high = (price, id, name, text, rule) => tin("high", price, id, name, text, { min: 25, ...rule });
+const highLine = (price, id, name, text, names, more) => high(price, id, name, text, { names, not: PAIR, ...more });
+highLine(150, "mewtwo", "Mewtwo", "Only Mewtwo, 25 coins and up.", P.mewtwo);
+highLine(150, "towers", "Lugia and Ho-Oh", "The two tower guardians.", P.towers);
+highLine(100, "espeon", "Espeon", "Only Espeon, 25 coins and up.", P.espeon);
+highLine(125, "vaporeon", "Vaporeon", "Only Vaporeon, 25 coins and up.", P.vaporeon);
+highLine(100, "darkrai", "Darkrai", "Only Darkrai, 25 coins and up.", P.darkrai);
+highLine(125, "deoxys", "Deoxys", "Every forme of Deoxys.", P.deoxys);
+highLine(100, "spacetime", "Dialga and Palkia", "Time and space.", P.spacetime);
+highLine(100, "celebi", "Celebi", "Only Celebi, 25 coins and up.", P.celebi);
+highLine(125, "giratina", "Giratina", "Only Giratina, 25 coins and up.", P.giratina);
+highLine(150, "lati", "Latias and Latios", "The Eon twins.", P.lati);
+highLine(100, "birds", "Legendary birds", "Articuno, Zapdos and Moltres.", P.birds);
+highLine(150, "beasts", "Legendary beasts", "Raikou, Entei and Suicune.", P.beasts);
+highLine(150, "weather", "Groudon and Kyogre", "Land and sea.", P.weather);
+highLine(150, "tao", "Unova dragons", "Reshiram, Zekrom and Kyurem.", P.tao);
+high(125, "lvx", "LV.X", "Only LV.X cards.", { rarity: /lv\.x/i });
+high(75, "prime", "Prime", "Only Pokémon Prime.", { rarity: /prime/i });
+high(75, "rainbow", "Rainbow rare", "Only rainbow foils.", { rarity: /^rare rainbow$/i });
+high(50, "art", "Art rare", "Only Illustration Rares.", { rarity: /^illustration rare$/i });
+high(150, "tagteam", "Tag Team", "Two Pokémon on one card.", { kind: "tagteam" });
+high(150, "slab-starters", "Graded Kanto starters", "A Venusaur, Blastoise or Charizard in a slab: RIP 9 or 10.", { names: words("venusaur|blastoise|charizard"), not: PAIR, min: 10, slab: [9, 10], slabMin: 25 });
+highLine(100, "j-pikachu", "Japanese Pikachu", "Pikachu and Raichu from Japan.", P.pikachu, JA);
+highLine(100, "j-eevees", "Japanese Eeveelutions", "Sylveon, Glaceon, Leafeon and Espeon from Japan.", words("sylveon|glaceon|leafeon|espeon"), JA);
+highLine(75, "j-mewtwo", "Japanese Mew and Mewtwo", "The two psychic legends, in Japanese.", words("mew|mewtwo"), JA);
+high(50, "j-water", "Japanese Water type", "Water Pokémon from Japan.", { types: ["Water"], not: PAIR, ...JA });
+high(75, "j-lightning", "Japanese Lightning type", "Lightning Pokémon from Japan.", { types: ["Lightning"], not: PAIR, ...JA });
+high(50, "j-colorless", "Japanese Colorless type", "Colorless Pokémon from Japan.", { types: ["Colorless"], not: PAIR, ...JA });
+high(75, "j-dragons", "Japanese Dragon hits", "Only the big Dragon Pokémon from Japan.", { types: ["Dragon"], not: PAIR, ...JA });
+high(100, "j-supporter", "Japanese Supporter", "Trainers of every region, in Japanese.", { kind: "supporter", ...JA });
+high(75, "j-masterball", "Japanese Master Ball", "Only Master Ball foils.", { rarity: /^master ball$/i, ...JA });
+high(75, "j-sir", "Japanese special art", "Only Special Illustration Rares from Japan.", { rarity: /^special illustration rare$/i, ...JA });
+
+// Champion: nothing inside under 100 coins.
+const top = (price, id, name, text, rule) => tin("roller", price, id, name, text, { min: 100, ...rule });
+const topLine = (price, id, name, text, names, more) => top(price, id, name, text, { names, not: PAIR, ...more });
+topLine(450, "charizard", "Charizard", "Only Charizard.", P.charizard);
+topLine(500, "umbreon", "Umbreon", "Only Umbreon.", P.umbreon);
+topLine(500, "mew", "Mew", "Only Mew.", P.mew);
+topLine(450, "rayquaza", "Rayquaza", "Only Rayquaza.", P.rayquaza);
+topLine(250, "pikachu-top", "Pikachu high roller", "Only Pikachu and Raichu.", P.pikachu);
+top(1000, "goldstar", "Gold Star", "Only Gold Star Pokémon.", { rarity: /holo star/i });
+top(400, "shining", "Shining", "Only Shining Pokémon.", { rarity: /^rare (shining|shiny legendary)$/i });
+top(650, "crystal", "Crystal", "Only Crystal Pokémon.", { rarity: /crystal/i });
+top(300, "classic-ex", "Classic ex", "Pokémon-ex from 2003 to 2007.", { rarity: /^rare holo ex$/i, from: /^ex\d/ });
+top(250, "full-art-ex", "Full art EX", "Full art cards from 2011 to 2016.", { rarity: /^rare ultra$/i, from: /^(bw|xy|g1|dc1|dv1)/ });
+top(300, "gold", "Gold card", "Secret rares and gold cards.", { rarity: /^(rare secret|hyper rare|mega hyper rare)$/i });
+top(250, "sir", "Special art", "Only Special Illustration Rares.", { rarity: /^special illustration rare$/i });
+top(275, "oldholo", "Old school holo", "Holos from 1999 to 2003.", { rarity: /^rare holo$/i, from: /^(base\d|gym|neo|ecard|si1)/ });
+top(200, "supporter", "Supporter", "Only Supporters.", { kind: "supporter" });
+top(250, "water", "Water type", "Water Pokémon.", { types: ["Water"], not: PAIR });
+top(250, "lightning", "Lightning type", "Lightning Pokémon. Pikachu has its own tin.", { types: ["Lightning"], not: /&|pikachu|raichu/i });
+top(200, "grass", "Grass type", "Grass Pokémon.", { types: ["Grass"], not: PAIR });
+top(350, "dragon", "Dragon type", "Dragon Pokémon.", { types: ["Dragon"], not: PAIR });
+top(650, "vault", "Vault", "Every card inside is worth 500 coins or more.", { min: 500 });
+top(800, "gems", "Gem mint vault", "Every slab is a RIP 10 of a card worth 300 coins or more.", { min: 300, slab: [10] });
+topLine(300, "j-charizard", "Japanese Charizard", "Only Charizard, in Japanese.", P.charizard, JA);
+topLine(225, "j-eevee-top", "Japanese Eeveelution high roller", "Eevee and its evolutions from Japan. Umbreon has its own tin.", words("eevee|vaporeon|jolteon|flareon|espeon|leafeon|glaceon|sylveon"), JA);
+top(250, "j-psychic", "Japanese Psychic type", "Psychic Pokémon from Japan.", { types: ["Psychic"], not: PAIR, ...JA });
+top(350, "j-supporter-top", "Japanese Supporter high roller", "Only Supporters, in Japanese.", { kind: "supporter", ...JA });
+top(200, "j-tagteam", "Japanese Tag Team", "Two Pokémon on one card, in Japanese.", { kind: "tagteam", ...JA });
+top(300, "j-gold", "Japanese gold and rainbow", "Secret rares from Japan.", { rarity: /^(rare secret|rare rainbow|mega hyper rare|black white rare|hyper rare)$/i, ...JA });
+top(200, "j-full-art", "Japanese full art Pokémon", "Full art Pokémon from Japan.", { rarity: /^rare ultra$/i, pokemon: true, ...JA });
+top(300, "j-gems", "Japanese gem mint", "Every slab is a RIP 10 from Japan.", { min: 45, slab: [10], slabMin: 100, ...JA });
+top(175, "j-slab-pika", "Japanese gem mint Pikachu", "Every slab is a RIP 10 Pikachu from Japan.", { names: P.pikachu, not: PAIR, min: 25, slab: [10], slabMin: 100, ...JA });
+top(300, "j-slab-eevee", "Japanese gem mint Eeveelution", "Every slab is a RIP 10 Eeveelution from Japan.", { names: P.eevees, not: PAIR, min: 25, slab: [10], slabMin: 100, ...JA });
+export const TINS = TINS_LIST;
+
 /** A card that is only one piece of a bigger one: a V-UNION quarter, a LEGEND half. Noah, 2026-11-26: never in a tin. */
 export const isPieceCard = (card) => /\bV-UNION\b|\bLEGEND$/.test(card?.name || "") || (card?.subtypes || []).some((x) => /^(v-union|legend)$/i.test(x));
+/** Whether a tin draws from this set: Japanese tins from Japanese sets, the rest from English ones, an era if it names one. */
+export const tinTakesSet = (tin, set) => !set.viewOf && Boolean(tin.ja) === (set.lang === "ja") && (!tin.from || tin.from.test(set.id));
+/** Whether a card is this tin's kind of card, whatever it is worth (the worker applies min, gap and slabMin to today's prices). */
+export function tinTakesCard(tin, card) {
+  if (card.energy || card.supertype === "Energy" || String(card.id).startsWith("energy-")) return false;
+  if (isPieceCard(card)) return false;
+  const name = card.name || "";
+  if (tin.names && !tin.names.test(name)) return false;
+  if (tin.not && tin.not.test(name)) return false;
+  if (tin.types && !(card.supertype === "Pokémon" && tin.types.some((t) => card.types?.includes(t)))) return false;
+  if (tin.pokemon && card.supertype !== "Pokémon") return false;
+  if (tin.kind === "supporter" && !(card.supertype === "Trainer" && card.subtypes?.includes("Supporter"))) return false;
+  if (tin.kind === "tagteam" && !card.subtypes?.some((x) => /tag team/i.test(x))) return false;
+  if (tin.rarity && !tin.rarity.test(card.rarity || "")) return false;
+  return true;
+}
+/** Whether a card worth `cents` passes a tin's price rules. */
+export const tinTakesPrice = (tin, cents) => !(tin.min && cents < tin.min * 100) && !(tin.gap && cents > tin.gap[0] * 100 && cents < tin.gap[1] * 100);
 /** How many tins one tap may open. */
 export const TIN_MAX_OPEN = 5;
 /** A card's weight in a tin: cheaper cards come up more often, but a big hit is never out of reach. `pow` is the lean. */

@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import worker from '../worker/index.js';
 import { seedLevel } from './lib/level-seed.mjs';
 import { grassMultiplier, stakeCents, payoutCents, TINS, TIN_TIERS, tinLean, tinReturn, isPieceCard } from '../js/beta-rules.js';
+import { buildTinPool } from './build_tin_pool.mjs';
 import { GRADING_LIMITS } from '../js/grading-rules.js';
 import { frameChoice } from '../worker/perks.js';
 
@@ -160,8 +161,41 @@ assert.equal(prof.body.user?.beta ?? prof.body.profile?.beta ?? prof.body.beta, 
   db.prepare('UPDATE profiles SET coins = 100000 WHERE user_id = ?').run(ash.id);
   const list = await call('/api/casino/beta/tins', 'GET', null, ash.sid);
   assert.equal(list.status, 200, JSON.stringify(list.body).slice(0, 300));
-  assert.ok(list.body.tins.length >= 3, `tins: ${list.body.tins.map((t) => t.name)}`);
-  for (const t of list.body.tins) {
+  assert.equal(list.body.tins.length, TINS.length, `every tin is on a shelf: ${TINS.filter((t) => !list.body.tins.some((x) => x.id === t.id)).map((t) => t.id)}`);
+  // The shelves carry six chase cards a tin; a tin's own page asks for all of them.
+  assert.ok(list.body.tins.every((t) => t.full === false && t.cards.length <= 6 && t.count >= t.cards.length && t.count >= 5));
+  assert.equal((await call('/api/casino/beta/tins?tin=nope', 'GET', null, ash.sid)).status, 404);
+  const fullTins = [];
+  for (const brief of list.body.tins) {
+    const one = await call(`/api/casino/beta/tins?tin=${brief.id}`, 'GET', null, ash.sid);
+    assert.equal(one.status, 200);
+    assert.ok(one.body.tin.full && one.body.tin.cards.length === brief.count && one.body.tin.cards[0].id === brief.cards[0].id);
+    assert.ok(Math.abs(one.body.tin.chance - one.body.tin.cards.filter((c) => c.price >= brief.price).reduce((sum, c) => sum + c.odds, 0)) < 1e-9);
+    fullTins.push(one.body.tin);
+  }
+  // Noah, 2026-11-28: 30 tins a shelf, Japanese ones among them, and no two tins the same cut of cards.
+  for (const tier of TIN_TIERS) {
+    const on = fullTins.filter((t) => t.tier === tier.id);
+    assert.equal(on.length, 30, `${tier.name} holds ${on.length} tins`);
+    assert.equal(on.filter((t) => t.ja).length, 10, `${tier.name} holds ${on.filter((t) => t.ja).length} Japanese tins`);
+    const floor = { mid: 2, high: 25, roller: 100 }[tier.id];
+    if (floor) for (const t of on) assert.ok(t.cards.every((c) => c.price >= floor), `${t.name} holds a card under ${floor} coins`);
+  }
+  {
+    const tops = new Map();
+    for (const t of fullTins) if (!t.slab) tops.set(t.cards[0].id, [...(tops.get(t.cards[0].id) || []), t.id]);
+    for (const [id, ids] of tops) assert.ok(ids.length <= 2, `${id} is the best card of ${ids}`);
+    assert.ok(tops.size >= 110, `only ${tops.size} different best cards`);
+    for (const t of fullTins) {
+      const rule = TINS.find((x) => x.id === t.id);
+      assert.equal(t.cards.every((c) => /^j/.test(c.id)), Boolean(rule.ja), `${t.name} mixes languages`);
+      if (rule.kind !== 'tagteam' && rule.kind !== 'supporter' && !rule.rarity && !rule.slab && rule.id !== 'vault') assert.ok(!t.cards.some((c) => /&/.test(c.name)), `${t.name} holds a Tag Team`);
+    }
+    assert.equal(new Set(TINS.map((t) => t.name)).size, TINS.length, 'two tins share a name');
+    // The pool file the Worker reads is the one the rules make.
+    assert.equal(readFileSync(new URL('../data/tin-pool.json', import.meta.url), 'utf8'), `${JSON.stringify(buildTinPool())}\n`, 'data/tin-pool.json is stale: node scripts/build_tin_pool.mjs');
+  }
+  for (const t of fullTins) {
     const sum = t.cards.reduce((s, c) => s + c.odds, 0);
     assert.ok(Math.abs(sum - 1) < 1e-9);
     const ev = t.cards.reduce((s, c) => s + c.odds * c.price, 0);
