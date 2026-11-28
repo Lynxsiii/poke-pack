@@ -31,26 +31,27 @@ const count = (n) => Number(n).toLocaleString("en-US");
 const cents = (value) => Math.round(Number(value) * 100);
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
-const SETS = new Map(ALL_SETS.map((s) => [s.id, { name: s.name || s.id, short: s.short || s.name || s.id }]));
-const setOf = (id) => SETS.get(id) || { name: String(id || ""), short: String(id || "") };
+// Built from the catalog, so a set added there is a target here with nothing else to touch. `jp` marks a Japanese set.
+const SETS = new Map(ALL_SETS.map((s) => [s.id, { name: s.name || s.id, short: s.short || s.name || s.id, jp: s.lang === "ja" }]));
+const setOf = (id) => SETS.get(id) || { name: String(id || ""), short: String(id || ""), jp: false };
 
 /** One card row wrapped for searching and sorting. `r` is the caller's row, untouched. */
 function wrapCard(r) {
   const set = setOf(r.setId);
   const number = String(r.number ?? "");
   return {
-    r, cents: cents(r.value), hit: isHit(r), num: number.toLowerCase(),
-    key: `${r.name}\n${set.name}\n${r.setId}`.toLowerCase(),
-    sub: number ? `${number} ${set.short}` : set.short,
+    r, cents: cents(r.value), hit: isHit(r), num: number.toLowerCase(), jp: set.jp,
+    key: `${r.name}\n${set.name}\n${r.setId}${set.jp ? "\njapanese" : ""}`.toLowerCase(),
+    sub: `${number ? `${number} ` : ""}${set.short}${set.jp ? " (JP)" : ""}`,
   };
 }
 
 function wrapSealed(r) {
   const set = setOf(r.setId);
   return {
-    r, cents: cents(r.value), hit: false, num: "",
-    key: `${r.name}\n${r.short || ""}\n${set.name}\n${r.setId}`.toLowerCase(),
-    sub: set.short,
+    r, cents: cents(r.value), hit: false, num: "", jp: set.jp,
+    key: `${r.name}\n${r.short || ""}\n${set.name}\n${r.setId}${set.jp ? "\njapanese" : ""}`.toLowerCase(),
+    sub: set.jp ? `${set.short} (JP)` : set.short,
   };
 }
 
@@ -150,6 +151,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
     const src = state.sort === "name" ? index.names() : index.asc;
     const pass = (w) => {
       if (hits && !w.hit) return false;
+      if (state.jp && !w.jp) return false;
       if (wish && !wish.has(w.r.id)) return false;
       for (let t = 0; t < tokens.length; t++) if (!w.key.includes(tokens[t]) && w.num !== tokens[t]) return false;
       return true;
@@ -190,7 +192,8 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
       && (state.current.grade || 0) === (r.grade || 0) && Boolean(state.current.blackLabel) === Boolean(r.blackLabel);
     const slab = state.kind === "card" && r.grade;
     const slabName = slab ? `RIP ${r.grade}${r.blackLabel ? " Black Label" : ""}, ` : "";
-    const odds = live ? chanceText(ch) : "-";
+    // No stake yet means no odds to show: leave the tag off rather than a bare dash that reads as a button.
+    const odds = live ? chanceText(ch) : state.stake > 0 ? "Out of reach" : "";
     const label = `${slabName}${r.name}${state.kind === "card" && RARITY_LABEL[r.rarity] ? `, ${RARITY_LABEL[r.rarity]}` : ""}, ${coins(r.value)} coins, ${live ? `${chanceText(ch)} chance` : state.stake > 0 ? "out of reach" : "no stake yet"}`;
     const art = slab
       ? slabTileHTML({ grade: r.grade, blackLabel: r.blackLabel, small: r.small || r.image }, "tile")
@@ -201,7 +204,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
       <button class="cs-pick-art" type="button" data-k="${k}" aria-label="${esc(`Pick ${label}`)}"${on ? ' aria-current="true"' : ""}>${art}</button>
       <span class="cs-pick-name">${esc(r.name)}</span>
       <span class="tp-sub">${esc(w.sub)}${state.kind === "sealed" && r.packs ? `, ${plural(r.packs, "pack")}` : ""}</span>
-      <span class="tp-meta"><b class="tp-val">${coins(r.value)}</b><span class="tp-odds">${odds}</span></span>
+      <span class="tp-meta"><b class="tp-val">${coins(r.value)}</b>${odds ? `<span class="tp-odds">${odds}</span>` : ""}</span>
     </div>`;
   }
 
@@ -214,7 +217,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
     if (state.kind === "sealed") return state.query.trim() ? "No sealed product matches that." : "No sealed products are on sale right now.";
     if (state.wish) {
       if (!wishlist().length) return "Your wishlist is empty. Tap the heart on any card to add it.";
-      return state.query.trim() || state.hits ? "Nothing on your wishlist matches that." : "None of your wishlist cards can be picked here.";
+      return state.query.trim() || state.hits || state.jp ? "Nothing on your wishlist matches that." : "None of your wishlist cards can be picked here.";
     }
     if (state.hits && state.query.trim()) return "No hit matches that.";
     return state.query.trim() ? "No card matches that." : state.hits ? "No hits to show." : "No cards to show.";
@@ -276,6 +279,9 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
     hits.hidden = !card;
     hits.classList.toggle("on", state.hits);
     hits.setAttribute("aria-pressed", String(state.hits));
+    const jp = root.querySelector("[data-jp]");
+    jp.classList.toggle("on", state.jp);
+    jp.setAttribute("aria-pressed", String(state.jp));
     const search = root.querySelector(".cs-search input");
     search.placeholder = state.wish ? "Search your wishlist" : card ? "Search cards, numbers, sets" : "Search sealed products or sets";
     search.setAttribute("aria-label", search.placeholder);
@@ -341,7 +347,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
       kind: current?.kind === "sealed" ? "sealed" : "card",
       // With no stake there is nothing to rank by odds, so lead with the dearest.
       grade: current?.grade ? (current.blackLabel ? "bl" : String(current.grade)) : "raw",
-      sort: stake > 0 ? "step" : "value", hits: false, wish: false, query: "", shown: PAGE,
+      sort: stake > 0 ? "step" : "value", hits: false, jp: false, wish: false, query: "", shown: PAGE,
       index: { card: loaded.card, sealed: loaded.sealed }, view: [], failed: { card: false, sealed: false },
     };
     root = document.createElement("div");
@@ -365,7 +371,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
             <span class="cs-words" role="group" aria-label="Sort">
               <button type="button" class="rt-word" data-sort="step">Next step</button><button type="button" class="rt-word" data-sort="value">Highest value</button><button type="button" class="rt-word" data-sort="name">Name</button>
             </span>
-            <span class="cs-words tp-filter"><button type="button" class="rt-word" data-hits aria-pressed="false">Hits only</button></span>
+            <span class="cs-words tp-filter"><button type="button" class="rt-word" data-jp aria-pressed="false">Japanese</button><button type="button" class="rt-word" data-hits aria-pressed="false">Hits only</button></span>
           </div>
         </div>
         <div class="cs-grid tp-grid" tabindex="-1"></div>
@@ -410,6 +416,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
       }
       const sort = e.target.closest("[data-sort]");
       if (sort) { state.sort = sort.dataset.sort; paintTools(); update(); return; }
+      if (e.target.closest("[data-jp]")) { state.jp = !state.jp; paintTools(); update(); return; }
       if (e.target.closest("[data-hits]")) { state.hits = !state.hits; paintTools(); update(); }
     });
     const search = root.querySelector(".cs-search input");

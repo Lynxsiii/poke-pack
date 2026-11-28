@@ -13,12 +13,12 @@ import { api, esc, icon, emptyBox, loadingRows } from "./casino-kit.js";
 import { fairStream, hashSeed, cleanClientSeed, flipWinner, jackpotTicket, upgradeRoll, grassBoard, tinPicks } from "./fair.js";
 import { GAME_ODDS } from "./fair-odds.js";
 import { GRASS } from "./beta-rules.js";
-import { oddsBodyHTML, wireOdds, pctText } from "./fair-sheet.js";
+import { oddsBodyHTML, pctText } from "./fair-sheet.js";
 
 const TABS = [["seeds", "Seeds"], ["bets", "Bets"], ["verify", "Verify"], ["odds", "Odds"]];
 const GAME_KINDS = ["coinflip", "jackpot", "battle"];
 /** What the verify tool can replay, in the order its picker lists them. */
-const TOOL_GAMES = [["upgrader", "Upgrader"], ["grass", "Tall Grass"], ["tins", "Mystery Tins"], ["coinflip", "Coinflip"], ["jackpot", "Jackpot"]];
+const TOOL_GAMES = [["upgrader", "Upgrader"], ["grass", "Tall Grass (past rounds)"], ["tins", "Mystery Tins"], ["coinflip", "Coinflip"], ["jackpot", "Jackpot"]];
 const SHORT = { upgrader: "Upgrader", grass: "Grass", tins: "Tins", coinflip: "Coinflip", packs: "Packs", jackpot: "Jackpot", battle: "Battle" };
 const FULL = { upgrader: "Upgrader", grass: "Tall Grass", tins: "Mystery Tins", coinflip: "Coinflip", packs: "Packs and boxes", jackpot: "Jackpot", battle: "Pack battle" };
 
@@ -509,7 +509,6 @@ export function createFairPage(ctx) {
     if (e.target.matches("[data-fr-rotate]")) rotate(e.target);
   });
 
-  wireOdds(root);
 
   return {
     show(id) {

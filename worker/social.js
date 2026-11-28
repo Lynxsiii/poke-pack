@@ -1,6 +1,7 @@
 import { shownDiscord } from "./security.js";
 import { normalizeProfilePages, selectedProfilePages } from "../js/profile-pages.js";
 import { isTester, notTester } from "./testers.js";
+import { isShadowId } from "./test-mode.js";
 import {
   avatarId,
   avatarStyle,
@@ -390,7 +391,8 @@ async function publicProfile(request, env, helpers, rawHandle) {
   const { json, requireUser, publicUser, normalizeHandle, findCatalogCard, money, ownedWithSlabs, shownSlabs, gradedTotal } = helpers;
   const handle = normalizeHandle(rawHandle);
   const user = await env.DB.prepare("SELECT * FROM users WHERE handle = ?").bind(handle).first();
-  if (!user) return json({ error: "Trainer not found." }, 404);
+  // A test account (worker/test-mode.js) has no public page.
+  if (!user || isShadowId(user.id)) return json({ error: "Trainer not found." }, 404);
 
   const auth = await optionalUser(request, env, requireUser);
   if (auth.user) await touchPresence(env, auth.user.id);

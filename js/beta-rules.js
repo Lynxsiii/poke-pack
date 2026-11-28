@@ -16,7 +16,6 @@ export const BETA_RULES = {
 export const BETA_ADMINS = ["polar"];
 
 export const BETA_GAMES = [
-  { key: "grass", href: "/casino/grass", title: "Tall Grass", line: "Clear the patch, dodge the Voltorb." },
   { key: "tins", href: "/casino/tins", title: "Mystery Tins", line: "Crack a themed tin of cards." },
 ];
 
@@ -35,7 +34,8 @@ export function payoutCents(stake, mult) {
   return Math.min(BETA_RULES.maxWin * 100, Math.floor(stake * mult + 1e-9));
 }
 
-// ---- Tall Grass ---------------------------------------------------------------
+// ---- Tall Grass (taken down 2026-11-28) -----------------------------------------
+/* Kept so a patch left open can be paid out (worker/beta.js settleRetired) and past rolls still replay on the Fairness page. */
 export const GRASS = { tiles: 25, minMines: 1, maxMines: 20 };
 const choose = (n, k) => {
   let r = 1;

@@ -14,15 +14,15 @@ import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLi
 import { createStakePicker } from "./stake-picker.js?v=12";
 import { createCoinflip } from "./coinflip.js?v=17";
 import { createJackpot } from "./jackpot.js?v=9";
-import { createUpgrader } from "./upgrader.js?v=12";
+import { createUpgrader } from "./upgrader.js?v=13";
 import { chanceText } from "./upgrader-rules.js?v=3";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";
-import { createBetaPages, BETA_KEYS, BETA_ART } from "./beta.js?v=12";
-import { createFairPage } from "./fair-page.js?v=1";
-import { mountFairButton } from "./fair-sheet.js?v=1";
+import { createBetaPages, BETA_KEYS, BETA_ART } from "./beta.js?v=14";
+import { createFairPage } from "./fair-page.js?v=2";
+import { mountFairButton } from "./fair-sheet.js?v=2";
 
 /** The game whose odds the bar's "Odds and fairness" button opens, by page. */
-const FAIR_KEY = { coinflip: "coinflip", jackpot: "jackpot", upgrader: "upgrader", battles: "battle", grass: "grass", tins: "tins" };
+const FAIR_KEY = { coinflip: "coinflip", jackpot: "jackpot", upgrader: "upgrader", battles: "battle", tins: "tins" };
 
 const HUB_POLL_MS = 8000;
 const ROUTE = /^\/casino(?:\/(coinflip|jackpot|upgrader|beta|grass|rocket|tins|fair)(?:\/([a-zA-Z0-9-]{1,80}))?)?$/;
@@ -38,9 +38,9 @@ export const CASINO_LINKS = [
   { key: "fair", href: "/casino/fair", label: "Fairness" },
 ];
 /** The beta games light up the Beta word in the sub-nav. */
-const BAR_KEY = { grass: "beta", tins: "beta" };
+const BAR_KEY = { tins: "beta" };
 /** Games that were taken down: an old link lands on the page that replaced them. */
-const GONE = { rocket: "beta" };
+const GONE = { rocket: "beta", grass: "beta" };
 
 export function initCasino(deps = {}) {
   const root = deps.root;
@@ -301,7 +301,7 @@ export function initCasino(deps = {}) {
       </header>
       ${ageShut ? gateNoticeHTML(ageLock) : ""}
       <ul class="hub-games" aria-label="The games">${tiles.join("")}</ul>
-      <a class="rt-box hub-beta" href="/casino/beta" data-hub-link><span class="hub-beta-art" aria-hidden="true">${BETA_ART.grass}</span><span class="hub-beta-copy"><b>Beta testing</b><span>New games for invited testers: Tall Grass and Mystery Tins.</span></span><i class="hub-game-go" aria-hidden="true"></i></a>
+      <a class="rt-box hub-beta" href="/casino/beta" data-hub-link><span class="hub-beta-art" aria-hidden="true">${BETA_ART.tins}</span><span class="hub-beta-copy"><b>Beta testing</b><span>New games for invited testers: Mystery Tins.</span></span><i class="hub-game-go" aria-hidden="true"></i></a>
       <div class="cs-cols hub-live">${live}</div>
       ${recordHTML}
     </div>`;
