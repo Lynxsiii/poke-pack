@@ -19,6 +19,7 @@
  * owned minus worn.
  */
 import { binderLocks, LOCKED_MESSAGE } from "./binder-lock.js";
+import { isShadowId } from './test-mode.js';
 import { ALL_SETS, money } from "../js/catalog.js";
 import {
   GRADING_LIMITS,
@@ -724,7 +725,8 @@ export async function handleCert(path, method, request, env, helpers) {
   if (!id) return json({ error: "That isn't a cert number. They look like RIP-0001234." }, 400);
   await ensureGradingSchema(env);
   const row = await env.DB.prepare("SELECT * FROM graded_cards WHERE id = ?").bind(id).first();
-  if (!row) return json({ error: `No slab has the cert ${certNumber(id)}.` }, 404);
+  // A test account's slab (worker/test-mode.js) is nobody's to look up.
+  if (!row || isShadowId(row.user_id)) return json({ error: `No slab has the cert ${certNumber(id)}.` }, 404);
   let card = null;
   try {
     card = await helpers.findCatalogCard(env, request, row.card_id);

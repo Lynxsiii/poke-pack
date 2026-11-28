@@ -25,7 +25,8 @@
  *    phase 2.
  */
 import { takeRoll } from "./fair.js";
-import { money } from "../js/catalog.js";
+import { money, sellValue } from "../js/catalog.js";
+import { rolledValue } from "./test-mode.js";
 import { ORDER_LIMITS, cartEligible, lineCents, normalizeLines } from "../js/orders-rules.js";
 import { ensureGearSchema, prepareGrant } from "./gear.js";
 import { bestHistory, resolveSealedOffer, rollSealedProduct, tallyOpened } from "./sealed-roll.js";
@@ -227,7 +228,8 @@ async function planOpen(env, request, userId, openLines, deps, at) {
     for (let i = 0; i < line.qty; i += 1) {
       // Each copy takes one nonce of the player's seeds (worker/fair.js); the roll is logged as it is drawn.
       const fair = await takeRoll(env, userId);
-      const box = await rollSealedProduct(env, request, line.setId, line.productId, deps, line.resolved, fair.stream.unit);
+      const box = await fair.choose((s) => rollSealedProduct(env, request, line.setId, line.productId, deps, line.resolved, s.unit),
+        (r) => rolledValue(r, sellValue), { kind: "packs", tries: { lucky: 5, huge: 25 } });
       await fair.log("packs", null, { setId: line.setId, product: line.productId }, { draws: fair.stream.used(), packs: box.packs.length }, at).run();
       rolled.push(box);
     }

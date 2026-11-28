@@ -180,7 +180,7 @@ export function initGear(deps) {
     if (price == null) return "";
     const short = Math.round((price - wallet()) * 100) / 100;
     if (short > 0) return `You have ${coinAmount(wallet())}. This one costs ${coinAmount(price)}.`;
-    return view.confirm === `${kind}:${item.id}` ? "Tap again to pay. Nothing is charged until you do." : "It comes out of your coins and stays yours.";
+    return view.confirm === `${kind}:${item.id}` ? "Tap again to pay." : "";
   }
 
   /** Repaint just the buy button and its line, so arming it never rebuilds the 3D coin above. */
@@ -448,7 +448,7 @@ export function initGear(deps) {
             ? `${esc(MATERIALS[item.material] || "Coin")}${item.subject ? `, ${esc(item.subject)}` : ""}`
             : `${item.count || 65} sleeves${item.subject ? `, ${esc(item.subject)}` : ""}`
         }${owned > 1 ? `. You have ${owned}.` : ""}</p>
-        ${item.blurb ? `<p class="gear-sheet-blurb">${esc(item.blurb)}</p>` : ""}
+        ${kind === "coin" && item.blurb ? `<p class="gear-sheet-blurb">${esc(item.blurb)}</p>` : ""}
         ${
           sources.length
             ? `<div class="gear-found"><small>Comes in</small>${sources
@@ -465,7 +465,7 @@ export function initGear(deps) {
               : buyHtml(kind, item)
           }
         </div>
-        ${owned ? "" : `<p class="gear-buy-note" data-gear-buy-note>${buyNote(kind, item)}</p>`}
+        ${owned || !buyNote(kind, item) ? "" : `<p class="gear-buy-note" data-gear-buy-note>${buyNote(kind, item)}</p>`}
       </div>`;
     if (!dlg.open) {
       dlg.showModal();

@@ -62,6 +62,7 @@ import { productGear, rollGear } from "../js/gear.js";
 import { handleCasino, maintainCoinflips } from "./casino.js";
 import { ensureBetaSchema } from "./beta.js";
 import { ensureFairSchema, handleFair, takeRoll } from "./fair.js";
+import { applyTestMode, handleTestMode, isShadowId, pullsValue, rolledValue } from "./test-mode.js";
 import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks } from "./binder-lock.js";
 import { ensureGradingSchema, gradedCounts, gradedSlabs, gradedTotal, handleCert, handleGrading, shownSlabs } from "./grading.js";
 import { handleBinderLook, lookColumns, resetEditionStmts, trainerLookFields } from "./binder-look.js";
@@ -256,6 +257,11 @@ export async function handleApi(request, env, url) {
     return handleBattles(path, method, request, env, {
       json, requireUser, readJson, loadSave, loadSetCards, loadSealed, loadProducts, packCost, ensureSocialSchema,
     });
+  }
+
+  // the owner's test mode (worker/test-mode.js): forced results on a separate test account
+  if (path === '/api/test-mode' || path.startsWith('/api/test-mode/')) {
+    return handleTestMode(path, method, request, env, { json, requireRealUser, readJson, wipeAccount });
   }
 
   // provably fair seeds (worker/fair.js): your seed pair, rotating it, and any game's own seed
@@ -649,7 +655,10 @@ async function me(request, env) {
   // Earned shinies: a Black Label is credited here so it is kept even if the slab is gone by the time the picker opens.
   await creditBlackLabels(env, request, auth.user.id, { findCatalogCard }).catch((err) => console.error("shiny credit", err));
   const save = await loadSave(env, auth.user.id);
-  return json({ user: await trainerUser(env, auth.user, save), save });
+  const user = await trainerUser(env, auth.user, save);
+  // Test mode looks like the real account on the owner's own screen.
+  if (auth.user.testOf && user && typeof user === "object") user.handle = auth.user.realHandle;
+  return json({ user, save });
 }
 
 async function patchMe(request, env) {
@@ -700,6 +709,8 @@ async function patchMe(request, env) {
     name = String(body.name || "").trim().slice(0, 24);
     if (name.length < 2) return json({ error: "Pick a trainer name (at least 2 letters)." }, 400);
   }
+  // In test mode the page shows the real handle; sending it back changes nothing.
+  if (user.testOf && body.handle != null && normalizeHandle(body.handle) === user.realHandle) delete body.handle;
   if (body.handle != null) {
     handle = normalizeHandle(body.handle);
     if (handle.length < 3) {
@@ -812,7 +823,9 @@ async function patchMe(request, env) {
 
   const nextUser = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
   const save = await loadSave(env, user.id);
-  return json({ user: await trainerUser(env, nextUser, save, levelNow), save });
+  const out = await trainerUser(env, nextUser, save, levelNow);
+  if (user.testOf && out && typeof out === "object") out.handle = user.realHandle;
+  return json({ user: out, save });
 }
 
 async function resetMe(request, env) {
@@ -894,7 +907,7 @@ async function rip(request, env) {
   const cost = await packCost(env, request, live);
   // One nonce of the player's seed pair decides the pack (worker/fair.js).
   const fair = await takeRoll(env, auth.user.id);
-  const pulls = withRandom(fair.stream.unit, () => ripPack(live, catalog));
+  const pulls = await fair.choose((s) => withRandom(s.unit, () => ripPack(live, catalog)), (cards) => pullsValue(cards, sellValue), { kind: "packs" });
   const fairLog = fair.log("packs", null, { setId: live.id, product: "pack" }, { draws: fair.stream.used(), cards: pulls.map((card) => card.id) });
   const opened = await openPacks(env, auth.user.id, live, [{ wrapper, pulls }], cost, [], [], { extraStmts: [fairLog] });
   if (opened.response) return opened.response;
@@ -923,7 +936,8 @@ async function openSealed(request, env) {
   let fair;
   try {
     fair = await takeRoll(env, auth.user.id);
-    rolled = await rollSealedProduct(env, request, body.setId, body.product, SEALED_DEPS, null, fair.stream.unit);
+    rolled = await fair.choose((s) => rollSealedProduct(env, request, body.setId, body.product, SEALED_DEPS, null, s.unit),
+      (r) => rolledValue(r, sellValue), { kind: "packs", tries: { lucky: 5, huge: 25 } });
   } catch (err) {
     if (err?.status === 400) return json({ error: err.message }, 400);
     throw err;
@@ -1546,7 +1560,17 @@ async function putBinder(request, env) {
   return json({ save });
 }
 
+/**
+ * The signed-in player. While the owner has test mode on (worker/test-mode.js) this is the test account, and a write
+ * that would reach another player is refused here; requireRealUser is always the account that signed in.
+ */
 async function requireUser(request, env) {
+  const auth = await requireRealUser(request, env);
+  if (auth.response) return auth;
+  return applyTestMode(env, request, auth.user, json);
+}
+
+async function requireRealUser(request, env) {
   const sid = readCookie(request, COOKIE);
   if (!sid) return { response: json({ error: "Sign in first." }, 401) };
   const row = await env.DB.prepare(

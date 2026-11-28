@@ -71,3 +71,9 @@ body.no-motion .tp-photo img { transition: none; }
 .tp-slab .cs-pick-art .cs-slab { transition: transform 0.15s var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .tp-slab .cs-pick-art .cs-slab { transition: none; } }
 body.no-motion .tp-slab .cs-pick-art .cs-slab { transition: none; }
+
+/* Two filters no longer fit beside the three sort words on a phone: the filters take their own line under the sort. */
+@media (max-width: 560px) {
+  .cs-tool-row.tp-row { flex-wrap: wrap; row-gap: 2px; }
+  .cs-tool-row.tp-row .tp-filter { margin-left: auto; }
+}

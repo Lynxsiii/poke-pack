@@ -1308,5 +1308,6 @@
       ]
     }
   },
-  "note2": "Sets listed in scripts/recut_wrapper_art.py SOURCES now use the official 780x1429 wrapper renders from pocketmonsters.net (full URL in remote), cut by that script."
+  "note2": "Sets listed in scripts/recut_wrapper_art.py SOURCES now use the official 780x1429 wrapper renders from pocketmonsters.net (full URL in remote), cut by that script.",
+  "note3": "2026-11-28: sv8pt5 pack-1, swsh1 pack-1, pgo pack-0, sm12 pack-2, sm9 pack-1, det1 pack-0 are cut from TCGplayer's original product uploads (product-images.tcgplayer.com/<id>.jpg; ids in scripts/recut_wrapper_art.py SINGLES)."
 }

@@ -4317,7 +4317,7 @@ export const PRISMATIC_EVOLUTIONS = {
   heroIds: ["sv8pt5-161", "sv8pt5-155", "sv8pt5-167", "sv8pt5-156"],
   wrappers: boosterWrappers("sv8pt5", [
     { id: "jolteon", name: "Jolteon", cardId: "sv8pt5-153", tag: "Kanto trio" },
-    { id: "eevee", name: "Eevee", cardId: "sv8pt5-167", tag: "Sylveon" },
+    { id: "eevee", name: "Eevee", cardId: "sv8pt5-167", tag: "Sylveon", v: 3 },
     // Umbreon ex's Special Illustration Rare is the set's chase card.
     { id: "umbreon", name: "Umbreon", cardId: "sv8pt5-161", tag: "The chase" },
     { id: "glaceon", name: "Glaceon", cardId: "sv8pt5-150", tag: "Leafeon" },
@@ -4832,7 +4832,7 @@ export const POKEMON_GO = {
   slots: swshSlots({ holo: 0.7, v: 0.16, vmax: 0.016, vstar: 0.046, ultra: 0.042, rainbow: 0.02, secret: 0.008, radiant: 0.046 }),
   heroIds: ["pgo-72", "pgo-79", "pgo-81", "pgo-86"],
   wrappers: boosterWrappers("pgo", [
-    { id: "pokemon-go", name: "Pokémon GO", cardId: "pgo-72", tag: "Go" },
+    { id: "pokemon-go", name: "Pokémon GO", cardId: "pgo-72", tag: "Go", v: 4 },
   ], 3),
 };
 
@@ -5219,7 +5219,7 @@ export const SWORD_SHIELD = {
   heroIds: ["swsh1-206", "swsh1-142", "swsh1-197", "swsh1-200"],
   wrappers: boosterWrappers("swsh1", [
     { id: "rillaboom", name: "Rillaboom", cardId: "swsh1-15", tag: "Grookey's grown" },
-    { id: "lapras", name: "Lapras", cardId: "swsh1-203", tag: "Gigantamax" },
+    { id: "lapras", name: "Lapras", cardId: "swsh1-203", tag: "Gigantamax", v: 2 },
     { id: "zamazenta", name: "Zamazenta", cardId: "swsh1-212", tag: "The shield" },
     { id: "zacian", name: "Zacian", cardId: "swsh1-211", tag: "The sword" },
   ]),
@@ -5664,7 +5664,7 @@ export const TEAM_UP = {
   heroIds: ["sm9-170", "sm9-165", "sm9-161", "sm9-191"],
   wrappers: boosterWrappers("sm9", [
     { id: "eevee-snorlax", name: "Eevee & Snorlax", cardId: "sm9-120", tag: "Tag Team" },
-    { id: "gengar-mimikyu", name: "Gengar & Mimikyu", cardId: "sm9-53", tag: "Tag Team" },
+    { id: "gengar-mimikyu", name: "Gengar & Mimikyu", cardId: "sm9-53", tag: "Tag Team", v: 3 },
     { id: "pikachu-zekrom", name: "Pikachu & Zekrom", cardId: "sm9-33", tag: "Tag Team" },
     { id: "venusaur-celebi", name: "Venusaur & Celebi", cardId: "sm9-1", tag: "Tag Team" },
   ], 2),
@@ -5875,7 +5875,7 @@ export const COSMIC_ECLIPSE = {
   wrappers: boosterWrappers("sm12", [
     { id: "togepi-cleffa-igglybuff", name: "Togepi, Cleffa & Igglybuff", cardId: "sm12-143", tag: "Fairy", v: 2 },
     { id: "solgaleo-lunala", name: "Solgaleo & Lunala", cardId: "sm12-216", tag: "Cosmic", v: 2 },
-    { id: "blastoise-piplup", name: "Blastoise & Piplup", cardId: "sm12-214", tag: "Water", v: 2 },
+    { id: "blastoise-piplup", name: "Blastoise & Piplup", cardId: "sm12-214", tag: "Water", v: 3 },
     { id: "arceus-dialga-palkia", name: "Arceus, Dialga & Palkia", cardId: "sm12-220", tag: "Legendary" },
   ]),
 };
@@ -5910,7 +5910,7 @@ export const DETECTIVE_PIKACHU = {
   ],
   heroIds: ["det1-5", "det1-9", "det1-12", "det1-10"],
   wrappers: boosterWrappers("det1", [
-    { id: "poke-ball", name: "Detective Pikachu", cardId: "det1-10", tag: "Case File" },
+    { id: "poke-ball", name: "Detective Pikachu", cardId: "det1-10", tag: "Case File", v: 3 },
   ], 2),
 };
 
