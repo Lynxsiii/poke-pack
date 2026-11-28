@@ -804,6 +804,12 @@ holo change ships:
   rests at the centre, so a lit pool would draw a bright middle). The shared `.shine` / `.relief` also need turning
   down per family (`--shine-glit`, `--relief`) or they re-add the wash. A hard-light field under 30 % grey is a
   multiply by half: it turned Evolutions' light backgrounds dark; keep a metal field within 10 % of mid grey.
+- **Lighting Live's etch map lights its solid shapes too.** The etch map is fine lines plus solid white areas (faces,
+  hands, lettering). A pool through it bleaches a face, so families turned it down until the etch was invisible on a
+  phone (me-sir, 2026-11-28). Light a ridge map instead (etch minus its own blur, solid shapes and black ink cut:
+  `scripts/fam/me-sir/make_sir_ridges.py`, handed to the shared layers as `--shine-etch`), then run it near full
+  with overlay (screen lifts darks 10-15 L*). An etch with no drawing in it (an even texture) is sand when lit line
+  by line: detect it (local line density barely varies) and give it a soft sheen.
 
 ## What has shipped, set by set
 

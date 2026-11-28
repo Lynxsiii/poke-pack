@@ -19,6 +19,9 @@
  *   --mesir-map  the card's mask: Live's foil map with the black ink cut out
  *                (assets/foil/fam/me-sir/<set>/<n>-map-v1.webp, scripts/fam/me-sir/make_sir_masks.py), so no layer
  *                lifts the text or Darkrai's black ground.
+ *   --mesir-rest-etch  the card's ridge map (assets/foil/fam/me-sir/<set>/<n>-ridge-v3.webp,
+ *                scripts/fam/me-sir/make_sir_ridges.py): Live's etch with only its engraved lines, solid shapes and black
+ *                ink cut. Used only at rest, so the engraving reads with no pointer (2026-11-28).
  *   cure: true   the `.cure` span: the silver frame (a multiplied grey with the swirl engraving in it).
  */
 
@@ -30,10 +33,10 @@ const DIR = "assets/foil/fam/me-sir";
 const PRISM_FRAME = new Set(["me2pt5-277"]);
 
 /** The mask's path: `<set>/<number>` from the id (me2pt5-284 -> me2pt5/284). */
-function maskPath(card) {
+function maskPath(card, suffix = "-map-v1") {
   const id = String(card.id);
   const cut = id.indexOf("-");
-  return `${DIR}/${id.slice(0, cut)}/${id.slice(cut + 1)}-map-v1.webp`;
+  return `${DIR}/${id.slice(0, cut)}/${id.slice(cut + 1)}${suffix}.webp`;
 }
 
 /** Whether a card face is this family's. */
@@ -49,7 +52,9 @@ export function famExtras(card, url, base) {
   if (!claims(card, base)) return null;
   // Every claimed face has a Live foil map (2026-10-23); one without paints through the white fallback, the sheet's
   // mask falling back to --foil-map.
-  const style = card.foilMap ? `--mesir-map:url('${url(maskPath(card))}')` : "";
+  const map = card.foilMap ? `--mesir-map:url('${url(maskPath(card))}')` : "";
+  const ridge = card.etchMap ? `--mesir-rest-etch:url('${url(maskPath(card, "-ridge-v3"))}')` : "";
+  const style = [map, ridge].filter(Boolean).join(";");
   const classes = PRISM_FRAME.has(String(card.id)) ? "fam-me-sir mesir-prism-frame" : "fam-me-sir";
   return { classes, style, cure: true };
 }

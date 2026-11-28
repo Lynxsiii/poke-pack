@@ -248,3 +248,20 @@ body.fx-holo.fx-holo.fx-holo .tcg.fam-me-sir.fam-me-sir.fam-me-sir.foil-sir.has-
 body.fx-holo.fx-holo.fx-holo .tcg.fam-me-sir.fam-me-sir.fam-me-sir.foil-sir.has-foil-map:is(.lit, .settling) .foil {
   opacity: calc((0.6 + var(--card-opacity) * 0.4) * var(--foil-strength, 1));
 }
+/* At rest: the engraving, not the grain (2026-11-28 port onto the restored holos; Noah on Mega Darkrai ex SIR 116:
+   at rest it showed nothing). The site hides .glare and the foil's pseudo layers at rest, so the only lit-by-ridge
+   layer was gone and .foil drew a darkened grain trace through color-dodge, which adds nothing over dark ink: the
+   resting card was the plain print. At rest .foil is instead a soft white overlaid through the card's ridge map
+   (--mesir-rest-etch: the engraved lines only, the solid shapes and black ink cut), so the etch reads as relief on
+   every card without bleaching a face; the lit state is master's, untouched; overlay leaves black ink black. 0.55: at 0.75 a pale trainer's dark
+   hair hazed (Gwynn me5-119, darks +7 L* at rest). */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-sir.fam-me-sir.fam-me-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .foil {
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.75) 55%, rgba(255, 255, 255, 0.6) 100%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: overlay;
+  -webkit-mask-image: var(--art), var(--mesir-rest-etch, var(--etch-map));
+  mask-image: var(--art), var(--mesir-rest-etch, var(--etch-map));
+  opacity: calc(0.55 * var(--foil-strength, 1));
+}
