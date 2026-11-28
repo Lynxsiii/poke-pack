@@ -2,13 +2,25 @@
 
 /* ---- The hub's way in ---------------------------------------------------------- */
 .hub-beta {
-  position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 14px;
-  margin-top: 16px; padding: 12px 40px 12px 12px; color: var(--k);
+  position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: stretch; gap: 0;
+  margin-top: 16px; padding: 0; overflow: hidden; color: var(--k);
   transition: transform 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out);
 }
-.hub-beta-art { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-tag); background: var(--cy-3); }
-.hub-beta-art svg { width: 46px; height: 46px; }
-.hub-beta-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* the same well as a game tile: the slanted band, the object on it */
+.hub-beta-art {
+  position: relative; isolation: isolate; display: grid; place-items: center; min-height: 80px; overflow: hidden;
+  border-right: var(--line-w) solid var(--k); background: var(--box-2);
+}
+.hub-beta-art::before {
+  content: ""; position: absolute; z-index: -1; top: -10px; bottom: -10px; left: 50%; width: 56%;
+  background: var(--slab); transform: translateX(-50%) skewX(var(--skew));
+}
+.hub-beta-art svg { width: 50px; height: 50px; overflow: visible; filter: drop-shadow(3px 4px 0 rgb(0 0 0 / 0.34)); }
+.hub-beta-art .ic { --ico: var(--k0); fill: var(--box); stroke: var(--k); }
+.hub-beta-art .ic.ic-n { fill: none; }
+.hub-beta-art .ic.ic-s { fill: var(--k); stroke: none; }
+.hub-beta-art .ic.ic-f { fill: var(--hp); stroke: none; }
+.hub-beta-copy { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 12px 40px 12px 16px; }
 .hub-beta-copy b { display: flex; align-items: center; gap: 8px; font: italic 800 21px/1.1 var(--font-xc); letter-spacing: -0.02em; }
 .hub-beta-copy > span { color: var(--k-2); font-size: 13.5px; font-weight: 500; line-height: 1.35; }
 .hub-beta .hub-game-go { top: 50%; bottom: auto; margin-top: -8px; }

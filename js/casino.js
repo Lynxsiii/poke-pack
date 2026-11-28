@@ -10,14 +10,15 @@
 
    Every game settles in the Worker (worker/casino.js, worker/battles.js). These
    modules present what it returns. */
-import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLine, emptyBox, loadingRows, seatAvatar, stakeStack, tagHTML, timeLeft, countLine, coinArtHTML, potArtHTML, battlesArtHTML, upgraderArtHTML } from "./casino-kit.js";
+import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLine, emptyBox, loadingRows, seatAvatar, stakeStack, tagHTML, timeLeft, countLine } from "./casino-kit.js";
 import { createStakePicker } from "./stake-picker.js?v=12";
 import { createCoinflip } from "./coinflip.js?v=17";
 import { createJackpot } from "./jackpot.js?v=9";
 import { createUpgrader } from "./upgrader.js?v=13";
 import { chanceText } from "./upgrader-rules.js?v=3";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";
-import { createBetaPages, BETA_KEYS, BETA_ART } from "./beta.js?v=13";
+import { createBetaPages, BETA_KEYS } from "./beta.js?v=13";
+import { hubCoinflipArt, hubJackpotArt, hubUpgraderArt, hubBattlesArt, HUB_BETA_ART } from "./hub-art.js?v=1";
 import { createFairPage } from "./fair-page.js?v=2";
 import { mountFairButton } from "./fair-sheet.js?v=2";
 
@@ -262,10 +263,10 @@ export function initCasino(deps = {}) {
       ? feed.map(winRow).join("")
       : loaded ? emptyBox("No wins yet. The first coinflip or pot to finish shows up here.") : loadingRows(3);
     const tiles = [
-      game({ href: "/casino/coinflip", key: "coinflip", title: "Coinflip", n: hubData ? (hubData.open || []).length : null, word: "open", art: coinArtHTML({ size: 92 }) }),
-      game({ href: "/casino/jackpot", key: "jackpot", title: "Jackpot", n: jackData ? (jackData.open || []).length : null, word: "open", art: potArtHTML({ size: 92 }) }),
-      game({ href: "/casino/upgrader", key: "upgrader", title: "Upgrader", art: upgraderArtHTML({ size: 92 }) }),
-      game({ href: "/battles", key: "battles", title: "Pack battles", art: battlesArtHTML({ setId: featured, size: 92 }) }),
+      game({ href: "/casino/coinflip", key: "coinflip", title: "Coinflip", n: hubData ? (hubData.open || []).length : null, word: "open", art: hubCoinflipArt() }),
+      game({ href: "/casino/jackpot", key: "jackpot", title: "Jackpot", n: jackData ? (jackData.open || []).length : null, word: "open", art: hubJackpotArt() }),
+      game({ href: "/casino/upgrader", key: "upgrader", title: "Upgrader", art: hubUpgraderArt({ setId: featured }) }),
+      game({ href: "/battles", key: "battles", title: "Pack battles", art: hubBattlesArt({ setId: featured }) }),
     ];
     const live = `<section class="cs-section" aria-labelledby="cs-open">
           <h2 class="cs-h" id="cs-open">Open tables${tables.length ? ` <span>${tables.length}</span>` : ""}</h2>
@@ -301,7 +302,7 @@ export function initCasino(deps = {}) {
       </header>
       ${ageShut ? gateNoticeHTML(ageLock) : ""}
       <ul class="hub-games" aria-label="The games">${tiles.join("")}</ul>
-      <a class="rt-box hub-beta" href="/casino/beta" data-hub-link><span class="hub-beta-art" aria-hidden="true">${BETA_ART.tins}</span><span class="hub-beta-copy"><b>Beta testing</b><span>New games for invited testers: Mystery Tins.</span></span><i class="hub-game-go" aria-hidden="true"></i></a>
+      <a class="rt-box hub-beta" href="/casino/beta" data-hub-link><span class="hub-beta-art" aria-hidden="true">${HUB_BETA_ART}</span><span class="hub-beta-copy"><b>Beta testing</b><span>New games for invited testers: Mystery Tins.</span></span><i class="hub-game-go" aria-hidden="true"></i></a>
       <div class="cs-cols hub-live">${live}</div>
       ${recordHTML}
     </div>`;

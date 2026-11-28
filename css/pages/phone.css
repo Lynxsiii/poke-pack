@@ -70,9 +70,11 @@
   .casino-page-hub .hub-head { margin: 0; }
   .casino-page-hub .hub-head .hub-primary { display: none; }
   .casino-page-hub .hub-games { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .casino-page-hub .hub-game { flex-direction: row; align-items: stretch; height: 92px; }
-  .casino-page-hub .hub-game-art { flex: 0 0 112px; height: auto; border-bottom: 0; border-right: var(--line-w) solid var(--k); }
+  .casino-page-hub .hub-game { flex-direction: row; align-items: stretch; height: 104px; }
+  .casino-page-hub .hub-game-art { flex: 0 0 140px; height: auto; border-bottom: 0; border-right: var(--line-w) solid var(--k); }
   .casino-page-hub .hub-game-art .cs-art { transform: scale(0.72); }
+  .casino-page-hub .ha { --u: 82; }
+  .casino-page-hub .hub-beta { grid-template-columns: 140px minmax(0, 1fr); margin-top: 8px; }
   .casino-page-hub .hub-game-copy { justify-content: center; gap: 4px; padding: 6px 40px 8px 14px; }
   .casino-page-hub .hub-game-copy b { font-size: 25px; }
   .casino-page-hub .hub-game-copy span { padding-right: 0; }
