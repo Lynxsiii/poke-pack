@@ -265,3 +265,6 @@ body.no-motion .bz-page * { animation: none !important; transition: none !import
 
 /* The beta badge on a profile (js/profile-view.js). */
 .pv-beta { margin-left: 10px; vertical-align: 0.35em; font: italic 700 14px/1.3 var(--font-h); letter-spacing: 0; }
+
+/* A Japanese tin's tag: a small red plate before its name. */
+.bz-ja { display: inline-block; margin-right: 6px; padding: 1px 5px; background: var(--hp-low, #f5333f); color: #fff; font: 700 11px/1.3 var(--font-h); font-style: normal; letter-spacing: 0.04em; vertical-align: 2px; }
