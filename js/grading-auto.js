@@ -18,6 +18,22 @@ import { COIN_I as COIN_IMG } from "./money.js?v=4";
 
 /** How long each try stays on screen while a run plays back, in ms. */
 const TRY_MS = 240;
+/** Show the result straight away (the server packs many tries into each answer), or play each try back. Kept per browser. */
+const INSTANT_KEY = "pp-auto-instant";
+const readInstant = () => {
+  try {
+    return localStorage.getItem(INSTANT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+};
+const saveInstant = (on) => {
+  try {
+    localStorage.setItem(INSTANT_KEY, on ? "1" : "0");
+  } catch {
+    /* private mode: kept for this page only */
+  }
+};
 const pct = (p) => (p >= 0.995 ? "over 99%" : p > 0 && p < 0.001 ? "under 0.1%" : `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`);
 const whole = (n) => Number(n).toLocaleString("en-US");
 const targetWord = (t) => (t === AUTO_BLACK ? BLACK_LABEL.word : `${t} or better`);
@@ -39,6 +55,10 @@ export function initAutoRegrade(h) {
   let stopping = false;
   let loopToken = 0;
   let lastTry = null; // { grade, blackLabel } shown on the plate
+  let instant = readInstant();
+  const showWords = () => `<div class="gd-auto-show"><span>Show results</span><span class="gd-words" role="group" aria-label="Show results">
+      <button type="button" class="rt-word ${instant ? "on" : ""}" aria-pressed="${instant}" data-ga-instant="1">Straight away</button>
+      <button type="button" class="rt-word ${instant ? "" : "on"}" aria-pressed="${!instant}" data-ga-instant="0">Try by try</button></span></div>`;
 
   // ---- Setup ----------------------------------------------------------------------
   const targetsFor = (s) => {
@@ -103,6 +123,7 @@ export function initAutoRegrade(h) {
                 <label class="gd-auto-field"><span>Try at most</span><span class="gd-auto-input"><input type="number" inputmode="numeric" min="1" max="${AUTO_LIMITS.maxTries}" step="1" value="${esc(maxTries)}" data-ga-tries ${starting ? "disabled" : ""}><small>times</small></span></label>
               </div>
               <p class="gd-auto-odds" data-ga-odds>${oddsLine(band, fee, target, tries, spend)}</p>
+              ${showWords()}
             </section>
             <dl class="rt-box gd-figs">
               <div class="is-fee"><dt>Each try</dt><dd><b>${COIN_IMG}${coins(fee)}</b><small>the grading fee</small></dd></div>
@@ -112,6 +133,7 @@ export function initAutoRegrade(h) {
             <p class="gd-error" role="alert" ${error ? "" : "hidden"}>${error}</p>
             <div class="gd-send-go"><button type="button" class="solid rt-go gd-send-btn" data-ga-start ${starting || short ? "disabled" : ""}>${starting ? "Starting" : "Start auto-regrade"}</button></div>
             ${short ? `<small class="gd-reason">Needs ${coins(fee)} coins for the first try, you have ${coins(balance)}.</small>` : ""}
+            <p class="gd-bulk-line">Got more than one to do? <a class="tlink" href="/grading/auto/bulk" data-gd-link>Regrade several at once</a></p>
             <p class="gd-policy">Each try cracks the slab you have and sends the card straight back in for a new fee, exactly like the Regrade key. It stops the moment it lands ${esc(targetWord(target))}, or at your limits, or when you run out of coins. ${target === AUTO_BLACK ? "Plain 10s get cracked too on the way to a Black Label. " : ""}Your guard and profile spot stay on the slab. Leaving this page stops the run.</p>`
               : `<p class="gd-reason">This slab is already a ${esc(BLACK_LABEL.word)}. There's nothing higher to roll for.</p>`
           }
@@ -252,7 +274,7 @@ export function initAutoRegrade(h) {
           <div class="gd-slab-actions gd-auto-actions">
             ${
               st === "live"
-                ? `<button type="button" class="ghost" data-ga-stop ${stopping ? "disabled" : ""}>${stopping ? "Stopping" : "Stop"}</button>`
+                ? `${instant ? "" : `<button type="button" class="ghost" data-ga-skip>Skip to the result</button>`}<button type="button" class="ghost" data-ga-stop ${stopping ? "disabled" : ""}>${stopping ? "Stopping" : "Stop"}</button>`
                 : st === "paused"
                   ? `<button type="button" class="solid rt-go" data-ga-resume>Keep going</button><button type="button" class="ghost" data-ga-stop ${stopping ? "disabled" : ""}>${stopping ? "Stopping" : "Stop here"}</button>`
                   : `${shown ? `<a class="solid rt-go" href="/grading/${shown.id}" data-gd-link>See the slab</a>` : ""}${shown && !hit && targetsFor(shown).length ? `<a class="ghost" href="/grading/${shown.id}/auto" data-gd-link>Run again</a>` : ""}`
@@ -321,7 +343,7 @@ export function initAutoRegrade(h) {
     while (alive() && run?.status === "running") {
       let res;
       try {
-        res = await h.post("/api/grading/auto/step", { runId: run.id });
+        res = await h.post("/api/grading/auto/step", { runId: run.id, fast: instant });
         failures = 0;
       } catch (err) {
         if (!alive()) return;
@@ -349,17 +371,21 @@ export function initAutoRegrade(h) {
       const before = run;
       const tries = res.tries || [];
       // Play the tries back one by one, with the running total as it was after each.
-      if (tries.length && h.motion()) {
+      if (tries.length && h.motion() && !instant) {
         let spent = before.spent;
         const card = Boolean(res.slab || slab);
         for (const tr of tries) {
           spent = Math.round((spent + tr.fee) * 100) / 100;
           tick(res.run, { ...tr, spent }, card);
           await wait(TRY_MS);
-          if (!alive()) break;
+          if (!alive() || instant) break;
         }
+        const last = tries[tries.length - 1];
+        lastTry = { grade: last.grade, blackLabel: last.blackLabel };
+        if (instant && alive()) tick(res.run, { ...last, n: res.run.tries, spent: res.run.spent }, card);
       } else if (tries.length) {
         const tr = tries[tries.length - 1];
+        if (instant) tick(res.run, { ...tr, n: res.run.tries, spent: res.run.spent }, Boolean(res.slab || slab));
         lastTry = { grade: tr.grade, blackLabel: tr.blackLabel };
       }
       run = res.run;
@@ -453,6 +479,24 @@ export function initAutoRegrade(h) {
     }
     if (t.closest("[data-ga-stop]")) {
       stopRun();
+      return true;
+    }
+    const ib = t.closest("[data-ga-instant]");
+    if (ib) {
+      instant = ib.dataset.gaInstant === "1";
+      saveInstant(instant);
+      h.root.querySelectorAll("[data-ga-instant]").forEach((b) => {
+        const on = (b.dataset.gaInstant === "1") === instant;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      return true;
+    }
+    if (t.closest("[data-ga-skip]")) {
+      // Stop playing back: the loop sees `instant` on its next answer and asks for the rest packed.
+      instant = true;
+      saveInstant(true);
+      t.closest("[data-ga-skip]").remove();
       return true;
     }
     if (t.closest("[data-ga-resume]")) {

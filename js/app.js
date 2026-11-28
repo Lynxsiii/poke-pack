@@ -144,10 +144,10 @@ import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
 import { initBattles } from "./battles.js?v=13";
-import { initCasino } from "./casino.js?v=44";
+import { initCasino } from "./casino.js?v=45";
 import { coinOf } from "./coin.js?v=9";
 // grading
-import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=24";
+import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=25";
 // trades
 import { initTrades, TRADES_ROUTE } from "./trades-page.js?v=10";
 import { coinTag } from "./battle-kit.js";
@@ -6736,8 +6736,7 @@ function renderFocusMeta(pull, { roll = false } = {}) {
     <div class="op-plate${hit ? " hit" : ""}"><h2 class="focus-title">${esc(pull.name)}${pull.wasNew ? `<span class="sr-only">, new to your collection</span>` : ""}</h2></div>
     <p class="focus-line">${label ? `<span class="rt-type" data-ty="${pullTy(pull)}">${esc(label)}</span>` : ""}${rest ? `<span>${esc(rest)}</span>` : ""}</p>
     <div class="focus-worth">
-      <div class="focus-worth-v"><small>Worth</small><p class="focus-value${hit ? "" : " lo"}">${rolling ? rollingValueHtml(sellValue(pull), tier) : coinAmount(sellValue(pull))}</p></div>
-      ${pull.wasNew ? `<i class="focus-new" aria-hidden="true">New to your collection</i>` : ""}
+      <div class="focus-worth-v"><div class="focus-worth-h"><small>Worth</small>${pull.wasNew ? `<i class="focus-new" aria-hidden="true">New to your collection</i>` : ""}</div><p class="focus-value${hit ? "" : " lo"}">${rolling ? rollingValueHtml(sellValue(pull), tier) : coinAmount(sellValue(pull))}</p></div>
     </div>
     ${pullFactsHtml(pull)}`;
   if (rolling) {

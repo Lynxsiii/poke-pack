@@ -1,5 +1,32 @@
 [
   {
+    "id": "2026-11-28-bulk-auto-regrade",
+    "date": "2026-11-28",
+    "kind": "new",
+    "big": 2,
+    "title": "Bulk auto-regrade, and results straight away",
+    "summary": "Tick as many slabs as you like, pick a target grade, and they all get auto-regraded one after another, with the results there in a second or two.",
+    "link": "/grading/auto/bulk",
+    "linkLabel": "Regrade several slabs",
+    "items": [
+      "Find it on Your slabs: tick slabs or pick them all, set a target, a try limit per slab and an overall spending limit.",
+      "Each slab shows where it started, where it ended, how many tries it took and what it cost.",
+      "Slabs already at the target, or sitting in a casino game or a trade, are left alone.",
+      "Auto-regrade on a single slab can now show the result straight away instead of playing every try. Pick Try by try if you like watching, or skip to the end mid-run.",
+      "Fees and odds haven't changed: every try is still one grading fee and one roll, exactly like the Regrade key."
+    ]
+  },
+  {
+    "id": "2026-11-28-online-dot",
+    "date": "2026-11-28",
+    "kind": "fix",
+    "title": "The green Online dot isn't cut off any more",
+    "summary": "On friends and messages, the little dot beside \"Online\" lost its left edge. It's whole now.",
+    "items": [
+      "The ring round the dot sits inside it, so no row can trim it."
+    ]
+  },
+  {
     "id": "2026-11-28-casino-tiles",
     "date": "2026-11-28",
     "kind": "better",
