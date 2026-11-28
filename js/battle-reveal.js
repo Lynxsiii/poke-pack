@@ -1089,6 +1089,7 @@ export function createReveal(ctx) {
         if (hit) {
           A(run, parts.halo, [{ opacity: 0, transform: "translate(-50%, -50%) scale(0.5)" }, { opacity: 0.9, transform: "translate(-50%, -50%) scale(1)" }], start, row.charge, "cubic-bezier(0.5, 0, 0.8, 0.4)");
           at(run, start, () => buzz(tier >= 3 ? [8, 60, 8, 60, 8] : 8));
+          at(run, start, () => window.ppSfx?.("charge", { dur: row.charge / 1000 }));
           if (tier >= 3) at(run, start, () => st.root.classList.add("charging"));
         }
       }
@@ -1136,6 +1137,7 @@ export function createReveal(ctx) {
         at(run, burstAt, () => {
           st.root.classList.remove("charging");
           buzz(tier >= 3 ? [24, 40, 60] : [18, 30, 30]);
+          window.ppSfx?.(tier >= 3 ? "revChase" : "revDouble", { breath: false });
           cb.onHit(s.card, tier);
         });
         if (tier >= 3) {
@@ -1290,6 +1292,7 @@ export function createReveal(ctx) {
         hitFx(run, st, parts, burstAt, tier, () => plan.steps.find((s) => s.idx === plan.best)?.tint || "255 255 255");
         at(run, burstAt, () => {
           buzz(tier >= 3 ? [24, 40, 60] : [18, 30, 30]);
+          window.ppSfx?.(tier >= 3 ? "revChase" : "revDouble", { breath: false });
           cb.onHit(heroCard, tier);
         });
       }

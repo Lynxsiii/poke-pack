@@ -403,6 +403,9 @@ function tinsPage(ctx, root) {
       const moving = ctx.motion();
       stage = { phase: "reel", cards };
       paintView();
+      window.ppSfx?.("tinOpen");
+      // One reel's ticks stand for all of them; five at once is only noise.
+      if (moving) window.ppSfxReel?.(4400, 30, 0.2);
       const box = root.querySelector(".bz-stage");
       box?.scrollIntoView?.({ block: "start", behavior: moving ? "smooth" : "auto" });
       /* Filler only: the card you land on comes from the server. Weighted by the cards' real odds over the whole tin
@@ -442,6 +445,8 @@ function tinsPage(ctx, root) {
         item.innerHTML = `<button type="button" class="bz-chase-face" data-look="${esc(card.id)}" aria-label="Look at ${esc(label(card))}">${face(card, cards.length === 1)}</button>`;
         reel.parentElement.classList.add("is-landed");
         if (big(tin, card)) reel.parentElement.classList.add("is-hit");
+        window.ppSfx?.("reelStop");
+        if (big(tin, card)) window.ppSfx?.("tinHit", { delay: 0.15 });
         item.classList.add("is-land");
         ctx.presentFace?.(item.querySelector(".tcg"));
         if (big(tin, card)) ctx.buzz?.(cards.length > 1 ? [40, 30, 40] : [40, 30, 40, 30, 80]);

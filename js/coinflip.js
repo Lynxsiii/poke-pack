@@ -353,7 +353,15 @@ export function createCoinflip(ctx) {
         mountWinnings(root.querySelector("[data-winnings]"), { source: "coinflip", id: flip.id, ctx });
       }
     }
-    if (animated) ctx.buzz?.([18, 40, 26]);
+    if (animated) {
+      ctx.buzz?.([18, 40, 26]);
+      window.ppSfx?.("coinLand");
+      if (isMine(flip) || isGuest(flip)) {
+        const won = (flip.winner === "host") === isMine(flip);
+        window.ppSfx?.(won ? "flipWin" : "flipLose", { delay: 0.5 });
+        if (won) window.ppSfx?.("coinShower", { delay: 0.85 });
+      }
+    }
   }
 
   async function play(flip) {
@@ -364,6 +372,7 @@ export function createCoinflip(ctx) {
     const line = root.querySelector(".cf-result");
     if (line) line.textContent = "In the air";
     page?.classList.add("is-flipping");
+    if (coin && ctx.motion?.() !== false) window.ppSfx?.("coinToss", { dur: TOSS_MS / 1000 - 0.15 });
     if (coin) await flipCoin(coin, flip.winner === "host" ? "heads" : "tails", { ms: TOSS_MS });
     if (mark !== playing || !visible) return;
     page?.classList.remove("is-flipping");
