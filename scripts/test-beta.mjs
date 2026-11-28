@@ -76,7 +76,7 @@ assert.equal(made.status, 200, JSON.stringify(made.body));
 assert.equal(made.body.made.length, 2);
 assert.match(made.body.made[0], /^BETA-[A-Z2-9]{6}$/);
 const [code, code2] = made.body.made;
-assert.equal((await call('/api/casino/beta/grass/start', 'POST', { stake: 5, mines: 3, requestId: rid() }, ash.sid)).status, 403, 'not a tester yet');
+assert.equal((await call('/api/casino/beta/tins/open', 'POST', { tin: 'x', requestId: rid() }, ash.sid)).status, 403, 'not a tester yet');
 assert.equal((await call('/api/casino/beta/join', 'POST', { code: 'BETA-NOPE00' }, ash.sid)).status, 400);
 const joined = await call('/api/casino/beta/join', 'POST', { code: code.toLowerCase() }, ash.sid);
 assert.equal(joined.status, 200, JSON.stringify(joined.body));
@@ -112,32 +112,21 @@ assert.equal(prof.body.user?.beta ?? prof.body.profile?.beta ?? prof.body.beta, 
   assert.equal(coinsOf(ash.id), 1000);
 }
 
-// Tall Grass: a clear tile raises the payout, a Voltorb ends it, cashing out pays once.
+// Tall Grass was removed (2026-11-28): nothing new can start, and a patch left open is cashed out on the player's next call
+// at what its clear tiles had earned (the stake back when none), once.
 {
-  const s = await call('/api/casino/beta/grass/start', 'POST', { stake: 10, mines: 3, requestId: rid() }, ash.sid);
-  assert.equal(s.status, 200, JSON.stringify(s.body));
-  assert.equal(s.body.run.voltorb, null, 'the board stays on the server');
-  assert.equal(coinsOf(ash.id), 990);
-  assert.equal((await call('/api/casino/beta/grass/start', 'POST', { stake: 10, mines: 3, requestId: rid() }, ash.sid)).status, 409);
-  const board = JSON.parse(db.prepare('SELECT data FROM beta_runs WHERE id = ?').get(s.body.run.id).data).board;
-  const safe = [...Array(25).keys()].filter((t) => !board.includes(t));
-  for (const t of safe.slice(0, 5)) {
-    const r = await call('/api/casino/beta/grass/tap', 'POST', { id: s.body.run.id, tile: t }, ash.sid);
-    assert.equal(r.body.run.state, 'open');
-  }
-  const [c1, c2] = await Promise.all([1, 2].map(() => call('/api/casino/beta/grass/cash', 'POST', { id: s.body.run.id }, ash.sid)));
-  assert.equal(c1.body.run.state, 'cashed');
-  assert.equal(c2.body.run.state, 'cashed');
+  db.prepare('UPDATE profiles SET coins = 1000 WHERE user_id = ?').run(ash.id);
+  assert.equal((await call('/api/casino/beta/grass/start', 'POST', { stake: 10, mines: 3, requestId: rid() }, ash.sid)).status, 410);
+  assert.equal((await call('/api/casino/beta/grass', 'GET', null, ash.sid)).status, 410);
+  assert.equal(coinsOf(ash.id), 1000);
+  const put = (id, open) => db.prepare("INSERT INTO beta_runs (id, user_id, game, request_id, stake, state, data, mult, payout, created_at) VALUES (?, ?, 'grass', ?, 1000, 'open', ?, 0, 0, ?)")
+    .run(id, ash.id, rid(), JSON.stringify({ mines: 3, board: [0, 1, 2], open }), Date.now());
+  put('old-grass-1', []);
+  put('old-grass-2', [5, 6, 7, 8, 9]);
+  await Promise.all([1, 2, 3].map(() => call('/api/casino/beta', 'GET', null, ash.sid)));
   const pay = payoutCents(1000, grassMultiplier(3, 5)) / 100;
-  assert.ok(Math.abs(coinsOf(ash.id) - (990 + pay)) < 1e-6, 'two cash-outs paid once');
-  assert.ok(c1.body.run.voltorb.length === 3, 'the board shows once it is over');
-  const s2 = await call('/api/casino/beta/grass/start', 'POST', { stake: 10, mines: 20, requestId: rid() }, ash.sid);
-  const b2 = JSON.parse(db.prepare('SELECT data FROM beta_runs WHERE id = ?').get(s2.body.run.id).data).board;
-  const boom = await call('/api/casino/beta/grass/tap', 'POST', { id: s2.body.run.id, tile: b2[0] }, ash.sid);
-  assert.equal(boom.body.run.state, 'lost');
-  assert.equal(boom.body.run.hit, b2[0]);
-  const late = await call('/api/casino/beta/grass/cash', 'POST', { id: s2.body.run.id }, ash.sid);
-  assert.equal(late.body.run.state, 'lost');
+  assert.ok(Math.abs(coinsOf(ash.id) - (1000 + 10 + pay)) < 1e-6, 'one stake back, one at five clear tiles, paid once');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM beta_runs WHERE game = 'grass' AND state = 'open'").get().n, 0);
 }
 
 // A Higher or Lower run left open when the game was removed is cashed out on the player's next call: the stake

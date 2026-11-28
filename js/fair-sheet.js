@@ -2,16 +2,12 @@
 
    fairSheetHTML(gameKey)                  the sheet's markup for one game (js/fair-odds.js GAME_ODDS)
    mountFairButton(el, gameKey, navigate)  puts the button in `el`; it opens the sheet and owns its listeners
-   oddsBodyHTML(game), wireOdds(root)      one game's odds block and the listeners its Voltorb picker needs
+   oddsBodyHTML(game)                      one game's odds block
 
    Every figure comes from js/fair-odds.js, which reads the rules modules the Worker settles with.
    Styles: css/pages/fair.css (.fr-*). */
-import { oddsFor, grassTable } from "./fair-odds.js";
-import { GRASS } from "./beta-rules.js";
+import { oddsFor } from "./fair-odds.js";
 import { esc, icon } from "./casino-kit.js";
-
-const GRASS_START = 3; // the Voltorb count the table opens on
-const GRASS_SHORT = 8; // rows shown before "Show all"
 
 /** A chance as a percentage with as many places as it needs to not read as zero. */
 export function pctText(p) {
@@ -21,32 +17,6 @@ export function pctText(p) {
   if (v >= 1) return `${Number(v.toFixed(2))}%`;
   if (v >= 0.01) return `${Number(v.toFixed(3))}%`;
   return `${Number(v.toPrecision(2))}%`;
-}
-const multText = (m) => `${Number(m).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
-const bar = (p) => `<i class="fr-bar" aria-hidden="true"><i style="--f:${Math.max(0.004, Math.min(1, p)).toFixed(4)}"></i></i>`;
-
-/** Tall Grass: the table for one Voltorb count. `all` shows every row. */
-function grassRowsHTML(mines, all) {
-  const rows = grassTable(mines);
-  const shown = all ? rows : rows.slice(0, GRASS_SHORT);
-  return `<table class="fr-table">
-    <thead><tr><th scope="col">Clear tiles</th><th scope="col">Chance</th><th scope="col">Pays</th></tr></thead>
-    <tbody>${shown.map((r) => `<tr><th scope="row">${r.safe}</th><td><span>${pctText(r.chance)}</span>${bar(r.chance)}</td><td>${multText(r.mult)}</td></tr>`).join("")}</tbody>
-  </table>${rows.length > GRASS_SHORT ? `<button class="fr-link" type="button" data-fr-grass-all>${all ? "Show fewer" : `Show all ${rows.length} rows`}</button>` : ""}`;
-}
-
-function grassHTML(mines = GRASS_START, all = false) {
-  return `<div class="fr-grass" data-fr-grass="${mines}"${all ? " data-all" : ""}>
-    <div class="fr-step">
-      <span class="fr-step-lab" id="fr-volt-lab">Voltorb in the patch</span>
-      <span class="fr-step-keys" role="group" aria-labelledby="fr-volt-lab">
-        <button type="button" data-fr-grass-step="-1" aria-label="One fewer Voltorb"${mines <= GRASS.minMines ? " disabled" : ""}>${icon("minus")}</button>
-        <b aria-live="polite">${mines}</b>
-        <button type="button" data-fr-grass-step="1" aria-label="One more Voltorb"${mines >= GRASS.maxMines ? " disabled" : ""}>${icon("plus")}</button>
-      </span>
-    </div>
-    <div class="fr-grass-rows">${grassRowsHTML(mines, all)}</div>
-  </div>`;
 }
 
 /** One game's odds: how it is decided, what it pays back, its figures, and the long table when it has one. */
@@ -58,30 +28,7 @@ export function oddsBodyHTML(game) {
       <div class="is-wide"><dt>Payback</dt><dd>${esc(game.payback)}</dd></div>
       ${game.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}
     </dl>
-    ${game.key === "grass" ? grassHTML() : ""}
   </div>`;
-}
-
-/** Listeners for the odds blocks inside `root` (the Voltorb picker and "Show all"). Call once per container. */
-export function wireOdds(root) {
-  root.addEventListener("click", (e) => {
-    const step = e.target.closest("[data-fr-grass-step]");
-    const all = e.target.closest("[data-fr-grass-all]");
-    if (!step && !all) return;
-    const box = (step || all).closest("[data-fr-grass]");
-    if (!box) return;
-    let mines = Number(box.dataset.frGrass) || GRASS_START;
-    let showAll = box.hasAttribute("data-all");
-    if (step) mines = Math.max(GRASS.minMines, Math.min(GRASS.maxMines, mines + Number(step.dataset.frGrassStep)));
-    else showAll = !showAll;
-    box.dataset.frGrass = String(mines);
-    box.toggleAttribute("data-all", showAll);
-    box.querySelector(".fr-step-keys b").textContent = String(mines);
-    box.querySelector('[data-fr-grass-step="-1"]').disabled = mines <= GRASS.minMines;
-    box.querySelector('[data-fr-grass-step="1"]').disabled = mines >= GRASS.maxMines;
-    box.querySelector(".fr-grass-rows").innerHTML = grassRowsHTML(mines, showAll);
-    if (all) box.querySelector("[data-fr-grass-all]")?.focus();
-  });
 }
 
 const SEED_LINE = {

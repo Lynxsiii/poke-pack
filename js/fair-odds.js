@@ -2,23 +2,9 @@
    Every figure comes from the rules modules the Worker settles with, so this page can't drift from the game. */
 import { COINFLIP_RULES, JACKPOT_RULES } from './casino-rules.js';
 import { UPGRADER_RULES } from './upgrader-rules.js';
-import { BETA_RULES, GRASS, grassMultiplier } from './beta-rules.js';
+import { BETA_RULES } from './beta-rules.js';
 
 const pct = (x, places = 1) => `${Number((x * 100).toFixed(places))}%`;
-
-/** Tall Grass: the chance of clearing `safe` tiles in a row with `mines` Voltorb hidden among 25. */
-export function grassClear(mines, safe) {
-  let p = 1;
-  for (let i = 0; i < safe; i++) p *= (GRASS.tiles - mines - i) / (GRASS.tiles - i);
-  return p;
-}
-
-/** Tall Grass's table for one Voltorb count: [{ safe, chance, mult }] for each clear tile. */
-export function grassTable(mines) {
-  const rows = [];
-  for (let safe = 1; safe <= GRASS.tiles - mines; safe++) rows.push({ safe, chance: grassClear(mines, safe), mult: grassMultiplier(mines, safe) });
-  return rows;
-}
 
 /**
  * Every game: `{ key, name, href, seed, how, payback, rows: [[label, value]] }`.
@@ -49,12 +35,6 @@ export const GAME_ODDS = [
     how: 'One roll between 0 and 999,999. You win when the roll is under your chance in millionths.',
     payback: `${pct(1 - UPGRADER_RULES.edgeMillionths / 1e6, 0)} for every target.`,
     rows: [['Your chance', `stake ÷ target × ${1 - UPGRADER_RULES.edgeMillionths / 1e6}`], ['Highest chance', pct(UPGRADER_RULES.maxChance / 1e6, 0)]],
-  },
-  {
-    key: 'grass', name: 'Tall Grass', href: '/casino/grass', seed: 'yours',
-    how: 'When the patch starts, the 25 tiles are shuffled (Fisher–Yates, one draw per tile) and the first ones are the Voltorb. The board is fixed before your first tap.',
-    payback: `${pct(BETA_RULES.edge, 0)}: each multiplier is ${pct(BETA_RULES.edge, 0)} of the fair odds of getting that far.`,
-    rows: [['Voltorb', `${GRASS.minMines} to ${GRASS.maxMines}`], ['Most one round pays', `${BETA_RULES.maxWin.toLocaleString('en-US')} coins`]],
   },
   {
     key: 'tins', name: 'Mystery Tins', href: '/casino/tins', seed: 'yours',
