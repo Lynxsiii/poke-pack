@@ -17,7 +17,7 @@ import {
   masteryRowFor,
   readyToClaim,
 } from "../js/achievements.js";
-import { AWARD_TITLES, TITLES, isTitleUnlocked, titleContext, masteryTitle } from "../js/titles.js";
+import { AWARD_TITLES, TITLES, isTitleUnlocked, titleContext, masteryTitle, setMasteryTitle } from "../js/titles.js";
 import { masteryGear } from "../js/achievement-sets.js";
 import { nameHas, isTagTeamName, SM_FINISHES } from "../js/achievement-kit.js";
 import { FINISH_PRINTERS, RARITIES_IN_PRINT, isPrinted } from "../js/achievement-eras.js";
@@ -251,12 +251,12 @@ for (const set of PLAYABLE_SETS) {
   assert.equal(half.coins, halfCoins(set.totalCount));
   assert.equal(master.coins, masteryCoins(set.totalCount));
   assert.ok(master.name.startsWith(set.name) && half.name.startsWith(set.name));
-  assert.equal(master.title, masteryTitle(set.name));
+  assert.equal(master.title, setMasteryTitle(set));
   // A set name that cannot fit "<name> Master" in 32 characters (even without a
   // McDonald's brand) gets cut mid-word: name the set shorter, the way the
   // promo sets are ("SM Black Star Promos").
   assert.ok(
-    master.title === `${set.name} Master` || master.title === `${set.name.replace(/^McDonald's\s+/, "")} Master`,
+    master.title === `${set.name} Master` || master.title === `${set.name} JP Master` || master.title === `${set.name.replace(/^McDonald's\s+/, "")} Master`,
     `${set.id}: "${set.name} Master" is too long for a title and would be cut (${master.title})`
   );
   const award = AWARD_TITLES.find((row) => row.ach === master.id);

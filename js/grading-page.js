@@ -18,6 +18,7 @@
 
    deps: { root, api, getSave, applySave, cardFace, findCard, loadSetData, inspect,
            toast, navigate, coinTag, user?, signIn? } */
+import { smallSrc } from "./thumbs.js";
 import {
   GRADING_BRAND,
   GRADE_WORDS,
@@ -855,7 +856,7 @@ export function initGrading(deps) {
       ? shown
           .map(
             (e, i) => `<a class="gd-pick-card${i < 8 && pickStagger ? " gd-in" : ""}"${i < 8 ? ` style="--i:${i}"` : ""} href="/grading/send/${esc(e.id)}" data-gd-link>
-          <span class="gd-pick-artbox"><img class="gd-pick-art" src="${esc(e.card.imageSmall || e.card.image)}" alt="" loading="lazy" decoding="async" />${e.owned > 1 ? `<span class="gd-pick-qty">×${e.owned}</span>` : ""}</span>
+          <span class="gd-pick-artbox"><img class="gd-pick-art" src="${esc(smallSrc(e.card))}" alt="" loading="lazy" decoding="async" />${e.owned > 1 ? `<span class="gd-pick-qty">×${e.owned}</span>` : ""}</span>
           <b>${esc(e.card.name)}</b>
           <small>${esc(e.set.name)}${e.reverse ? ", reverse" : ""}</small>
           <span class="gd-pick-fee"><span>Fee</span>${COIN_IMG}${coins(e.fee)}</span>

@@ -1,3 +1,4 @@
+import { smallSrc } from "./thumbs.js";
 import { createCardMotion } from "./card-motion.js?v=4";
 import {
   foilExtras, foilClass as finishClass, foilLayout as finishLayout, foilLook as finishLook, foilPattern as finishPattern,
@@ -142,11 +143,11 @@ import { api, ApiError } from "./api.js";
 import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
-import { initBattles } from "./battles.js?v=12";
+import { initBattles } from "./battles.js?v=13";
 import { initCasino } from "./casino.js?v=45";
 import { coinOf } from "./coin.js?v=9";
 // grading
-import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=24";
+import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=25";
 // trades
 import { initTrades, TRADES_ROUTE } from "./trades-page.js?v=10";
 import { coinTag } from "./battle-kit.js";
@@ -169,7 +170,7 @@ import { binderObjectHtml, applyBinderLook } from "./binder-object.js";
 import { watchBinderFx, binderFxHtml } from "./binder-editions.js";
 import { normalizeBinderLook, resolveBinderLook, COLOR_FROM_CARDS } from "./binder-looks.js";
 import { hexToHsl, hslToHex, mixHex } from "./card-accent.js";
-import { cachedCardAccents, sampleCardAccents } from "./card-art-accent.js?v=1";
+import { cachedCardAccents, sampleCardAccents } from "./card-art-accent.js?v=2";
 import { initBinderEditor } from "./binder-editor.js?v=6";
 import { renderNotesPage } from "./notes-page.js?v=4";
 import { initThisWeek } from "./this-week.js?v=1";
@@ -324,13 +325,24 @@ function accountGateHtml(kind) {
   </div>`;
 }
 
-async function persistWorth() {
+let worthTimer = 0;
+/**
+ * Keep the worth chart's samples on the account. It waits a few seconds and sends once for
+ * a run of rips or sales, on its own small route, so it never queues behind a pack's pictures
+ * or pulls the whole save back down the line.
+ */
+function persistWorth() {
   if (!cloudUser) return;
-  try {
-    await api("/api/me", { method: "PATCH", body: JSON.stringify({ worthLog: state.worthLog }) });
-  } catch {
-    /* chart samples are optional */
-  }
+  clearTimeout(worthTimer);
+  worthTimer = setTimeout(async () => {
+    worthTimer = 0;
+    if (!cloudUser) return;
+    try {
+      await api("/api/me/worth", { method: "PUT", body: JSON.stringify({ worthLog: state.worthLog }) });
+    } catch {
+      /* chart samples are optional */
+    }
+  }, 4000);
 }
 
 function afterEconomy(save) {
@@ -622,6 +634,9 @@ function openDialog(el, firstFocus) {
     backdropNodes().forEach((n) => n && (n.inert = true));
   } else dialogStack.at(-1).el.inert = true;
   dialogStack.push({ el, opener });
+  // The pack opening covers the whole screen: the page under it stops rendering, so its
+  // lazy pictures (which a locked page would otherwise all fetch) never compete with the pack's.
+  if (el === els.overlay) document.documentElement.classList.add("pack-open");
   el.classList.remove("hidden");
   el.scrollTop = 0;
   const visible = (n) => n instanceof HTMLElement && n.offsetParent !== null && !n.disabled;
@@ -640,6 +655,7 @@ function closeDialog(el) {
   const [entry] = dialogStack.splice(index, 1);
   if (!dialogStack.length) backdropNodes().forEach((n) => n && (n.inert = false));
   else dialogStack.at(-1).el.inert = false;
+  if (el === els.overlay) document.documentElement.classList.remove("pack-open");
   unlockPageScroll();
   const opener = entry.opener;
   const back =
@@ -858,7 +874,7 @@ function foilLook(card) {
 
 function tcgFace(card, { small = false, stamp = true, lazy = false } = {}) {
   if (!card) return cardBack();
-  const src = small ? card.imageSmall : card.image;
+  const src = small ? smallSrc(card) : card.image;
   const shown = card;
   card = foilLook(card);
   const reverse = card.reverse ? "reverse" : "";
@@ -1738,7 +1754,7 @@ function renderShopBox() {
       .map((card) => {
         const owned = ownedQty(card.id) > 0;
         return `<li><button type="button" class="box-card${owned ? " is-owned" : ""}" ${inspectAttrs(card)} aria-label="${esc(card.name)}, ${esc(numberLine(card))}${owned ? ", in your binder" : ""}">
-          <img src="${esc(card.imageSmall || card.image)}" alt="" loading="lazy" decoding="async" />
+          <img src="${esc(smallSrc(card))}" alt="" loading="lazy" decoding="async" />
           <span class="box-card-name">${esc(card.name)}</span>
         </button></li>`;
       })
@@ -1774,7 +1790,7 @@ function shopChaseRows(list) {
       const name = twice.has(card.name) ? `${card.name}, ${printWord(card)}` : card.name;
       return `<li style="--i:${i}"><button type="button" class="rt-row chase-row" ${inspectAttrs(card)} aria-label="${esc(name)}, ${esc(rarityLine(card))}${owned ? ", in your binder" : ""}">
         <span class="rt-row-lab">${esc(numberLine(card))}</span>
-        <img class="chase-th" src="${esc(card.imageSmall || card.image)}" alt="" loading="lazy" decoding="async" />
+        <img class="chase-th" src="${esc(smallSrc(card))}" alt="" loading="lazy" decoding="async" />
         <span class="rt-row-name">${esc(name)}<small>${esc(RARITY_LABEL[card.rarity] || card.rarity || "")}${owned ? ` <em class="chase-own">In binder</em>` : ""}</small></span>
         <span class="rt-row-val price">${coinAmount(sellValue(card))}</span>
       </button></li>`;
@@ -7927,12 +7943,9 @@ async function startRip(wrapper) {
     ripFree = free;
     afterEconomy(pack.save);
     renderHeader();
-    // The pack goes up first; the shop behind it is redrawn once the opening is on screen.
+    // The shop and home behind the opening are redrawn when it closes (finishRip). Redrawing them
+    // now held the pack back and sent their pictures down the line ahead of the pack's cards.
     presentPack(wrapper, pack.cards);
-    afterOpeningPaint(() => {
-      renderShop();
-      if (free && view === "home") renderHome();
-    });
   } catch (err) {
     // The free pack was already taken (another tab): the key goes back to its price.
     if (free && err instanceof ApiError && err.status === 409) {
@@ -7946,11 +7959,6 @@ async function startRip(wrapper) {
     ripLock = false;
     ripWaiting(false);
   }
-}
-
-/** Run `fn` after the frame that shows the opening, so redrawing the page behind it never holds the pack back. */
-function afterOpeningPaint(fn) {
-  requestAnimationFrame(() => setTimeout(fn, 0));
 }
 
 /**
@@ -8087,7 +8095,6 @@ async function startSealed(productId) {
     renderHeader();
     if (promos.length || boxCards.length || gift.length) showPromoIntro();
     else if (packs.length) presentPack(packs[0].wrapper, packs[0].cards, packs[0].set);
-    afterOpeningPaint(renderShop);
   } catch (err) {
     toast(err.message || "Couldn't open that box.");
     renderHeader();
@@ -8276,8 +8283,8 @@ function presentPack(wrapper, pulled, set = liveSet) {
 function warmPullImages() {
   const faces = [];
   for (const card of currentPulls) {
-    if (card.image) faces.push(card.image);
-    if (card.imageSmall) faces.push(card.imageSmall);
+    // Once per picture: off the dev server the small face is the full scan (js/thumbs.js).
+    for (const src of [card.image, smallSrc(card)]) if (src && !faces.includes(src)) faces.push(src);
   }
   faces.forEach((src, i) => {
     const img = new Image();
@@ -10108,7 +10115,7 @@ function openPriceDialog(key, name) {
   els.priceArt.innerHTML = photo
     ? `<img src="${esc(photo)}" alt="" decoding="async" />`
     : promoCard
-      ? `<img src="${esc(promoCard.imageSmall || promoCard.image)}" alt="" decoding="async" />`
+      ? `<img src="${esc(smallSrc(promoCard))}" alt="" decoding="async" />`
       : drawn
         ? drawnProduct(liveSet, offer, [0, 1, 2].map((i) => liveSet.wrappers[i % liveSet.wrappers.length]))
         : wrap && !offer
@@ -10962,7 +10969,7 @@ let tcgLoading = null;
 function showTcg() {
   if (tcgPage) return tcgPage.show(tcgPath);
   els.viewTcg.innerHTML = `<div class="tg-page"><div class="rt-skel tg-loading">Loading</div></div>`;
-  tcgLoading ||= import("./tcg-page.js?v=52")
+  tcgLoading ||= import("./tcg-page.js?v=53")
     .then(({ initTcg }) => {
       tcgPage = initTcg({
         root: els.viewTcg,
@@ -11085,7 +11092,7 @@ async function casinoOwnedCards() {
       number: card.number,
       rarity: card.rarity,
       image: card.image,
-      small: card.imageSmall || card.image,
+      small: smallSrc(card),
       value: sellValue(card),
     });
   }
@@ -11123,7 +11130,7 @@ async function casinoOwnedSlabs() {
       number: card.number,
       rarity: card.rarity,
       image: card.image,
-      small: card.imageSmall || card.image,
+      small: smallSrc(card),
       grade: slab.grade,
       blackLabel: Boolean(slab.blackLabel),
       reverse: Boolean(slab.reverse),
@@ -11160,7 +11167,7 @@ function casinoAllCards() {
         if (!(typeof card.market === "number" && card.market > 0)) continue;
         const value = sellValue(card);
         seen.add(card.id);
-        out.push({ id: card.id, setId: set.id, name: card.name, number: card.number, rarity: card.rarity, image: card.image, small: card.imageSmall || card.image, value });
+        out.push({ id: card.id, setId: set.id, name: card.name, number: card.number, rarity: card.rarity, image: card.image, small: smallSrc(card), value });
       }
     }
     return out;
@@ -11332,7 +11339,7 @@ async function tradeCardEntries(collection, reverses) {
       number: card.number,
       rarity: card.rarity,
       image: card.image,
-      small: card.imageSmall || card.image,
+      small: smallSrc(card),
       value: sellValue(card),
     });
   }

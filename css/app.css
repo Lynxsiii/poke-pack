@@ -1805,6 +1805,11 @@ html.dialog-open body {
   right: 0;
   width: 100%;
 }
+/* Under the (opaque, full-screen) pack opening the page isn't drawn at all: a fixed page
+   otherwise fetches every lazy picture on it, ahead of the pack's own cards. */
+html.pack-open #main-content {
+  content-visibility: hidden;
+}
 /* The page is hidden under an open dialog, so its loops hold still. */
 html.dialog-open .wrap *,
 html.dialog-open .wrap *::before,
