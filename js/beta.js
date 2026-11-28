@@ -489,7 +489,8 @@ function tinsPage(ctx, root) {
       const box = root.querySelector(".bz-stage");
       box?.scrollIntoView?.({ block: "start", behavior: moving ? "smooth" : "auto" });
       const pick = () => { let u = Math.random(); for (const c of tin.cards) { if (u < c.odds) return c; u -= c.odds; } return tin.cards[tin.cards.length - 1]; };
-      await lightFaces(cards);
+      // The real faces load while the reels turn (they are only needed where each one lands).
+      const lit = lightFaces(cards);
       // Every reel starts together; each stops a beat after the one above it.
       const reels = [...root.querySelectorAll(".bz-reel")].map((reel, n) => {
         const card = cards[n];
@@ -509,6 +510,7 @@ function tinsPage(ctx, root) {
           await reel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-(target + off)}px)` }], { duration: 4400 + n * 550, easing: "cubic-bezier(.1,.62,.1,1)", fill: "forwards" }).finished.catch(() => {});
           await reel.animate([{ transform: `translateX(${-(target + off)}px)` }, { transform: `translateX(${-target}px)` }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }).finished.catch(() => {});
         } else reel.style.transform = `translateX(${-target}px)`;
+        await lit;
         // The card grows where it landed, as the real face with its foil, and lights itself.
         item.innerHTML = `<button type="button" class="bz-chase-face" data-look="${esc(card.id)}" aria-label="Look at ${esc(label(card))}">${face(card, cards.length === 1)}</button>`;
         reel.parentElement.classList.add("is-landed");

@@ -35,12 +35,17 @@ export async function ensureFairSchema(env) {
 
 /** Make the player's first seed pair if they have none. An isolate that made the tables in another database (tests,
     a restored database) finds them missing here and makes them again. */
-async function ensurePair(env, userId) {
-  await ensureFairSchema(env);
+/** The statement that makes a player's first seed pair (a no-op once they have one). */
+function pairStmt(env, userId) {
   const seed = newServerSeed();
   const next = newServerSeed();
-  const insert = () => env.DB.prepare(`INSERT OR IGNORE INTO fair_seeds (user_id, server_seed, server_hash, next_seed, next_hash, client_seed, nonce, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?)`).bind(userId, seed, hashSeed(seed), next, hashSeed(next), newClientSeed(), Date.now()).run();
+  return env.DB.prepare(`INSERT OR IGNORE INTO fair_seeds (user_id, server_seed, server_hash, next_seed, next_hash, client_seed, nonce, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?)`).bind(userId, seed, hashSeed(seed), next, hashSeed(next), newClientSeed(), Date.now());
+}
+
+async function ensurePair(env, userId) {
+  await ensureFairSchema(env);
+  const insert = () => pairStmt(env, userId).run();
   try {
     await insert();
   } catch (err) {
@@ -65,9 +70,23 @@ export async function clientSeedOf(env, userId) {
  * A bet that is then refused (not enough coins) leaves a gap in the nonces; nothing is learned from it.
  */
 export async function takeRoll(env, userId) {
-  await ensurePair(env, userId);
-  const row = await env.DB.prepare(`UPDATE fair_seeds SET nonce = nonce + 1 WHERE user_id = ?
-    RETURNING server_seed, server_hash, client_seed, nonce - 1 AS nonce`).bind(userId).first();
+  await ensureFairSchema(env);
+  const take = () => env.DB.prepare(`UPDATE fair_seeds SET nonce = nonce + 1 WHERE user_id = ?
+    RETURNING server_seed, server_hash, client_seed, nonce - 1 AS nonce`).bind(userId);
+  // Make the pair if needed and take the nonce in one round trip: the same two statements, in order.
+  let row;
+  try {
+    const out = await env.DB.batch([pairStmt(env, userId), take()]);
+    const taken = out?.[1]?.results;
+    // D1 hands back the RETURNING row; a stand-in that doesn't is read once more (the nonce is already taken).
+    row = Array.isArray(taken)
+      ? taken[0]
+      : await env.DB.prepare('SELECT server_seed, server_hash, client_seed, nonce - 1 AS nonce FROM fair_seeds WHERE user_id = ?').bind(userId).first();
+  } catch (err) {
+    if (!/no such table/i.test(String(err?.message || err))) throw err;
+    await ensurePair(env, userId);
+    row = await take().first();
+  }
   if (!row) throw new Error('No seed pair.');
   const stream = fairStream(row.server_seed, row.client_seed, row.nonce);
   // `guard` ({ sql, args }) is a condition the log row needs, such as the bet's own row existing in the same batch.

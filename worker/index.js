@@ -33,6 +33,7 @@ import {
   overlayProducts,
   overlaySealed,
   recordDailyPrices,
+  ensurePriceSchema,
 } from "./prices.js";
 import { handleMovers } from "./movers.js";
 import { handleLiveRips } from "./live-rips.js";
@@ -60,7 +61,7 @@ import { ensureGearSchema, gearSummary, prepareRewardGear, handleGear, loadGearC
 import { productGear, rollGear } from "../js/gear.js";
 import { handleCasino, maintainCoinflips } from "./casino.js";
 import { ensureBetaSchema } from "./beta.js";
-import { handleFair, takeRoll } from "./fair.js";
+import { ensureFairSchema, handleFair, takeRoll } from "./fair.js";
 import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks } from "./binder-lock.js";
 import { ensureGradingSchema, gradedCounts, gradedSlabs, gradedTotal, handleCert, handleGrading, shownSlabs } from "./grading.js";
 import { handleBinderLook, lookColumns, resetEditionStmts, trainerLookFields } from "./binder-look.js";
@@ -71,7 +72,7 @@ import { handleInteraction } from "./discord-commands.js";
 import { handleTrades } from "./trades.js";
 import { handleTcg, maintainTcg } from "./tcg.js";
 import { seoResponse } from "./seo.js";
-import { handleWishlist, wishlistFor } from "./wishlist.js";
+import { ensureWishlistSchema, handleWishlist, wishlistFor } from "./wishlist.js";
 import { claimFirstRip, firstRipOpen, handleFirstRip } from "./first-rip.js";
 import { DISCORD_URL, ensureFeedSchema, flushFeed, postNewPatchNotes, pullFeedStmts, sharesFeed } from "./discord.js";
 import { claimLevels, clearXpStmts, ensureXpSchema, loadXpCounters, prestigeUp, readXpRow, syncXp } from "./xp.js";
@@ -127,6 +128,15 @@ let sealedCache = null;
 let productsCache = null;
 let boxContentsCache = null;
 
+// Writes a request starts but needn't wait for (worker fetch hands them to ctx.waitUntil).
+const pendingWork = new WeakMap();
+function later(request, promise) {
+  if (!request || typeof request !== "object") return;
+  const list = pendingWork.get(request) || [];
+  list.push(promise);
+  pendingWork.set(request, list);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -155,6 +165,12 @@ export default {
     }
     try {
       const response = await handleApi(request, env, url);
+      const pending = pendingWork.get(request);
+      if (pending?.length) {
+        const all = Promise.all(pending);
+        if (ctx?.waitUntil) ctx.waitUntil(all);
+        else await all;
+      }
       // A rip or a grade may have queued a Discord post (worker/discord.js); send it after the player has their answer.
       if (ctx?.waitUntil && env.DISCORD_PULLS_WEBHOOK && response.ok && request.method === "POST" && /^\/api\/(packs\/rip|sealed\/open|grading|cart\/checkout|vault\/open)/.test(url.pathname)) {
         ctx.waitUntil(flushFeed(env).catch((err) => console.error("discord feed", err)));
@@ -201,9 +217,38 @@ function recordQuestEvent(env, userId, kind, amount = 1, at = Date.now()) {
   return recordActivity(env, userId, { event: kind, counter: kind === "sold" ? "sold" : null, amount, at });
 }
 
+let schemasWarm = null;
+/**
+ * Run the schema checks of the common paths side by side, once per Worker instance.
+ * Each one still marks itself ready (or not) exactly as when called on its own;
+ * a failure here is left for the request that needs that table to raise.
+ */
+function warmSchemas(env) {
+  if (!env?.DB) return null;
+  if (!schemasWarm) {
+    schemasWarm = Promise.all([
+      ensureTesterSchema,
+      ensureSecuritySchema,
+      (e) => ensureBinderLock(e, ensureGradingSchema),
+      ensureQuestSchema,
+      ensureFairSchema,
+      ensureXpSchema,
+      ensureWishlistSchema,
+      ensureGearSchema,
+      ensureOrdersSchema,
+      ensurePriceSchema,
+      ensureFeedSchema,
+    ].map((ensure) => Promise.resolve().then(() => ensure(env)).catch(() => null)));
+  }
+  return schemasWarm;
+}
+
 export async function handleApi(request, env, url) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method.toUpperCase();
+  // A fresh Worker instance checks the tables most requests touch all at once, instead of
+  // one module after another as each first needs them (each check is a database round trip).
+  await warmSchemas(env);
   await ensureTesterSchema(env);
   // Cards in a binder pocket can't leave the account (worker/binder-lock.js): the triggers go in before any write.
   if (method !== "GET" && method !== "HEAD") await ensureBinderLock(env, ensureGradingSchema);
@@ -368,6 +413,9 @@ export async function handleApi(request, env, url) {
   }
   if (path === "/api/cards/sell" && method === "POST") {
     return sell(request, env);
+  }
+  if (path === "/api/cards/sell-bulk" && method === "POST") {
+    return sellBulk(request, env);
   }
   if (path === "/api/cards/sell-duplicates" && method === "POST") {
     return sellDuplicates(request, env);
@@ -908,28 +956,31 @@ async function openPacks(env, userId, live, packs, cost, promos = [], boxCards =
   // Counters first: an old account's lifetime hits are read out of pack_log
   // here, before this rip writes its own rows there.
   const statsReady = await ensureQuestSchema(env);
-  let run = 0;
-  if (statsReady) {
-    await loadCounters(env, userId);
-    run = (await env.DB.prepare("SELECT packs_since_hit FROM profiles WHERE user_id = ?").bind(userId).first())?.packs_since_hit || 0;
-  }
   const ids = [
     ...new Set([...promos, ...boxCards, ...packs.flatMap((pack) => pack.pulls)].map((card) => card.id)),
   ];
-  const existing = [];
+  // Every read this needs goes out at once: each is a round trip to the database, and none
+  // depends on another (they all come before this rip writes anything).
+  const chunks = [];
   // D1 caps bound parameters per query at 100.
-  for (let i = 0; i < ids.length; i += 90) {
-    const chunk = ids.slice(i, i + 90);
-    const rows =
-      (
-        await env.DB.prepare(
-          `SELECT card_id, qty, reverse_qty FROM cards WHERE user_id = ? AND card_id IN (${chunk.map(() => "?").join(",")})`
-        )
-          .bind(userId, ...chunk)
-          .all()
-      ).results || [];
-    existing.push(...rows);
-  }
+  for (let i = 0; i < ids.length; i += 90) chunks.push(ids.slice(i, i + 90));
+  const [run, ...found] = await Promise.all([
+    statsReady
+      ? Promise.all([
+        loadCounters(env, userId),
+        env.DB.prepare("SELECT packs_since_hit FROM profiles WHERE user_id = ?").bind(userId).first(),
+      ]).then(([, row]) => row?.packs_since_hit || 0)
+      : 0,
+    ...chunks.map((chunk) =>
+      env.DB.prepare(
+        `SELECT card_id, qty, reverse_qty FROM cards WHERE user_id = ? AND card_id IN (${chunk.map(() => "?").join(",")})`
+      )
+        .bind(userId, ...chunk)
+        .all()
+        .then((res) => res.results || [])
+    ),
+  ]);
+  const existing = found.flat();
   const counted = tallyOpened([{ packs, promos, boxCards }], {
     qty: Object.fromEntries(existing.map((row) => [row.card_id, row.qty])),
     reverseQty: Object.fromEntries(existing.map((row) => [row.card_id, row.reverse_qty])),
@@ -1004,8 +1055,9 @@ async function openPacks(env, userId, live, packs, cost, promos = [], boxCards =
   }
   await runBatches(env, stmts);
 
-  await trimHistory(env, userId);
-  return { save: await loadSave(env, userId), packs: opened, promos: promoCards, boxCards: boxOut };
+  // The trim only drops rows past the newest 24, which the save never reads.
+  const [save] = await Promise.all([loadSave(env, userId), trimHistory(env, userId)]);
+  return { save, packs: opened, promos: promoCards, boxCards: boxOut };
 }
 
 async function daily(request, env) {
@@ -1275,27 +1327,26 @@ async function sell(request, env) {
   const cardId = String(body?.cardId || "");
   if (!cardId) return json({ error: "Missing card." }, 400);
 
-  const owned = await env.DB.prepare(
-    "SELECT qty, reverse_qty FROM cards WHERE user_id = ? AND card_id = ?"
-  )
-    .bind(auth.user.id, cardId)
-    .first();
+  // Every read the sale needs, at once (each one is a database round trip); the checks below
+  // still answer in the same order as before.
+  const [owned, locks, card, profile, inventory, slabCounts] = await Promise.all([
+    env.DB.prepare("SELECT qty, reverse_qty FROM cards WHERE user_id = ? AND card_id = ?").bind(auth.user.id, cardId).first(),
+    binderLocks(env, auth.user.id),
+    findCatalogCard(env, request, cardId),
+    env.DB.prepare("SELECT binder FROM profiles WHERE user_id = ?").bind(auth.user.id).first(),
+    inventoryMap(env, auth.user.id),
+    gradedCounts(env, auth.user.id),
+  ]);
   if (!owned || owned.qty < 1) return json({ error: "You don't own that card." }, 400);
-  if ((await binderLocks(env, auth.user.id)).freeRaw(cardId, owned.qty) < 1) return json({ error: LOCKED_MESSAGE, locked: true }, 409);
-
-  const card = await findCatalogCard(env, request, cardId);
+  if (locks.freeRaw(cardId, owned.qty) < 1) return json({ error: LOCKED_MESSAGE, locked: true }, 409);
   if (!card) return json({ error: "Unknown card." }, 400);
   const value = sellValue(card);
 
   const nextQty = owned.qty - 1;
-  const nextReverse = owned.reverse_qty > 0 ? owned.reverse_qty - 1 : 0;
-  const profile = await env.DB.prepare("SELECT binder FROM profiles WHERE user_id = ?")
-    .bind(auth.user.id)
-    .first();
-  const binder = reconcileBinder(parseJson(profile?.binder, emptyBinder()), await ownedWithSlabs(env, auth.user.id, {
-    ...((await inventoryMap(env, auth.user.id)).collection),
+  const binder = reconcileBinder(parseJson(profile?.binder, emptyBinder()), withSlabCounts({
+    ...inventory.collection,
     [cardId]: nextQty,
-  }));
+  }, slabCounts));
 
   // Awarding a battle can change this row between the read and write. Compare
   // its exact snapshot before paying; D1 batch is the credit/decrement transaction.
@@ -1313,6 +1364,104 @@ async function sell(request, env) {
   await recordActivity(env, auth.user.id, { event: owned.qty > 1 ? "sold" : null, counter: "sold" });
   const save = await loadSave(env, auth.user.id);
   return json({ save, value });
+}
+
+const SELL_BULK_MAX = 60;
+
+/**
+ * Sell bulk on a pack's end page: several cards, a few copies each, in one request.
+ * It is the single sale above run copy after copy, in the order asked: each copy
+ * is checked, priced and counted as that sale would, and the first copy that
+ * can't go stops the run (what sold before it stays sold, as one sale at a time
+ * did). Answers { save, value, sold, soldBy: { id: copies }, error? }.
+ */
+async function sellBulk(request, env) {
+  const auth = await requireUser(request, env);
+  if (auth.response) return auth.response;
+  const body = await readJson(request);
+  const asked = [];
+  for (const row of Array.isArray(body?.cards) ? body.cards : []) {
+    const id = String(row?.cardId || "");
+    const n = Math.floor(Number(row?.n));
+    if (!id || !(n >= 1)) continue;
+    const same = asked.find((item) => item.id === id);
+    if (same) same.n = Math.min(MAX_QTY, same.n + n);
+    else asked.push({ id, n: Math.min(MAX_QTY, n) });
+  }
+  if (!asked.length) return json({ error: "Missing card." }, 400);
+  if (asked.length > SELL_BULK_MAX) return json({ error: "Too many cards at once." }, 400);
+  const userId = auth.user.id;
+  const ids = asked.map((item) => item.id);
+
+  const [ownedRows, locks, cards, profile, inventory, slabCounts] = await Promise.all([
+    env.DB.prepare(`SELECT card_id, qty, reverse_qty FROM cards WHERE user_id = ? AND card_id IN (${ids.map(() => "?").join(",")})`)
+      .bind(userId, ...ids).all().then((res) => res.results || []),
+    binderLocks(env, userId),
+    Promise.all(ids.map((id) => findCatalogCard(env, request, id))),
+    env.DB.prepare("SELECT binder FROM profiles WHERE user_id = ?").bind(userId).first(),
+    inventoryMap(env, userId),
+    gradedCounts(env, userId),
+  ]);
+  const ownedOf = new Map(ownedRows.map((row) => [row.card_id, row]));
+
+  const sales = [];
+  let value = 0;
+  let evented = 0;
+  let stop = null;
+  sale: for (const [i, { id, n }] of asked.entries()) {
+    const owned = ownedOf.get(id);
+    const card = cards[i];
+    let k = 0;
+    for (; k < n; k += 1) {
+      const qty = (owned?.qty || 0) - k;
+      if (!owned || qty < 1) { stop = { error: "You don't own that card.", status: 400 }; break; }
+      if (locks.freeRaw(id, qty) < 1) { stop = { error: LOCKED_MESSAGE, status: 409, locked: true }; break; }
+      if (!card) { stop = { error: "Unknown card.", status: 400 }; break; }
+      value += sellValue(card);
+      if (qty > 1) evented += 1;
+    }
+    if (k) sales.push({ card_id: id, qty: owned.qty, reverse_qty: owned.reverse_qty, k });
+    if (stop) break sale;
+  }
+  if (!sales.length) return json({ error: stop.error, ...(stop.locked ? { locked: true } : {}) }, stop.status);
+  value = money(value);
+
+  const collection = { ...inventory.collection };
+  for (const row of sales) collection[row.card_id] = row.qty - row.k;
+  const binder = reconcileBinder(parseJson(profile?.binder, emptyBinder()), withSlabCounts(collection, slabCounts));
+  // Every row must still be exactly as read, or nothing is paid (the single sale's check, for each card).
+  const snapshot = JSON.stringify(sales);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE profiles SET coins = coins + ?, binder = CASE WHEN binder IS ? THEN ? ELSE binder END WHERE user_id = ?
+       AND NOT EXISTS(SELECT 1 FROM json_each(?) s LEFT JOIN cards c
+         ON c.user_id = ? AND c.card_id = json_extract(s.value, '$.card_id')
+         WHERE c.qty IS NULL OR c.qty != json_extract(s.value, '$.qty')
+           OR c.reverse_qty != json_extract(s.value, '$.reverse_qty'))`
+    ).bind(value, profile?.binder ?? null, JSON.stringify(binder), userId, snapshot, userId),
+    env.DB.prepare(
+      `UPDATE cards SET
+         qty = qty - (SELECT json_extract(s.value, '$.k') FROM json_each(?2) s WHERE json_extract(s.value, '$.card_id') = cards.card_id),
+         reverse_qty = MAX(reverse_qty - (SELECT json_extract(s.value, '$.k') FROM json_each(?2) s WHERE json_extract(s.value, '$.card_id') = cards.card_id), 0)
+       WHERE user_id = ?1 AND card_id IN (SELECT json_extract(value, '$.card_id') FROM json_each(?2)) AND changes() = 1`
+    ).bind(userId, snapshot),
+    env.DB.prepare(
+      "DELETE FROM cards WHERE user_id = ?1 AND card_id IN (SELECT json_extract(value, '$.card_id') FROM json_each(?2)) AND qty = 0"
+    ).bind(userId, snapshot),
+  ]);
+  if (!results[0]?.meta?.changes) return json({ error: "Collection changed. Try again." }, 409);
+
+  const sold = sales.reduce((sum, row) => sum + row.k, 0);
+  // The same counts one sale at a time would have left: a "sold" event for each copy that wasn't the last.
+  if (evented) await recordActivity(env, userId, { event: "sold", counter: "sold", amount: evented });
+  if (sold > evented) await recordActivity(env, userId, { counter: "sold", amount: sold - evented });
+  return json({
+    save: await loadSave(env, userId),
+    value,
+    sold,
+    soldBy: Object.fromEntries(sales.map((row) => [row.card_id, row.k])),
+    ...(stop ? { error: stop.error } : {}),
+  });
 }
 
 async function sellDuplicates(request, env) {
@@ -1413,7 +1562,8 @@ async function requireUser(request, env) {
   }
   const { sid: _s, expires_at: _e, ...user } = row;
   await ensureSecuritySchema(env);
-  await touchSession(env, sid).catch(() => null);
+  // "Last seen" on the devices list: written beside the request, not in front of it.
+  later(request, touchSession(env, sid).catch(() => null));
   return { user };
 }
 
@@ -1489,9 +1639,16 @@ async function ownedCardsFor(env, request, collection) {
 
 async function loadSave(env, userId) {
   await ensureQuestSchema(env);
-  // Independent reads, run together: this is called on every rip.
-  // Battle results are folded into the counters here, at read time (no triggers).
-  const [profile, inventory, historyRows, counters, setPacks, friends, xpRow, wishlist] = await Promise.all([
+  // Independent reads, run together: this is called after every rip, sale and grade,
+  // and each read is a round trip to the database, so one after another they add up.
+  // Battle results are folded into the counters here, at read time (no triggers);
+  // the quest reads wait for that, as they always have.
+  const counted = Promise.all([
+    loadCounters(env, userId).then((stored) => syncBattleStats(env, userId, stored)),
+    // Casino and grading counts come from their own tables (worker/xp.js).
+    loadXpCounters(env, userId),
+  ]).then(([stored, tables]) => ({ ...stored, ...tables }));
+  const [profile, inventory, historyRows, counters, setPacks, friends, xpRow, wishlist, quests, gear, graded, kept] = await Promise.all([
     env.DB.prepare("SELECT * FROM profiles WHERE user_id = ?").bind(userId).first(),
     inventoryMap(env, userId),
     env.DB.prepare(
@@ -1501,19 +1658,18 @@ async function loadSave(env, userId) {
       .bind(userId)
       .all()
       .then((res) => res.results || []),
-    // Casino and grading counts come from their own tables (worker/xp.js).
-    Promise.all([
-      loadCounters(env, userId).then((stored) => syncBattleStats(env, userId, stored)),
-      loadXpCounters(env, userId),
-    ]).then(([stored, tables]) => ({ ...stored, ...tables })),
+    counted,
     setPacksFor(env, userId),
     friendsCount(env, userId),
     readXpRow(env, userId),
     wishlistFor(env, userId),
+    counted.then((stored) => questSummary(env, userId, stored)),
+    gearSummary(env, userId),
+    gradedSlabs(env, userId, { findCatalogCard }),
+    vaultKept(env, userId),
   ]);
   if (!profile) fail("Missing profile.", 500);
   const { collection, reverses } = inventory;
-  const quests = await questSummary(env, userId, counters);
   const save = {
     coins: money(profile.coins),
     collection,
@@ -1536,12 +1692,12 @@ async function loadSave(env, userId) {
     claimed: normalizeClaimed(parseJson(profile.claimed, [])),
     quests,
     stats: { setPacks, counters: publicCounters(counters, quests), friends },
-    gear: await gearSummary(env, userId),
+    gear,
     // Active slabs, valued at today's market. `collection` stays the raw sellable
     // counts; ownedMap(save) (js/titles.js) unions the two for completion counts.
-    graded: await gradedSlabs(env, userId, { findCatalogCard }),
+    graded,
     // Sealed products kept unopened (the sealed collection), all copies.
-    vaultKept: await vaultKept(env, userId),
+    vaultKept: kept,
     activeSetId: profile.active_set_id || DEFAULT_SET_ID,
     createdAt: profile.created_at,
     binder: normalizeBinder(parseJson(profile.binder, emptyBinder())),
@@ -1834,8 +1990,13 @@ function normalizeBinder(raw) {
 
 /** A raw collection map plus one per active slab: what a binder pocket may hold. */
 async function ownedWithSlabs(env, userId, collection) {
+  return withSlabCounts(collection, await gradedCounts(env, userId));
+}
+
+/** A raw collection plus active slabs, from counts already read (gradedCounts). */
+function withSlabCounts(collection, slabCounts) {
   const merged = { ...(collection || {}) };
-  for (const [id, n] of Object.entries(await gradedCounts(env, userId))) merged[id] = (merged[id] || 0) + n;
+  for (const [id, n] of Object.entries(slabCounts || {})) merged[id] = (merged[id] || 0) + n;
   return merged;
 }
 
