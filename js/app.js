@@ -143,7 +143,7 @@ import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=21";
 import { initBattles } from "./battles.js?v=12";
-import { initCasino } from "./casino.js?v=38";
+import { initCasino } from "./casino.js?v=39";
 import { coinOf } from "./coin.js?v=9";
 // grading
 import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=23";
@@ -8099,7 +8099,7 @@ async function startSealed(productId) {
  * or an ETB's Energy, grouped Pokémon, Trainer, Energy, each card once with
  * its copy count.
  */
-function boxCardsHtml(box, label) {
+function boxCardsHtml(box, label, promoCount = 0) {
   const groups = [
     ["Pokémon", (card) => card.supertype === "Pokémon"],
     ["Trainer", (card) => card.supertype === "Trainer"],
@@ -8117,6 +8117,7 @@ function boxCardsHtml(box, label) {
   let index = 0;
   return `<section class="box-cards" aria-label="${esc(label)}">
     <h3 class="box-cards-title">${esc(label)}</h3>
+    ${promoCount ? `<p class="box-cards-note">${num(box.reduce((sum, card) => sum + card.n, 0))} cards here, plus the ${promoCount > 1 ? `${promoCount} cards` : "card"} above.</p>` : ""}
     ${sections
       .map(
         (group) => `<div class="box-cards-group">
@@ -8205,7 +8206,7 @@ function showPromoIntro() {
             .join("")}</div>`
         : ""
     }
-    ${box.length ? boxCardsHtml(box, boxContents[`${(run.set || liveSet).id}/${run.product.id}`]?.label || "The rest of the box") : ""}
+    ${box.length ? boxCardsHtml(box, boxContents[`${(run.set || liveSet).id}/${run.product.id}`]?.label || "The rest of the box", promos.length) : ""}
     ${giftHtml(gift, state.gear, { also: promos.length > 0 || box.length > 0 })}
     ${(() => {
       const tip = packs ? "The packs come next." : box.length ? "" : "The deck's other cards aren't simulated.";
