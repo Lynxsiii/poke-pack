@@ -6720,8 +6720,7 @@ function renderFocusMeta(pull, { roll = false } = {}) {
     <div class="op-plate${hit ? " hit" : ""}"><h2 class="focus-title">${esc(pull.name)}${pull.wasNew ? `<span class="sr-only">, new to your collection</span>` : ""}</h2></div>
     <p class="focus-line">${label ? `<span class="rt-type" data-ty="${pullTy(pull)}">${esc(label)}</span>` : ""}${rest ? `<span>${esc(rest)}</span>` : ""}</p>
     <div class="focus-worth">
-      <div class="focus-worth-v"><small>Worth</small><p class="focus-value${hit ? "" : " lo"}">${rolling ? rollingValueHtml(sellValue(pull), tier) : coinAmount(sellValue(pull))}</p></div>
-      ${pull.wasNew ? `<i class="focus-new" aria-hidden="true">New to your collection</i>` : ""}
+      <div class="focus-worth-v"><div class="focus-worth-h"><small>Worth</small>${pull.wasNew ? `<i class="focus-new" aria-hidden="true">New to your collection</i>` : ""}</div><p class="focus-value${hit ? "" : " lo"}">${rolling ? rollingValueHtml(sellValue(pull), tier) : coinAmount(sellValue(pull))}</p></div>
     </div>
     ${pullFactsHtml(pull)}`;
   if (rolling) {
