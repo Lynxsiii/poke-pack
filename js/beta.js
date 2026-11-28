@@ -374,8 +374,21 @@ function tinsPage(ctx, root) {
       <div class="bz-view-show" data-stage>${stageHTML(t)}</div>
       <div data-keys>${keysHTML(t)}</div>
       ${statsHTML(t)}
-      <section class="cs-section bz-all"><h2 class="cs-h">All ${countOf(t)} ${t.slab ? "slabs" : "cards"} and odds</h2><div class="bz-cards" data-all>${allHTML(t)}</div></section></div>`;
-    const allHTML = (t) => (t.full === false ? `<div class="rt-skel bz-skel"></div>` : t.cards.map(cell).join(""));
+      <section class="cs-section bz-all" data-all>${allHTML(t)}</section></div>`;
+    /** Every card and its odds, in two parts: the hits (worth at least the tin) up top, the bulk folded away under them. */
+    const allHTML = (t) => {
+      const kind = t.slab ? "slabs" : "cards";
+      if (t.full === false) return `<h2 class="cs-h">All ${countOf(t)} ${kind} and odds</h2><div class="rt-skel bz-skel"></div>`;
+      const hits = t.cards.filter((c) => c.price >= t.price);
+      const bulk = t.cards.filter((c) => c.price < t.price);
+      const share = (cards) => cards.reduce((sum, c) => sum + c.odds, 0);
+      const one = (n) => (n === 1 ? kind.slice(0, -1) : kind);
+      return `<h2 class="cs-h">The hits <span>${hits.length}</span></h2>
+        <p class="bz-note bz-all-note">${hits.length ? `Worth more than the tin, most valuable first. ${pct(share(hits))} of opens land one.` : "Nothing in this tin is worth more than it costs."}</p>
+        ${hits.length ? `<div class="bz-cards">${hits.map(cell).join("")}</div>` : ""}
+        ${bulk.length ? `<details class="bz-bulk"><summary><b>The bulk</b><span>${bulk.length} ${one(bulk.length)}, ${pct(share(bulk))} of opens</span></summary>
+          <p class="bz-note bz-all-note">Worth less than the tin, most valuable first.</p><div class="bz-cards">${bulk.map(cell).join("")}</div></details>` : ""}`;
+    };
 
     function paint() {
       const t = viewId ? tinOf(viewId) : null;
@@ -386,7 +399,7 @@ function tinsPage(ctx, root) {
         watcher?.disconnect();
         lightFaces(t.cards.slice(0, TIN_CHASE));
         // The rest of the tin arrives once and fills the list in place.
-        if (t.full === false) fill(t).then(() => { const el = viewId === t.id && root.querySelector("[data-all]"); if (el) el.innerHTML = t.full !== false ? allHTML(t) : `<p class="rt-empty bz-note">The full list did not load. Refresh to see every card and its odds.</p>`; });
+        if (t.full === false) fill(t).then(() => { const el = viewId === t.id && root.querySelector("[data-all]"); if (el) el.innerHTML = t.full !== false ? allHTML(t) : `<h2 class="cs-h">All ${countOf(t)} ${t.slab ? "slabs" : "cards"} and odds</h2><p class="rt-empty bz-note">The full list did not load. Refresh to see every card and its odds.</p>`; });
       } else lightShelf();
     }
     const paintView = () => {
