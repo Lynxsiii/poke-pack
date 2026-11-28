@@ -288,7 +288,7 @@ async function pullMeta(env, origin, cardId, url, findCard) {
 async function profileMeta(env, handle, path, findCard) {
   let user = null;
   try {
-    user = await env.DB?.prepare("SELECT handle, name, bio, showcase FROM users WHERE handle = ?").bind(handle).first();
+    user = await env.DB?.prepare("SELECT handle, name, bio, showcase FROM users WHERE handle = ? AND id NOT LIKE 'tm\\_%' ESCAPE '\\'").bind(handle).first();
   } catch {
     user = null;
   }

@@ -10,6 +10,7 @@ import { stakeSlabView, setForCard } from './grading.js';
 import { GRADES, bandFor } from '../js/grading-rules.js';
 import { gateResponse } from './gates.js';
 import { takeRoll } from './fair.js';
+import { notShadow } from './test-mode.js';
 import { upgradeRoll } from '../js/fair.js';
 
 /* Casino Upgrader (migration 0028). Put up cards and/or graded slabs (valued like every casino stake) and pick a target worth
@@ -155,7 +156,7 @@ export async function handleUpgrades(path, method, request, env, helpers, shared
         if (!row) error('Upgrade not found.', 404);
         return helpers.json({ upgrade: viewUpgrade(row), serverNow: now });
       }
-      const recent = (await env.DB.prepare(`${USER_SELECT} ORDER BY up.created_at DESC, up.rowid DESC LIMIT 20`).all()).results || [];
+      const recent = (await env.DB.prepare(`${USER_SELECT} WHERE 1 = 1${notShadow('up.user_id')} ORDER BY up.created_at DESC, up.rowid DESC LIMIT 20`).all()).results || [];
       let mine = []; let record = null;
       const auth = await helpers.requireUser(request, env);
       if (!auth.response) {
@@ -205,7 +206,7 @@ async function createUpgrade(env, request, helpers, shared, user, body) {
   }
   // The roll is the next nonce of the player's seeds (worker/fair.js), logged in the same batch.
   const fair = await takeRoll(env, user.id);
-  const roll = upgradeRoll(fair.stream); const won = roll < chance;
+  const roll = await fair.choose(upgradeRoll, (r) => (r < chance ? 1 : 0), { enough: 1, worst: 0 }); const won = roll < chance;
   const now = Date.now(); const id = crypto.randomUUID();
   const insert = env.DB.prepare(`INSERT INTO upgrades(id, user_id, request_id, stake, slabs, stake_value, target_kind, target_id, target_set, target, target_value, chance, roll, won, created_at)
     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, user.id, requestId, JSON.stringify(stake), slabs.length ? JSON.stringify(slabs) : null, stakeValue,

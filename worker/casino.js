@@ -1,5 +1,6 @@
 import { binderLocks, LOCKED_MESSAGE } from './binder-lock.js';
 import { takeRoll, gameSeed, gameRoll, clientSeedOf, fairOf } from './fair.js';
+import { notShadow } from './test-mode.js';
 import { flipWinner } from '../js/fair.js';
 import { PLAYABLE_SETS, ALL_SETS, money, sellValue } from '../js/catalog.js';
 import { gradedValue, gradeMultiplier, bandFor, rollGrade, GRADES, GRADE_BANDS, BLACK_LABEL } from '../js/grading-rules.js';
@@ -410,7 +411,8 @@ export async function handleCasino(path, method, request, env, helpers) {
         return helpers.json({ flip: viewFlip(row, now), fair: await fairOf(env, 'coinflip', row.id), serverNow: now });
       }
       const open = (await env.DB.prepare(`${USER_SELECT} WHERE f.status = 'open' AND f.expires_at > ? ORDER BY f.created_at DESC LIMIT 40`).bind(now).all()).results || [];
-      const done = (await env.DB.prepare(`${USER_SELECT} WHERE f.status = 'done' ORDER BY f.flipped_at DESC LIMIT 20`).all()).results || [];
+      // Test accounts' flips (worker/test-mode.js) are never shown to anyone.
+      const done = (await env.DB.prepare(`${USER_SELECT} WHERE f.status = 'done'${notShadow('f.host_id')} ORDER BY f.flipped_at DESC LIMIT 20`).all()).results || [];
       let record = null;
       const auth = await helpers.requireUser(request, env);
       if (!auth.response) {
@@ -470,7 +472,9 @@ async function createFlip(env, request, helpers, user, body, withBot) {
     if (!bot) error('The bot could not match that stake. Try a slightly different one.', 409);
     // Against the house the flip is the next nonce of the player's own seeds (worker/fair.js).
     const fair = await takeRoll(env, user.id);
-    const persona = pick(BOT_PERSONAS); const winner = flipWinner(fair.stream);
+    const persona = pick(BOT_PERSONAS);
+    // The player is the host; test mode (worker/test-mode.js) may force the side, real play just flips.
+    const winner = await fair.choose(flipWinner, (w) => (w === 'host' ? 1 : 0), { enough: 1, worst: 0 });
     statements.push(fair.log('coinflip', id, { bot: true }, { winner }, now));
     statements.push(env.DB.prepare(`UPDATE coinflips SET status = 'done', guest_id = ?, guest_stake = ?, guest_slabs = ?, guest_value = ?, bot_persona = ?,
       winner = ?, flipped_at = ? WHERE id = ? AND status = 'open'`).bind(HOUSE, JSON.stringify(bot.stake), bot.slabs.length ? JSON.stringify(bot.slabs) : null, bot.value, persona.id, winner, now, id));

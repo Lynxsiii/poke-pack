@@ -7,6 +7,7 @@ import { GRADING_LIMITS, bandFor, gradedValueOf } from '../js/grading-rules.js';
 import { ensureGradingSchema } from './grading.js';
 import { gateResponse } from './gates.js';
 import { takeRoll } from './fair.js';
+import { isShadowId } from './test-mode.js';
 import { tinPicks } from '../js/fair.js';
 
 /* BETA TESTING (/api/casino/beta/...): invite codes, the tester flag, and the games against the house.
@@ -72,7 +73,8 @@ export function isBetaAdmin(env, user) {
   const extra = String(env?.BETA_ADMINS || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
   return BETA_ADMINS.includes(handle) || extra.includes(handle);
 }
-const isMember = (user) => Number(user?.beta) === 1;
+// The owner's test account (worker/test-mode.js) is the owner, who always has the beta.
+const isMember = (user) => Number(user?.beta) === 1 || isShadowId(user?.id);
 async function mayPlay(env, helpers, user) {
   if (!isMember(user)) return helpers.json({ error: 'Beta games are for beta testers. Enter an invite code first.', needBeta: true }, 403);
   return gateResponse(env, helpers.json, user.id, 'upgrader');
@@ -265,7 +267,7 @@ async function tins(env, helpers, user, action, body, method, request) {
     // One nonce of the player's seeds for the whole opening, one draw per tin in order (worker/fair.js).
     const fair = await takeRoll(env, user.id);
     const odds = tin.cards.map((c) => c.odds);
-    const picks = tinPicks(fair.stream, odds, count);
+    const picks = await fair.choose((s) => tinPicks(s, odds, count), (p) => p.reduce((sum, i) => sum + tin.cards[i].cents, 0), { tries: { win: 600, lose: 600 } });
     ids.forEach((rid, t) => {
       const pick = tin.cards[picks[t]];
       const { cents, odds, band, ...card } = pick;
