@@ -12,12 +12,12 @@
    modules present what it returns. */
 import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLine, emptyBox, loadingRows, seatAvatar, stakeStack, tagHTML, timeLeft, countLine } from "./casino-kit.js";
 import { createStakePicker } from "./stake-picker.js?v=12";
-import { createCoinflip } from "./coinflip.js?v=17";
-import { createJackpot } from "./jackpot.js?v=9";
-import { createUpgrader } from "./upgrader.js?v=13";
+import { createCoinflip } from "./coinflip.js?v=18";
+import { createJackpot } from "./jackpot.js?v=10";
+import { createUpgrader } from "./upgrader.js?v=14";
 import { chanceText } from "./upgrader-rules.js?v=3";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";
-import { createBetaPages, BETA_KEYS } from "./beta.js?v=16";
+import { createBetaPages, BETA_KEYS } from "./beta.js?v=17";
 import { hubCoinflipArt, hubJackpotArt, hubUpgraderArt, hubBattlesArt, HUB_BETA_ART } from "./hub-art.js?v=1";
 import { createFairPage } from "./fair-page.js?v=2";
 import { mountFairButton } from "./fair-sheet.js?v=2";

@@ -343,7 +343,11 @@ export function createJackpot(ctx) {
         inPot(pot) ? `<button class="solid" type="button" data-new>Start another</button>` : ""}</div>`;
       if (iWon) mountWinnings(actions.querySelector("[data-winnings]"), { source: "jackpot", id: pot.id, ctx });
     }
-    if (animated) ctx.buzz?.([18, 40, 26]);
+    if (animated) {
+      ctx.buzz?.([18, 40, 26]);
+      window.ppSfx?.("reelStop");
+      if (mineEntry) window.ppSfx?.(mineEntry.won ? "jackpotWin" : "flipLose", { delay: 0.35 });
+    }
   }
 
   /** Sweep a light down the seats, slowing to a stop on the winner. */
@@ -361,6 +365,7 @@ export function createJackpot(ctx) {
       for (let step = 0; step <= total; step++) {
         if (mark !== playing || !visible) return;
         rows.forEach((el, i) => el.classList.toggle("is-lit", i === step % rows.length));
+        window.ppSfx?.("tick");
         // Quick at first, then the last few steps ease to a stop.
         const remaining = total - step;
         await new Promise((r) => setTimeout(r, 70 + Math.pow(Math.max(0, 9 - remaining), 2.2) * (remaining < 9 ? 9 : 0)));

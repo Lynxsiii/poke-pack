@@ -93,6 +93,7 @@ export function createXpFeed(deps) {
 
   function showCard(gain, xp) {
     closeCard();
+    window.ppSfx?.("levelUp");
     toastEl?.classList.remove("show");
     const el = document.createElement("section");
     el.className = "lv-up";

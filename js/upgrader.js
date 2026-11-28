@@ -592,6 +592,7 @@ export function createUpgrader(ctx) {
     busy = false;
     paintStage();
     paintAct();
+    if (ctx.motion()) window.ppSfx?.("upgCharge", { dur: SPIN_MS / 1000 });
     await spin((up.roll / 1e6) * 360);
     // The save is the Worker's answer to this press: take it even if the player has already walked away.
     ctx.applySave?.(data.save);
@@ -608,6 +609,7 @@ export function createUpgrader(ctx) {
     }
     paintAct();
     ctx.buzz?.(up.won ? [18, 40, 26] : [30]);
+    window.ppSfx?.(up.won ? "upgWin" : "upgFail");
     root.querySelector(".ug-act")?.scrollIntoView?.({ block: "nearest", behavior: ctx.motion() ? "smooth" : "auto" });
     loadFeed();
   }

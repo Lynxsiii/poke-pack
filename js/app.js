@@ -46,6 +46,7 @@ import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from 
 import { createCardPicker } from "./card-picker.js?v=3";
 import { HIT_RARITIES, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
+import { sfx, configureSfx } from "./sfx.js?v=1";
 import { createTear } from "./tear.js?v=2";
 import { initSocial, notifySignedIn, faceHtml, levelTag, sendChat, refreshLounge, currentFriends, paintLounge } from "./social.js?v=7";
 import { hubHeadHtml, socialTabFromPath, showEventsTab } from "./social-hub.js?v=4";
@@ -144,7 +145,7 @@ import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
 import { initBattles } from "./battles.js?v=13";
-import { initCasino } from "./casino.js?v=45";
+import { initCasino } from "./casino.js?v=46";
 import { coinOf } from "./coin.js?v=9";
 // grading
 import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=25";
@@ -5652,6 +5653,33 @@ const SETTING_GROUPS = [
     ],
   },
   {
+    title: "Sound",
+    rows: [
+      {
+        key: "sound",
+        type: "choice",
+        label: "Sound effects",
+        note: "Hits only keeps the tear, rare pulls and wins, and drops menu taps and commons.",
+        options: [
+          ["off", "Off"],
+          ["hits", "Hits only"],
+          ["all", "Everything"],
+        ],
+      },
+      {
+        key: "soundVol",
+        type: "choice",
+        label: "Volume",
+        note: "Separate from the radio.",
+        options: [
+          ["quiet", "Quiet"],
+          ["normal", "Normal"],
+          ["loud", "Loud"],
+        ],
+      },
+    ],
+  },
+  {
     title: "Opening packs",
     rows: [
       { key: "flash", type: "toggle", label: "Hit effects", note: "Spark burst and screen shake when you pull a rare." },
@@ -5872,6 +5900,7 @@ function applySettings() {
   document.body.classList.toggle("no-flash", !flash || Boolean(lite));
   document.body.style.setProperty("--foil-strength", FOIL_STRENGTH[foil] ?? 1);
   document.body.style.setProperty("--binder-min", BINDER_MIN[binder] ?? BINDER_MIN.cosy);
+  configureSfx({ mode: state.settings.sound || "all", vol: state.settings.soundVol || "normal" });
 }
 
 function formatNoteDate(value) {
@@ -6918,10 +6947,19 @@ function burstLines(tier) {
   els.hitFx.replaceChildren(frag);
 }
 
+/** Which reveal a card gets: the six climb one scale, lowest rarity to highest (js/sfx.js). */
+function revealSound(card, tier) {
+  if (tier >= 3) return "revChase";
+  if (tier === 2) return card.rarity === "Illustration Rare" ? "revIllustration" : "revDouble";
+  if (tier === 1) return "revRare";
+  return card?.rarity === "Uncommon" ? "revUncommon" : "revCommon";
+}
+
 function playHitFx(card) {
   const tier = hitTier(card);
   // A charged card keeps its line (and the dimmed table) until the slam.
   clearHitFx({ keepCharge: true });
+  sfx(revealSound(card, tier));
   if (!tier) return;
   buzz(tier >= 3 ? [24, 40, 60] : tier === 2 ? [18, 30, 30] : 18);
   if (!hitFxOk()) return;
@@ -7458,6 +7496,7 @@ function drawNext(opts = {}) {
     return;
   }
   next.drawn = true;
+  sfx("cardSlide");
   focusIndex = currentPulls.indexOf(next);
   els.packBody.classList.add("hidden");
   els.overlay.classList.add("dealing");
@@ -7500,6 +7539,7 @@ function flipCurrent() {
     els.focusCard.classList.add("charging");
     els.overlay.classList.add("charging", `charge-t${tier}`);
     buzz(tier >= 3 ? [8, 60, 8, 60, 8] : 8);
+    sfx("charge", { dur: charge / 1000 });
     syncActions();
     flipTimer = setTimeout(() => {
       if (gen !== flipGen) return;
@@ -8324,6 +8364,8 @@ function completeTear() {
   els.packBody.classList.remove("dragging");
   els.ripHint.textContent = "Wrapper coming off";
   buzz([12, 18, 26]);
+  sfx("tearSnap");
+  tearHeard = 0;
   tear.complete({
     onRipped() {
       tearBurst();
@@ -8493,6 +8535,7 @@ async function sellOwnedCard(card, { extra = false } = {}) {
       body: JSON.stringify({ cardId: card.id }),
     });
     afterEconomy(data.save);
+    sfx("sell");
     toast(`Sold ${card.name} for ${coin(data.value ?? value)} coins`);
     renderHeader();
     renderShop();
@@ -10219,6 +10262,15 @@ document.addEventListener("keydown", (e) => {
   document.getElementById("hud-me")?.focus({ preventScroll: true });
 });
 // The Lite switch in the HUD: the same setting as Settings, Lite.
+// Every key, tab and link gets the same short tap (Settings, Sound: "Everything" only).
+document.addEventListener(
+  "click",
+  (e) => {
+    if (e.target.closest?.("button, a[href], [role='tab'], [role='radio'], summary, label.switch")) sfx("uiTap");
+  },
+  { capture: true, passive: true }
+);
+
 document.getElementById("lite-toggle")?.addEventListener("change", (e) => {
   state.settings.lite = e.currentTarget.checked;
   saveState(state);
@@ -10282,6 +10334,8 @@ function grabTop(e) {
   return relY <= 0.18 && relY >= -0.1 && relX >= -0.08 && relX <= 1.08;
 }
 
+let tearHeard = 0; // how far along the wrapper the last tear sound was
+
 function beginTear(e) {
   if (packPhase !== "ready" || tearing) return false;
   if (!grabTop(e)) return false;
@@ -10303,6 +10357,13 @@ els.packBody.addEventListener("pointerdown", beginTear);
 function moveTear(e) {
   if (!tearing || packPhase !== "ready") return;
   tear.move(e);
+  // The tear is heard as far as it has gone: a grain for every few percent, so a slow rip sounds slow.
+  const torn = tear.progress();
+  if (torn < tearHeard) tearHeard = torn;
+  if (torn - tearHeard >= 0.035) {
+    tearHeard = torn;
+    sfx("tearGrain", { at: torn });
+  }
   if (tear.started()) els.packBody.classList.add("dragging");
   if (tear.tornThrough()) completeTear();
 }

@@ -26,6 +26,9 @@ export const DEFAULT_SETTINGS = {
   // Opening a pack
   flash: true,
   haptics: true,
+  // Sound effects (js/sfx.js)
+  sound: "all", // off | hits | all
+  soundVol: "normal", // quiet | normal | loud
   // Binder
   binder: "cosy", // compact | cosy | large
   confirmSell: false,
