@@ -27,7 +27,9 @@ from PIL import Image, ImageFilter
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[5]
 OUT = ROOT / "assets" / "foil" / "fam" / "me-sir"
-ME_ID = re.compile(r"^me\d(pt5)?-")
+# the Japanese prints too (2026-11-28): without their masks the lit sheen of jme1l, jme1s and jme2 SIRs was masked
+# by a missing image and never drew
+ME_ID = re.compile(r"^j?me\d(pt5)?[a-z]?-")
 
 # Ink: value (max channel) under V_HI fades in to fully ink at V_LO; chroma (max - min) under C_HI fades in at C_LO.
 V_LO, V_HI = 0.10, 0.22

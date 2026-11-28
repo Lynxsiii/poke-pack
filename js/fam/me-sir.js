@@ -19,10 +19,15 @@
  *   --mesir-map  the card's mask: Live's foil map with the black ink cut out
  *                (assets/foil/fam/me-sir/<set>/<n>-map-v1.webp, scripts/fam/me-sir/make_sir_masks.py), so no layer
  *                lifts the text or Darkrai's black ground.
+ *   --shine-etch the card's ridge map: Live's etch with only its engraved lines left, the smooth solid shapes (faces,
+ *                hands, lettering) and the black ink taken out (assets/foil/fam/me-sir/<set>/<n>-ridge-v3.webp,
+ *                scripts/fam/me-sir/make_sir_ridges.py). The lit layers and the shared shine light it, so the lamp
+ *                catches the engraving and never bleaches a face (2026-11-28).
  *   cure: true   the `.cure` span: the silver frame (a multiplied grey with the swirl engraving in it).
  */
 
-const ME_ID = /^j?me\d(pt5)?[a-z]?-/;
+// me55 too since 2026-11-28 (the shared SIR recipe hazed the 30th Celebration SIRs white); those use Live's map as it is
+const ME_ID = /^j?me(\d(pt5)?[a-z]?|55)-/;
 const DIR = "assets/foil/fam/me-sir";
 
 /** Prints whose frame is printed as a rainbow, not silver (frame chroma over 0.4 in the scan; the only one of the 55 on
@@ -30,10 +35,10 @@ const DIR = "assets/foil/fam/me-sir";
 const PRISM_FRAME = new Set(["me2pt5-277"]);
 
 /** The mask's path: `<set>/<number>` from the id (me2pt5-284 -> me2pt5/284). */
-function maskPath(card) {
+function maskPath(card, suffix = "-map-v1") {
   const id = String(card.id);
   const cut = id.indexOf("-");
-  return `${DIR}/${id.slice(0, cut)}/${id.slice(cut + 1)}-map-v1.webp`;
+  return `${DIR}/${id.slice(0, cut)}/${id.slice(cut + 1)}${suffix}.webp`;
 }
 
 /** Whether a card face is this family's. */
@@ -49,7 +54,9 @@ export function famExtras(card, url, base) {
   if (!claims(card, base)) return null;
   // Every claimed face has a Live foil map (2026-10-23); one without paints through the white fallback, the sheet's
   // mask falling back to --foil-map.
-  const style = card.foilMap ? `--mesir-map:url('${url(maskPath(card))}')` : "";
+  const map = card.foilMap && !String(card.id).startsWith("me55-") ? `--mesir-map:url('${url(maskPath(card))}')` : "";
+  const ridge = card.etchMap ? `--shine-etch:url('${url(maskPath(card, "-ridge-v3"))}')` : "";
+  const style = [map, ridge].filter(Boolean).join(";");
   const classes = PRISM_FRAME.has(String(card.id)) ? "fam-me-sir mesir-prism-frame" : "fam-me-sir";
   return { classes, style, cure: true };
 }
