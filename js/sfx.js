@@ -69,6 +69,7 @@ function kit(ctx, out) {
     if (wet > 0) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(out.wet); }
   };
   const env = (g, t, a, d, peak) => {
+    g.gain.value = 0; // silent until its start, or the first sample leaks through at full level
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
