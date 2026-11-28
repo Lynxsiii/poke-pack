@@ -17,7 +17,7 @@ import { createJackpot } from "./jackpot.js?v=9";
 import { createUpgrader } from "./upgrader.js?v=13";
 import { chanceText } from "./upgrader-rules.js?v=3";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";
-import { createBetaPages, BETA_KEYS } from "./beta.js?v=15";
+import { createBetaPages, BETA_KEYS } from "./beta.js?v=16";
 import { hubCoinflipArt, hubJackpotArt, hubUpgraderArt, hubBattlesArt, HUB_BETA_ART } from "./hub-art.js?v=1";
 import { createFairPage } from "./fair-page.js?v=2";
 import { mountFairButton } from "./fair-sheet.js?v=2";
