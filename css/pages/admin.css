@@ -167,3 +167,4 @@ textarea.ad-input { height: auto; padding: 10px 12px; font: 600 15px/1.5 var(--f
 .ad-stack { margin: 8px 0 0; padding: 10px; max-height: 260px; overflow: auto; background: var(--well); color: var(--k-2); font: 500 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ad-err .rt-row-name { min-width: 0; padding: 10px 0; }
 .ad-err .rt-row-lab { min-width: 58px; }
+.ad-cardfix { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }

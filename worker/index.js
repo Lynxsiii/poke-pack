@@ -94,6 +94,7 @@ import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js
 import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
 import { publicSite, siteGate } from "./site-state.js";
 import { shopState } from "./admin-shop.js";
+import { applyCardEdits } from "../js/card-edits.js";
 import { recordEconomy, recordError, handlePageError } from "./admin-insights.js";
 import { handleMail } from "./admin-mail.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
@@ -206,6 +207,8 @@ export default {
     await ensureTesterSchema(env);
   await ensureBetaSchema(env).catch((err) => console.error("ensureBetaSchema", err));
     await retireOldBetaCodes(env).catch((err) => console.error("retireOldBetaCodes", err));
+    // Pull rates, sales and boosts (worker/admin-shop.js) in force for the cron's own work (auto-regrades, battles).
+    await shopState(env).catch((err) => console.error("shop state", err));
     ctx.waitUntil(maintainBattles(env, Date.now(), { settleLimit: 10 }).catch(err => console.error('battle maintenance', err)));
     ctx.waitUntil(maintainCoinflips(env).catch(err => console.error('coinflip maintenance', err)));
     ctx.waitUntil(maintainTcg(env).catch(err => console.error('tcg maintenance', err)));
@@ -272,7 +275,7 @@ export async function handleApi(request, env, url) {
   // Pull rates and pack sales from the admin panel (worker/admin-shop.js) go on the sets before anything rips or prices.
   const shop = await shopState(env);
   if (path === "/api/errors" && method === "POST") return handlePageError(request, env, json);
-  if (path === "/api/site" && method === "GET") return json({ ...(await publicSite(env)), odds: shop.odds, sales: shop.sales });
+  if (path === "/api/site" && method === "GET") return json({ ...(await publicSite(env)), odds: shop.odds, sales: shop.sales, boosts: shop.boosts, cards: shop.cards });
   const ownerAsking = async () => {
     const auth = await requireRealUser(request, env);
     return !auth.response && (await isTestAdmin(env, auth.user));
@@ -1934,7 +1937,8 @@ async function loadSetFile(env, request, set) {
 
 async function loadSetCards(env, request, set) {
   await freshPrices(env);
-  if (setCache.has(set.id)) return setCache.get(set.id);
+  // Card fixes from the admin panel (js/card-edits.js) are laid on the cached cards each time they are handed out.
+  if (setCache.has(set.id)) return applyCardEdits(setCache.get(set.id));
   if (set.viewOf) {
     // ME and XY Black Star Promos: the promos filed in the other sets' files (and,
     // for XY, in the set's own file: dataSetsOf names it among its sources).
@@ -1943,11 +1947,11 @@ async function loadSetCards(env, request, set) {
     );
     const own = homeCards(set, lists);
     setCache.set(set.id, own);
-    return own;
+    return applyCardEdits(own);
   }
   const all = [...(await loadSetFile(env, request, set)), ...BASIC_ENERGY];
   setCache.set(set.id, all);
-  return all;
+  return applyCardEdits(all);
 }
 
 async function loadSealed(env, request) {

@@ -15,7 +15,7 @@
  * collected the coins it held leave the same way. The sound is js/api.js's.
  */
 import { coinAmount, coinText } from "./money.js?v=4";
-import { STREAK_TOP_DAYS, STREAK_STEP } from "./bank.js?v=1";
+import { STREAK_TOP_DAYS, STREAK_STEP } from "./bank.js?v=2";
 
 const num = (n) => Number(n || 0).toLocaleString();
 const r1 = (n) => Math.round(n * 10) / 10;

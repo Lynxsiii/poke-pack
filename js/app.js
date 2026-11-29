@@ -106,7 +106,9 @@ import { bannerBlockHtml } from "./mastery-banner.js";
 import { masteryShelfProfileHtml } from "./mastery-shelf.js";
 import * as questArea from "./quest-area.js?v=12";
 import * as levelUi from "./level-ui.js";
-import { jarState } from "./bank.js?v=1";
+import { jarState } from "./bank.js?v=2";
+import { setBoosts, activeBoosts } from "./boosts.js";
+import { setCardEdits, applyCardEdits } from "./card-edits.js";
 import { jarHtml } from "./coin-jar.js?v=1";
 import { rollFigures, growBars, flyCoins, markPicks, landPreview } from "./acct-motion.js";
 import { avatarPickerHtml, initAvatarPicker, resetAvatarPicker } from "./avatar-picker.js";
@@ -8325,7 +8327,11 @@ function wrapperFor(id, set = liveSet) {
 /** Set files boot asked for early (prefetchSetFiles), handed to the first caller that wants each one. */
 const setFilePrefetch = new Map();
 
+// Card fixes from the admin panel (js/card-edits.js) go onto every set file as it arrives.
 function fetchSetFile(url) {
+  return fetchSetFileRaw(url).then(applyCardEdits);
+}
+function fetchSetFileRaw(url) {
   const early = setFilePrefetch.get(url);
   if (early) {
     setFilePrefetch.delete(url);
@@ -11479,13 +11485,16 @@ let siteNoticeAt = 0;
    tables and sale list the Worker rips and charges with, so the odds pages and the prices shown match. */
 let shopSig = "";
 function applyShop(site) {
-  const sig = JSON.stringify([site.odds || {}, site.sales || []]);
+  const sig = JSON.stringify([site.odds || {}, site.sales || [], site.boosts || [], site.cards || {}]);
   if (sig === shopSig) return;
   const first = !shopSig;
   shopSig = sig;
   applyOdds(PLAYABLE_SETS, site.odds || {});
   setShopSales(site.sales || []);
-  if (first && sig === "[{},[]]") return;
+  setBoosts(site.boosts || []);
+  setCardEdits(site.cards || {});
+  for (const list of Object.values(setCache)) applyCardEdits(list);
+  if (first && sig === "[{},[],[],{}]") return;
   try {
     renderHeader();
     if (packPhase !== "idle") return;
@@ -11506,7 +11515,9 @@ async function loadSiteNotice(force = false) {
   let closed = "";
   try { closed = localStorage.getItem(SITE_NOTICE_SEEN) || ""; } catch { closed = ""; }
   const maint = site?.maintenance?.on;
-  const b = site?.banner;
+  // With no banner of its own, a boost that is on says so in the same strip (js/boosts.js).
+  const boost = activeBoosts()[0];
+  const b = site?.banner || (boost ? { id: `boost-${boost.id}`, text: boost.note, tone: "party", link: boost.kind === "grading" ? "/grading" : "", linkLabel: "Grade a card" } : null);
   if (!maint && (!b || b.id === closed)) { box.hidden = true; box.innerHTML = ""; return; }
   const safeLink = (l) => (/^\/[A-Za-z0-9/_\-?=&#.]*$/.test(l) || /^https:\/\/[^\s"'<>]+$/.test(l) ? l : "");
   if (maint) {
@@ -11537,14 +11548,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 
 /* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
    the server answers only the owner anyway (worker/admin.js). */
-const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|shop|site|mail|reports|beta|test|economy|errors|log))?$/;
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|shop|site|mail|reports|beta|test|economy|backups|errors|log))?$/;
 let adminPath = "/admin";
 let adminPage = null;
 let adminLoading = null;
 function showAdmin() {
   if (adminPage) return adminPage.show(adminPath);
   els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
-  adminLoading ||= Promise.all([import("./admin-page.js?v=6"), import("./search-rules.js?v=1")])
+  adminLoading ||= Promise.all([import("./admin-page.js?v=7"), import("./search-rules.js?v=1")])
     .then(([{ initAdmin }, rules]) => {
       adminPage = initAdmin({
         root: els.viewAdmin,

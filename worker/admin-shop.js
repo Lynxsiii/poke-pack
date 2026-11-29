@@ -14,6 +14,8 @@
    Mystery tins are not touched here: their shelves and the 95% cap stay as they are. */
 import { PLAYABLE_SETS, setShopSales } from '../js/catalog.js';
 import { applyOdds, poolsFrom, ripPack, withRandom } from '../js/engine.js';
+import { setBoosts } from '../js/boosts.js';
+import { setCardEdits } from '../js/card-edits.js';
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 const parse = (v, fallback) => { try { return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
@@ -29,14 +31,20 @@ export async function shopState(env) {
   if (cache && now - cacheAt < TTL) return cache;
   let rows = [];
   try {
-    rows = (await env.DB.prepare("SELECT key, value FROM admin_state WHERE key IN ('shop.odds', 'shop.sales')").all()).results || [];
+    rows = (await env.DB.prepare("SELECT key, value FROM admin_state WHERE key IN ('shop.odds', 'shop.sales', 'boosts', 'cards.edits')").all()).results || [];
   } catch { rows = []; }
   const by = Object.fromEntries(rows.map((r) => [r.key, parse(r.value, null)]));
   const odds = by['shop.odds'] && typeof by['shop.odds'] === 'object' ? by['shop.odds'] : {};
   const sales = (Array.isArray(by['shop.sales']) ? by['shop.sales'] : []).filter((s) => !s.until || s.until > now);
+  // Boosts (worker/admin-boosts.js) ride along: same table, same 20 seconds.
+  const boosts = (Array.isArray(by.boosts) ? by.boosts : []).filter((b) => !b.until || b.until > now);
   applyOdds(PLAYABLE_SETS, odds);
   setShopSales(sales);
-  cache = { odds, sales };
+  setBoosts(boosts);
+  // Card fixes (worker/admin-cards.js): applied to each set's cards as loadSetCards hands them out.
+  const cards = by['cards.edits'] && typeof by['cards.edits'] === 'object' ? by['cards.edits'] : {};
+  setCardEdits(cards);
+  cache = { odds, sales, boosts, cards };
   cacheAt = now;
   return cache;
 }
