@@ -62,7 +62,9 @@ import { productGear, rollGear } from "../js/gear.js";
 import { handleCasino, maintainCoinflips } from "./casino.js";
 import { ensureBetaSchema } from "./beta.js";
 import { ensureFairSchema, handleFair, takeRoll } from "./fair.js";
-import { applyTestMode, handleTestMode, isShadowId, pullsValue, rolledValue } from "./test-mode.js";
+import { applyTestMode, handleTestMode, isShadowId, isTestAdmin, pullsValue, rolledValue } from "./test-mode.js";
+import { handleAdmin, retireOldBetaCodes } from "./admin.js";
+import { handleRedeem } from "./promos.js";
 import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks, allPocketCounts } from "./binder-lock.js";
 import { handleBinders, listBinders, clearBindersStmts } from "./binders.js";
 import { ensureGradingSchema, gradedCounts, gradedSlabs, gradedTotal, handleCert, handleGrading, shownSlabs } from "./grading.js";
@@ -88,6 +90,8 @@ import {
 import { handleRankings, maintainRankings, ensureRankSchema, clearRankStmts, CLAIM_STAT } from "./rankings.js";
 import { handleEvents, maintainEvents, clearEventStmts } from "./events.js";
 import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js";
+import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
+import { publicSite, siteGate } from "./site-state.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
 
 const SESSION_DAYS = 30;
@@ -192,6 +196,7 @@ export default {
   async scheduled(controller, env, ctx) {
     await ensureTesterSchema(env);
   await ensureBetaSchema(env).catch((err) => console.error("ensureBetaSchema", err));
+    await retireOldBetaCodes(env).catch((err) => console.error("retireOldBetaCodes", err));
     ctx.waitUntil(maintainBattles(env, Date.now(), { settleLimit: 10 }).catch(err => console.error('battle maintenance', err)));
     ctx.waitUntil(maintainCoinflips(env).catch(err => console.error('coinflip maintenance', err)));
     ctx.waitUntil(maintainTcg(env).catch(err => console.error('tcg maintenance', err)));
@@ -253,6 +258,21 @@ export async function handleApi(request, env, url) {
   await ensureTesterSchema(env);
   // Cards in a binder pocket can't leave the account (worker/binder-lock.js): the triggers go in before any write.
   if (method !== "GET" && method !== "HEAD") await ensureBinderLock(env, ensureGradingSchema);
+  // The banner, maintenance mode and paused features the owner sets in the admin panel (worker/site-state.js).
+  if (path === "/api/site" && method === "GET") return json(await publicSite(env));
+  const ownerAsking = async () => {
+    const auth = await requireRealUser(request, env);
+    return !auth.response && (await isTestAdmin(env, auth.user));
+  };
+  const gate = await siteGate(env, path, method, ownerAsking);
+  if (gate) return json({ error: gate.error, maintenance: gate.maintenance || undefined, paused: gate.paused || undefined }, gate.status);
+  // Muted players can't post, frozen players can't trade (worker/sanctions.js). Nobody looked up unless someone is.
+  const sanctionKind = sanctionKindFor(path, method);
+  if (sanctionKind && (await anySanction(env, sanctionKind))) {
+    const auth = await requireRealUser(request, env);
+    const s = auth.response ? null : await sanctionOf(env, auth.user.id, sanctionKind);
+    if (s) return json({ error: sanctionMessage(sanctionKind, s) }, 403);
+  }
   if (path.startsWith('/api/battles')) {
     return handleBattles(path, method, request, env, {
       json, requireUser, readJson, loadSave, loadSetCards, loadSealed, loadProducts, packCost, ensureSocialSchema,
@@ -263,6 +283,19 @@ export async function handleApi(request, env, url) {
   if (path === '/api/test-mode' || path.startsWith('/api/test-mode/')) {
     return handleTestMode(path, method, request, env, { json, requireRealUser, readJson, wipeAccount });
   }
+
+  // The owner's admin panel (worker/admin.js): every route answers only the owner, anyone else gets a 404.
+  if (path === '/api/admin' || path.startsWith('/api/admin/')) {
+    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards });
+  }
+  // Promo codes (worker/promos.js): poke-pack.rip/redeem.
+  if (path === '/api/redeem') {
+    return handleRedeem(request, env, {
+      json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
+    });
+  }
+  // The beta codes Noah had out on 2026-11-29 are turned off before anyone can join with one (worker/admin.js).
+  if (path === '/api/casino/beta/join') await retireOldBetaCodes(env);
 
   // provably fair seeds (worker/fair.js): your seed pair, rotating it, and any game's own seed
   if (path === '/api/fair' || path.startsWith('/api/fair/')) {
@@ -567,6 +600,9 @@ async function signin(request, env) {
     await signinFailed(env, request, handle, user?.id);
     return json({ error: "Wrong handle or password." }, 401);
   }
+  // Suspended from the admin panel (worker/sanctions.js): the password was right, but no session.
+  const ban = await sanctionOf(env, user.id, "ban");
+  if (ban) return json({ error: sanctionMessage("ban", ban), banned: true }, 403);
   // Two-step on: the password was right, now the app's code (POST /api/auth/signin/code).
   if (await totpOn(env, user.id)) {
     return json({ twoStep: true, ticket: await makeSigninTicket(env, user.id) });
@@ -1651,6 +1687,12 @@ async function requireRealUser(request, env) {
     return { response: json({ error: "Sign in first." }, 401, clearCookie(request)) };
   }
   const { sid: _s, expires_at: _e, ...user } = row;
+  // A suspended player reads as signed out everywhere (the ban also deleted their sessions; this covers any made after).
+  const ban = await sanctionOf(env, user.id, "ban");
+  if (ban) {
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+    return { response: json({ error: sanctionMessage("ban", ban), banned: true }, 401, clearCookie(request)) };
+  }
   await ensureSecuritySchema(env);
   // "Last seen" on the devices list: written beside the request, not in front of it.
   later(request, touchSession(env, sid).catch(() => null));
@@ -2054,7 +2096,9 @@ function sanitizeClaim(raw) {
     coins: Math.min(coinCap, Math.max(floor, money(raw.coins))),
     collection,
     reverses,
-    lastDaily: typeof raw.lastDaily === "number" ? Math.min(now, raw.lastDaily) : null,
+    // The coin jar (js/bank.js) fills from this clock, so an old or forged value would hand a new account a full jar
+    // plus the welcome-back gift on its first collect. A claim starts with at most one hour waiting, like a new account.
+    lastDaily: typeof raw.lastDaily === "number" && Number.isFinite(raw.lastDaily) ? Math.min(now, Math.max(now - 60 * 60 * 1000, raw.lastDaily)) : null,
     packsOpened,
     pulls: clampInt(raw.pulls, 0, packsOpened * CLAIM_CARDS_PER_PACK),
     packsSinceHit: clampInt(raw.packsSinceHit, 0, packsOpened),
@@ -2111,7 +2155,10 @@ async function trainerUser(env, row, save, levelHint = null) {
   const base = { ...withLevel(publicUser(row), save), ...(await levelFields(env, row, levelHint ?? fromSave)) };
   // A new account's free first pack, until it is opened (worker/first-rip.js).
   const firstRip = (await firstRipOpen(env, row)) ? { firstRip: true } : {};
-  return { ...base, ...(await trainerLookFields(env, row)), feedShare: sharesFeed(row), ...termsFields(row), ...firstRip };
+  // The site owner sees the Admin link (the panel's routes check again on the server, worker/admin.js).
+  const real = row.testOf ? { id: row.testOf, handle: row.realHandle } : row;
+  const owner = (await isTestAdmin(env, real).catch(() => false)) ? { owner: true } : {};
+  return { ...base, ...(await trainerLookFields(env, row)), feedShare: sharesFeed(row), ...termsFields(row), ...firstRip, ...owner };
 }
 
 function withLevel(user, save) {

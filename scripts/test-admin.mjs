@@ -1,0 +1,293 @@
+/* The owner's admin panel (worker/admin.js) and promo codes (worker/promos.js): only @polar gets in, the old beta codes
+   are turned off once, and a promo code pays exactly once per account with every kind of prize, in and out of test mode.
+   Runs the real Worker against in-memory SQLite (Node 22+): node scripts/test-admin.mjs */
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import worker from '../worker/index.js';
+import { seedLevel } from './lib/level-seed.mjs';
+import { cleanPromoCode, rewardSummary } from '../worker/promos.js';
+import { BETA_RESET_CUTOFF } from '../worker/admin.js';
+
+let checks = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
+
+eq(cleanPromoCode(' summer sale!! '), 'SUMMER-SALE', 'codes are cleaned to capitals and dashes');
+eq(rewardSummary({ coins: 500, packs: [{ qty: 2, name: 'Phantasmal Flames' }] }), '500 coins, 2 Phantasmal Flames packs');
+
+const db = new DatabaseSync(':memory:');
+for (const file of readdirSync(new URL('../worker/migrations/', import.meta.url)).sort()) db.exec(readFileSync(new URL('../worker/migrations/' + file, import.meta.url), 'utf8'));
+let lock = Promise.resolve();
+const DB = {
+  exec: async (sql) => { db.exec(sql); return {}; },
+  prepare(sql) { let params = []; const st = {
+    bind(...v) { params = v; return st; },
+    async all() { return { results: db.prepare(sql).all(...params) }; },
+    async first(c) { const r = db.prepare(sql).get(...params); return c ? r?.[c] : r || null; },
+    async run() { const r = db.prepare(sql).run(...params); return { success: true, meta: { changes: Number(r.changes) } }; },
+  }; return st; },
+  batch(sts) { const run = lock.then(async () => { db.exec('BEGIN'); try { const out = []; for (const s of sts) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } }); lock = run.catch(() => {}); return run; },
+};
+const env = { DB, SITE_ORIGIN: 'https://poke-pack.rip', ASSETS: { fetch: async (request) => {
+  const path = new URL(request.url).pathname;
+  try { return new Response(readFileSync(new URL('..' + path, import.meta.url)), { headers: { 'content-type': 'application/json' } }); } catch { return new Response('', { status: 404 }); }
+} } };
+let ipN = 0;
+async function call(path, method = 'GET', body, sid, { origin = 'https://poke-pack.rip', ip = '1.1.1.1' } = {}) {
+  const headers = { 'content-type': 'application/json', 'CF-Connecting-IP': ip, ...(origin ? { origin } : {}), ...(sid ? { cookie: 'pp_sid=' + sid } : {}) };
+  const res = await worker.fetch(new Request('https://poke-pack.rip' + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }), env);
+  return { status: res.status, body: await res.json() };
+}
+async function signup(handle) {
+  const res = await worker.fetch(new Request('https://poke-pack.rip/api/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://poke-pack.rip' },
+    body: JSON.stringify({ password: 'hunter22', color: 'gold', birthYear: 1995, birthMonth: 5, agree: true, name: handle, handle }) }), env);
+  assert.equal(res.status, 201);
+  const sid = /pp_sid=([^;]+)/.exec(res.headers.get('set-cookie'))[1];
+  const id = db.prepare('SELECT id FROM users WHERE handle = ?').get(handle).id;
+  seedLevel(db, id, 20);
+  db.prepare('UPDATE profiles SET coins = 1000 WHERE user_id = ?').run(id);
+  return { sid, id };
+}
+const coinsOf = (id) => db.prepare('SELECT coins FROM profiles WHERE user_id = ?').get(id)?.coins;
+const qtyOf = (id, card) => db.prepare('SELECT qty, reverse_qty FROM cards WHERE user_id = ? AND card_id = ?').get(id, card) || { qty: 0, reverse_qty: 0 };
+
+// Old beta codes, made before the owner's message: one was used by a friend.
+await call('/api/casino/beta', 'GET'); // makes no tables (signed out), harmless
+const owner = await signup('polar');
+const friend = await signup('friendo');
+const other = await signup('someone');
+await call('/api/casino/beta', 'GET', null, friend.sid); // the beta tables
+db.prepare("INSERT INTO beta_codes (code, max_uses, uses, note, created_by, created_at) VALUES ('BETA-OLD111', 5, 1, 'friend', ?, ?)").run(owner.id, BETA_RESET_CUTOFF - 3_600_000);
+db.prepare("INSERT INTO beta_members (user_id, code, joined_at) VALUES (?, 'BETA-OLD111', ?)").run(friend.id, BETA_RESET_CUTOFF - 3_000_000);
+db.prepare('UPDATE users SET beta = 1 WHERE id = ?').run(friend.id);
+
+// ---- Who gets in ------------------------------------------------------------------------------
+eq((await call('/api/admin', 'GET')).status, 404, 'signed out: 404');
+eq((await call('/api/admin', 'GET', null, other.sid)).status, 404, 'another player: 404');
+eq((await call('/api/admin/promos', 'POST', { name: 'x' }, other.sid)).status, 404, 'another player cannot write');
+const me = await call('/api/me', 'GET', null, owner.sid);
+eq(me.body.user.owner, true, 'the owner is told so (for the link)');
+eq((await call('/api/me', 'GET', null, other.sid)).body.user.owner, undefined, 'nobody else is');
+const home = await call('/api/admin', 'GET', null, owner.sid);
+eq(home.status, 200, JSON.stringify(home.body));
+ok(home.body.stats.players >= 3, 'stats count players');
+eq((await call('/api/admin/beta/codes', 'POST', { count: 1 }, owner.sid, { origin: 'https://evil.example' })).status, 403, 'another site cannot post');
+eq((await call('/api/admin/beta/codes', 'POST', { count: 1 }, owner.sid, { origin: null })).status, 403, 'a post needs an origin');
+
+// ---- The beta reset ----------------------------------------------------------------------------
+const beta = await call('/api/admin/beta', 'GET', null, owner.sid);
+const old = beta.body.codes.find((c) => c.code === 'BETA-OLD111');
+eq(old.off, true, 'the old code is off');
+eq(beta.body.codes.filter((c) => !c.off && c.note === 'New set, 29 Nov').length, 5, 'five new codes');
+eq(db.prepare('SELECT beta FROM users WHERE id = ?').get(friend.id).beta, 1, 'the friend who joined keeps the beta');
+const tryOld = await call('/api/casino/beta/join', 'POST', { code: 'BETA-OLD111' }, other.sid);
+eq(tryOld.status, 400, 'the old code no longer joins');
+const fresh = beta.body.codes.find((c) => !c.off);
+eq((await call('/api/casino/beta/join', 'POST', { code: fresh.code }, other.sid)).status, 200, 'a new code works');
+ok(db.prepare("SELECT COUNT(*) AS n FROM admin_audit WHERE action = 'beta.reset'").get().n === 1, 'the reset is in the audit log once');
+await call('/api/admin/beta', 'GET', null, owner.sid);
+ok(db.prepare("SELECT COUNT(*) AS n FROM admin_audit WHERE action = 'beta.reset'").get().n === 1, 'and only once');
+const removed = await call('/api/admin/beta/members/remove', 'POST', { handle: '@someone' }, owner.sid);
+eq(removed.status, 200);
+eq(db.prepare('SELECT beta FROM users WHERE id = ?').get(other.id).beta, 0, 'the owner can take the beta away');
+
+// ---- Promo codes --------------------------------------------------------------------------------
+const sleeve = Object.keys(JSON.parse(readFileSync(new URL('../data/gear.json', import.meta.url), 'utf8')).sleeves)[0];
+const rewards = {
+  coins: 250, xp: 400, cards: [{ id: 'me5-87', qty: 2 }, { id: 'me5-1', qty: 1, reverse: true }], packs: [{ set: 'me5', qty: 2 }],
+  sealed: [{ set: 'me5', product: 'boosterBundle', qty: 1 }], gear: [{ kind: 'sleeve', id: sleeve }], editions: ['aurora'], beta: true,
+};
+eq((await call('/api/admin/promos', 'POST', { name: 'Bad', rewards: { cards: [{ id: 'nope-1' }] } }, owner.sid)).status, 400, 'an unknown card is refused');
+eq((await call('/api/admin/promos', 'POST', { name: 'Empty', rewards: {} }, owner.sid)).status, 400, 'an empty prize is refused');
+const made = await call('/api/admin/promos', 'POST', { name: 'Launch ad', kind: 'shared', code: 'launch day', maxUses: 2, rewards }, owner.sid);
+eq(made.status, 200, JSON.stringify(made.body));
+eq(made.body.made.codes, ['LAUNCH-DAY']);
+eq((await call('/api/admin/promos', 'POST', { name: 'Dupe', code: 'LAUNCH-DAY', rewards: { coins: 1 } }, owner.sid)).status, 409, 'a typed code must be free');
+
+eq((await call('/api/redeem', 'POST', { code: 'launch-day' })).status, 401, 'sign in first');
+const c0 = coinsOf(other.id);
+const r1 = await call('/api/redeem', 'POST', { code: ' launch day ' }, other.sid);
+eq(r1.status, 200, JSON.stringify(r1.body));
+eq(coinsOf(other.id), c0 + 250, 'coins land');
+eq(qtyOf(other.id, 'me5-87').qty, 2, 'cards land');
+eq(qtyOf(other.id, 'me5-1').reverse_qty, 1, 'a reverse lands as a reverse');
+eq(r1.body.packs.length, 2, 'two packs opened');
+ok(r1.body.packs.every((p) => p.cards.length > 0), 'with cards in them');
+eq(db.prepare("SELECT COUNT(*) AS n FROM pack_log WHERE user_id = ? AND cost = 0").get(other.id).n, 2, 'free packs in the log at cost 0');
+eq(db.prepare("SELECT qty FROM sealed_vault WHERE user_id = ? AND product_id = 'boosterBundle'").get(other.id)?.qty, 1, 'sealed lands in the vault');
+eq(db.prepare('SELECT qty FROM user_gear WHERE user_id = ? AND item_id = ?').get(other.id, sleeve)?.qty, 1, 'the sleeve lands');
+ok(db.prepare("SELECT 1 FROM binder_editions WHERE user_id = ? AND edition_id = 'aurora'").get(other.id), 'the edition lands');
+eq(db.prepare('SELECT beta FROM users WHERE id = ?').get(other.id).beta, 1, 'the beta lands');
+eq(db.prepare("SELECT value FROM player_stats WHERE user_id = ? AND key = 'xpGift'").get(other.id)?.value, 400, 'the XP lands');
+ok(r1.body.save.xp.parts.find((p) => p.id === 'gifts').xp === 400, 'and counts in the level');
+
+const r2 = await call('/api/redeem', 'POST', { code: 'LAUNCH-DAY' }, other.sid);
+eq(r2.status, 409, 'once per account');
+eq(coinsOf(other.id), c0 + 250, 'no second payment');
+const r3 = await call('/api/redeem', 'POST', { code: 'LAUNCH-DAY' }, friend.sid);
+eq(r3.status, 200, 'a second player');
+const late = await signup('latecomer');
+eq((await call('/api/redeem', 'POST', { code: 'LAUNCH-DAY' }, late.sid)).status, 410, 'max uses 2: the third is refused');
+
+// Two taps at once pay once.
+const once = await call('/api/admin/promos', 'POST', { name: 'One shot', code: 'ONESHOT', maxUses: 1, rewards: { coins: 100 } }, owner.sid);
+const lc = coinsOf(late.id);
+const both = await Promise.all([call('/api/redeem', 'POST', { code: 'ONESHOT' }, late.sid), call('/api/redeem', 'POST', { code: 'ONESHOT' }, late.sid)]);
+eq(both.filter((r) => r.status === 200).length, 1, 'one of two racing taps wins');
+eq(coinsOf(late.id), lc + 100, 'paid once');
+
+// Unique codes: many at once, one use each, and one per account across the batch.
+const bulk = await call('/api/admin/promos', 'POST', { name: 'Stream giveaway', kind: 'unique', count: 25, prefix: 'tw', rewards: { coins: 10 } }, owner.sid);
+eq(bulk.body.made.codes.length, 25, '25 codes');
+ok(bulk.body.made.codes.every((c) => /^TW-[A-Z2-9]{10}$/.test(c)), 'with the prefix');
+eq(new Set(bulk.body.made.codes).size, 25, 'all different');
+const [u1, u2] = bulk.body.made.codes;
+eq((await call('/api/redeem', 'POST', { code: u1 }, friend.sid)).status, 200);
+eq((await call('/api/redeem', 'POST', { code: u1 }, late.sid)).status, 410, 'a unique code works once');
+eq((await call('/api/redeem', 'POST', { code: u2 }, friend.sid)).status, 409, 'one per account across the batch');
+
+// Off, scheduled, expired.
+const id = made.body.made.id;
+await call(`/api/admin/promos/${bulk.body.made.id}`, 'POST', { enabled: false }, owner.sid);
+const off = await call('/api/redeem', 'POST', { code: u2 }, late.sid);
+eq(off.status, 400, 'a promo switched off'); ok(/isn't on/.test(off.body.error));
+await call(`/api/admin/promos/${bulk.body.made.id}`, 'POST', { enabled: true, startsAt: Date.now() + 3_600_000 }, owner.sid);
+ok(/isn't live yet/.test((await call('/api/redeem', 'POST', { code: u2 }, late.sid)).body.error), 'scheduled');
+await call(`/api/admin/promos/${bulk.body.made.id}`, 'POST', { startsAt: null, endsAt: Date.now() - 1000 }, owner.sid);
+ok(/expired/.test((await call('/api/redeem', 'POST', { code: u2 }, late.sid)).body.error), 'expired');
+await call(`/api/admin/promos/${bulk.body.made.id}`, 'POST', { endsAt: null }, owner.sid);
+await call('/api/admin/promos/codes/off', 'POST', { code: u2 }, owner.sid);
+ok(/doesn't work/.test((await call('/api/redeem', 'POST', { code: u2 }, late.sid)).body.error), 'one code turned off');
+
+// Detail: codes, log, stats; the audit log has every change.
+const detail = await call(`/api/admin/promos/${id}`, 'GET', null, owner.sid);
+eq(detail.body.stats.redeemed, 2);
+eq(detail.body.log.length, 2);
+eq(detail.body.promo.state, 'used up');
+const list = await call('/api/admin/promos', 'GET', null, owner.sid);
+ok(list.body.promos.length >= 3 && list.body.promos.find((p) => p.id === id).code === 'LAUNCH-DAY', 'the list shows the shared code');
+const audit = await call('/api/admin/audit', 'GET', null, owner.sid);
+ok(audit.body.log.some((r) => r.action === 'promo.create') && audit.body.log.some((r) => r.action === 'promo.update') && audit.body.log.some((r) => r.action === 'promo.code.off'), 'audited');
+eq((await call('/api/admin/redemptions', 'GET', null, owner.sid)).body.log.length >= 4, true);
+
+// Wrong guesses are limited.
+const guesser = await signup('guesser');
+for (let i = 0; i < 8; i++) await call('/api/redeem', 'POST', { code: `WRONG-${i}` }, guesser.sid, { ip: '9.9.9.9' });
+const locked = await call('/api/redeem', 'POST', { code: 'ONESHOT' }, guesser.sid, { ip: '9.9.9.9' });
+eq(locked.status, 429, 'eight wrong codes lock the account out for a while');
+
+// ---- Test mode: the owner's test account redeems on itself and never spends a use ------------------
+await call('/api/test-mode', 'POST', { enabled: true }, owner.sid);
+const shadow = db.prepare('SELECT shadow_id FROM test_mode WHERE owner_id = ?').get(owner.id).shadow_id;
+const tOnce = await call('/api/admin/promos', 'POST', { name: 'Test me', code: 'TESTME', maxUses: 1, rewards: { coins: 77 } }, owner.sid);
+eq(tOnce.status, 200, 'the panel works with test mode on (it acts as the real owner)');
+const ownerCoins = coinsOf(owner.id);
+const shadowCoins = coinsOf(shadow);
+const tr = await call('/api/redeem', 'POST', { code: 'TESTME' }, owner.sid);
+eq(tr.status, 200, JSON.stringify(tr.body));
+eq(coinsOf(shadow), shadowCoins + 77, 'the test account gets it');
+eq(coinsOf(owner.id), ownerCoins, 'the real account does not');
+eq(db.prepare("SELECT uses FROM promo_codes WHERE code = 'TESTME'").get().uses, 0, 'no use spent');
+eq((await call('/api/redeem', 'POST', { code: 'TESTME' }, late.sid)).status, 200, 'so a real player can still have the one-time code');
+await call('/api/test-mode', 'POST', { enabled: false }, owner.sid);
+
+// ---- Drop 2: players, give or take, sanctions, site switches, casino watch --------------------------------------
+const ply = await signup('playerone');
+const found = await call('/api/admin/players?q=player', 'GET', null, owner.sid);
+ok(found.body.players.some((p) => p.handle === 'playerone'), 'player search by handle start');
+eq((await call('/api/admin/players?q=x', 'GET', null, ply.sid)).status, 404, 'not for players');
+const pd = await call('/api/admin/players/playerone', 'GET', null, owner.sid);
+eq(pd.status, 200);
+eq(pd.body.player.coins, 1000);
+eq((await call('/api/admin/players/nobodyhere', 'GET', null, owner.sid)).status, 404, 'unknown handle');
+
+eq((await call('/api/admin/players/playerone/adjust', 'POST', { coins: 50 }, owner.sid)).status, 400, 'a reason is required');
+const give = await call('/api/admin/players/playerone/adjust', 'POST', { coins: 250, cards: [{ id: 'me5-87', qty: 3 }], reason: 'giveaway winner' }, owner.sid);
+eq(give.status, 200, JSON.stringify(give.body));
+eq(coinsOf(ply.id), 1250, 'coins given');
+eq(qtyOf(ply.id, 'me5-87').qty, 3, 'cards given');
+const take = await call('/api/admin/players/playerone/adjust', 'POST', { coins: -5000, cards: [{ id: 'me5-87', qty: -2 }], reason: 'undo a bug payout' }, owner.sid);
+eq(take.status, 200, JSON.stringify(take.body));
+eq(coinsOf(ply.id), 0, 'a take never goes below zero');
+eq(qtyOf(ply.id, 'me5-87').qty, 1, 'cards taken');
+eq((await call('/api/admin/players/playerone/adjust', 'POST', { cards: [{ id: 'me5-87', qty: -5 }], reason: 'too many' }, owner.sid)).status, 400, "can't take more than they have");
+eq(qtyOf(ply.id, 'me5-87').qty, 1, 'nothing changed on a refused take');
+const hist = await call('/api/admin/players/playerone', 'GET', null, owner.sid);
+eq(hist.body.history.filter((h) => h.action === 'player.adjust').length, 2, 'both changes in their history');
+
+// Mute: chat refuses; lift: chat works again.
+const mute = await call('/api/admin/players/playerone/sanction', 'POST', { kind: 'mute', minutes: 60, reason: 'spam' }, owner.sid);
+eq(mute.status, 200, JSON.stringify(mute.body));
+eq(mute.body.sanctions[0].kind, 'mute');
+const muted = await call('/api/chat', 'POST', { body: 'hello' }, ply.sid);
+eq(muted.status, 403, 'a muted player cannot chat');
+ok(/muted/.test(muted.body.error) && /spam/.test(muted.body.error), 'and is told why');
+ok((await call('/api/chat', 'POST', { body: 'hello there' }, other.sid)).status !== 403, 'someone else still can');
+await call('/api/admin/players/playerone/lift', 'POST', { kind: 'mute' }, owner.sid);
+ok((await call('/api/chat', 'POST', { body: 'back again' }, ply.sid)).status !== 403, 'lifted');
+
+// Trade freeze.
+await call('/api/admin/players/playerone/sanction', 'POST', { kind: 'trade', minutes: '', reason: 'looking into a trade' }, owner.sid);
+const tf = await call('/api/trades', 'POST', { to: 'someone', give: [], take: [], giveCoins: 1 }, ply.sid);
+eq(tf.status, 403, 'a frozen player cannot trade');
+ok(/frozen/.test(tf.body.error), 'frozen message');
+await call('/api/admin/players/playerone/lift', 'POST', { kind: 'trade' }, owner.sid);
+
+// Ban: signed out at once, sign in refused with the reason, the owner can't ban themself.
+eq((await call('/api/admin/players/polar/sanction', 'POST', { kind: 'ban', reason: 'oops' }, owner.sid)).status, 400, 'no banning the owner');
+await call('/api/admin/players/playerone/sanction', 'POST', { kind: 'ban', minutes: 1440, reason: 'cheating' }, owner.sid);
+eq((await call('/api/me', 'GET', null, ply.sid)).status, 401, 'the ban signs them out');
+const si = await call('/api/auth/signin', 'POST', { handle: 'playerone', password: 'hunter22' });
+eq(si.status, 403, 'and they cannot sign in');
+ok(/suspended/.test(si.body.error) && /cheating/.test(si.body.error), 'they see why');
+await call('/api/admin/players/playerone/lift', 'POST', { kind: 'ban' }, owner.sid);
+eq((await call('/api/auth/signin', 'POST', { handle: 'playerone', password: 'hunter22' })).status, 200, 'lifted ban: sign in works');
+ok((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log.some((r) => r.action === 'player.ban' && r.target === '@playerone'), 'ban audited');
+
+// Site: banner, maintenance, paused features.
+eq((await call('/api/site')).body.banner, null, 'no banner yet');
+eq((await call('/api/admin/site/banner', 'POST', { text: 'Double XP weekend', tone: 'party', link: '/redeem', hours: 2 }, owner.sid)).status, 200);
+eq((await call('/api/site')).body.banner.text, 'Double XP weekend', 'banner served to everyone');
+eq((await call('/api/admin/site/banner', 'POST', { text: 'Bad link', link: 'javascript:alert(1)' }, owner.sid)).status, 400, 'only site or https links');
+await call('/api/admin/site/banner', 'POST', { clear: true }, owner.sid);
+eq((await call('/api/site')).body.banner, null, 'banner taken down');
+
+await call('/api/admin/site/paused', 'POST', { key: 'chat', paused: true }, owner.sid);
+const pausedChat = await call('/api/chat', 'POST', { body: 'hi' }, other.sid);
+eq(pausedChat.status, 503, 'a paused feature refuses players');
+ok((await call('/api/chat', 'POST', { body: 'owner hi' }, owner.sid)).status !== 503, 'but not the owner');
+eq((await call('/api/site')).body.paused, ['chat']);
+await call('/api/admin/site/paused', 'POST', { key: 'chat', paused: false }, owner.sid);
+ok((await call('/api/chat', 'POST', { body: 'hi again' }, other.sid)).status !== 503, 'resumed');
+
+await call('/api/admin/site/maintenance', 'POST', { on: true, message: 'Back in 10 minutes.' }, owner.sid);
+const mt = await call('/api/chat', 'POST', { body: 'hi' }, other.sid);
+eq(mt.status, 503, 'maintenance refuses writes');
+eq(mt.body.error, 'Back in 10 minutes.', 'with the message');
+eq((await call('/api/me', 'GET', null, other.sid)).status, 200, 'reads still work');
+eq((await call('/api/auth/signin', 'POST', { handle: 'someone', password: 'hunter22' })).status, 200, 'signing in still works');
+eq((await call('/api/admin/site/maintenance', 'POST', { on: false }, owner.sid)).status, 200, 'the owner can always turn it off');
+ok((await call('/api/chat', 'POST', { body: 'hi after' }, other.sid)).status !== 503, 'maintenance off');
+
+// Casino watch: the house's result and a pair of players flipping each other again and again.
+// Settled flips written straight in (the casino's own triggers only allow its own settle path; this is a test database).
+for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'coinflips'").all()) db.exec(`DROP TRIGGER "${name}"`);
+const flip = db.prepare(`INSERT INTO coinflips (id, host_id, request_id, status, bot, host_stake, host_value, guest_id, guest_stake, guest_value, winner, created_at, expires_at, flipped_at)
+  VALUES (?, ?, ?, 'done', ?, '[]', ?, ?, '[]', ?, ?, ?, ?, ?)`);
+const nowT = Date.now();
+flip.run('b1', other.id, 'r1', 1, 1000, 'house', 900, 'guest', nowT, nowT, nowT); // house wins 1000
+flip.run('b2', other.id, 'r2', 1, 2000, 'house', 1800, 'host', nowT, nowT, nowT); // house pays 1800
+for (let i = 0; i < 7; i++) flip.run(`p${i}`, friend.id, `rp${i}`, 0, 20000, guesser.id, 20000, 'guest', nowT, nowT, nowT); // guesser wins every time
+const cw = await call('/api/admin/casino?days=7', 'GET', null, owner.sid);
+eq(cw.status, 200, JSON.stringify(cw.body));
+ok(cw.body.games.length === 6, 'six games');
+const botRow = cw.body.games.find((g) => g.key === 'flip-bot');
+eq([botRow.plays, botRow.house], [2, -800], 'house result against the bot');
+eq(cw.body.winners[0], { handle: 'someone', net: 800, plays: 2 }, 'biggest winner');
+const pair = cw.body.pairs[0];
+ok(pair && pair.flips === 7 && pair.flagged, 'the farming pair is flagged');
+eq(Math.abs(pair.toA), 140000);
+ok((pair.toA > 0 ? pair.a : pair.b) === 'guesser', 'value ran to the guesser');
+
+console.log(`admin + promos ok (${checks} checks)`);

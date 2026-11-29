@@ -130,7 +130,7 @@
 
 /* The messenger: a white box with the trainer at the top, speech lines, and the field. */
 #view-social .dm-pane {
-  position: sticky; top: 16px; display: flex; flex-direction: column; min-width: 0; height: min(72vh, 640px); min-height: 460px; max-height: none;
+  position: sticky; top: 84px; display: flex; flex-direction: column; min-width: 0; height: min(72vh, 640px); min-height: 460px; max-height: none;
   overflow: hidden; border: var(--line-w) solid var(--k); border-radius: var(--r); background: var(--box);
 }
 #view-social .social-grid:not(.has-thread) .dm-pane { border-style: dashed; border-color: var(--rule-2); background: var(--box); }

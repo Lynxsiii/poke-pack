@@ -12,7 +12,7 @@ import { tinPicks } from '../js/fair.js';
 
 /* BETA TESTING (/api/casino/beta/...): invite codes, the tester flag, and the games against the house.
 
-   Joining: Noah (BETA_ADMINS, or the Worker var BETA_ADMINS) makes codes; a player enters one once and becomes a beta tester
+   Joining: Noah makes codes in the admin panel (worker/admin.js); a player enters one once and becomes a beta tester
    (users.beta = 1). Testers get the beta badge, the Beta Tester frame and the games below. Only code holders can play (Noah, 2026-11-26: "games be locked to code holders"); the owner is let in automatically.
 
    Every game is play coins only. The coins move in one D1 batch with the game row: the stake comes off only when the wallet
@@ -81,14 +81,7 @@ async function mayPlay(env, helpers, user) {
 }
 
 // ---- Codes ---------------------------------------------------------------------------------
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const makeCode = () => `BETA-${Array.from({ length: 6 }, () => CODE_CHARS[randInt(CODE_CHARS.length)]).join('')}`;
 export const cleanCode = (raw) => String(raw || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
-
-async function listCodes(env) {
-  const rows = (await env.DB.prepare('SELECT code, max_uses, uses, note, created_at, revoked FROM beta_codes ORDER BY created_at DESC LIMIT 200').all()).results || [];
-  return rows.map((r) => ({ code: r.code, maxUses: r.max_uses, uses: r.uses, note: r.note || '', createdAt: r.created_at, revoked: Boolean(r.revoked) }));
-}
 
 // ---- Money ---------------------------------------------------------------------------------
 const takeStake = (env, cents, userId) =>
@@ -393,7 +386,7 @@ export async function handleBeta(path, method, request, env, helpers) {
     if (part === 'grass') error('Tall Grass has been taken down.', 410);
     if (!part) {
       if (method !== 'GET') error('Not found.', 404);
-      return helpers.json({ member: isMember(user), admin, codes: admin ? await listCodes(env) : null, rules: BETA_RULES, serverNow: Date.now() });
+      return helpers.json({ member: isMember(user), admin, rules: BETA_RULES, serverNow: Date.now() });
     }
     if (part === 'join' && method === 'POST' && !action) {
       if (isMember(user)) return helpers.json({ member: true, already: true });
@@ -412,30 +405,8 @@ export async function handleBeta(path, method, request, env, helpers) {
       }
       return helpers.json({ member: true, joined: true });
     }
-    if (part === 'codes') {
-      if (!admin) error('Only the site owner makes codes.', 403);
-      if (method === 'GET' && !action) return helpers.json({ codes: await listCodes(env) });
-      if (method === 'POST' && !action) {
-        const count = Math.trunc(Number(body.count ?? 1));
-        const uses = Math.trunc(Number(body.uses ?? 1));
-        if (!(count >= 1 && count <= 20)) error('Make 1 to 20 codes at a time.');
-        if (!(uses >= 1 && uses <= 500)) error('Each code works 1 to 500 times.');
-        const note = String(body.note || '').trim().slice(0, 60);
-        const now = Date.now();
-        const made = [];
-        for (let i = 0; i < count; i++) {
-          const code = makeCode();
-          const r = await env.DB.prepare('INSERT OR IGNORE INTO beta_codes (code, max_uses, note, created_by, created_at) VALUES (?, ?, ?, ?, ?)').bind(code, uses, note, user.id, now).run();
-          if (r?.meta?.changes) made.push(code);
-        }
-        return helpers.json({ made, codes: await listCodes(env) });
-      }
-      if (method === 'POST' && action === 'revoke') {
-        await env.DB.prepare('UPDATE beta_codes SET revoked = 1 WHERE code = ?').bind(cleanCode(body.code)).run();
-        return helpers.json({ codes: await listCodes(env) });
-      }
-      error('Not found.', 404);
-    }
+    // Invite codes moved to the owner's admin panel (worker/admin.js, /api/admin/beta).
+    if (part === 'codes') error('Not found.', 404);
     const game = GAMES[part];
     if (!game) error('Not found.', 404);
     if (!isMember(user)) return helpers.json({ error: 'Beta games are for beta testers. Enter an invite code first.', needBeta: true }, 403);

@@ -1,6 +1,6 @@
 /* BETA TESTING: the casino's invite-only games (worker/beta.js settles every one).
 
-   /casino/beta     join with an invite code, the perks, the games; the owner makes codes here
+   /casino/beta     join with an invite code, the perks, the games (the owner makes codes in the admin panel, js/admin-page.js)
    /casino/tins     Mystery Tins: a themed tin, one card out
 
    The page only asks and shows. Every stake, roll and payout is the Worker's. */
@@ -90,31 +90,6 @@ function homePage(ctx, root) {
     const tiles = () => `<ul class="hub-games bz-games" aria-label="Beta games">${BETA_GAMES.map((g) => `<li class="hub-tile" data-game="${g.key}">
       <a class="hub-game" href="${g.href}" data-bt-link><span class="hub-game-art" aria-hidden="true"><span class="hub-game-obj bz-art">${ART[g.key]}</span></span>
       <span class="hub-game-copy"><b>${esc(g.title)}</b><span>${esc(g.line)}</span></span><i class="hub-game-go" aria-hidden="true"></i></a></li>`).join("")}</ul>`;
-    const codeRow = (c) => `<div class="rt-row bz-code-row${c.revoked ? " is-off" : ""}"><span class="rt-row-lab">${c.uses}/${c.maxUses}</span>
-      <span class="rt-row-name"><code>${esc(c.code)}</code><small>${c.revoked ? "Turned off" : c.uses >= c.maxUses ? "Used up" : `${c.maxUses - c.uses} left`}${c.note ? `, ${esc(c.note)}` : ""}</small></span>
-      <span class="rt-row-val">${c.revoked ? "" : `<button type="button" class="ghost sm" data-copy="${esc(c.code)}">Copy</button><button type="button" class="ghost sm" data-revoke="${esc(c.code)}">Turn off</button>`}</span></div>`;
-    const admin = () => data?.admin ? `<section class="rt-box bz-box bz-admin" aria-labelledby="bz-codes"><h2 class="cs-h" id="bz-codes">Invite codes</h2>
-      <p class="bz-note">Only you see this. Make a code, send it to someone, and they type it here to join. Only code holders can play; your account is always in.</p>
-      <form class="bz-make" data-make>
-        <label class="bz-field"><span>Codes</span><input class="bz-input" name="count" type="number" min="1" max="20" value="1" /></label>
-        <label class="bz-field"><span>Uses each</span><input class="bz-input" name="uses" type="number" min="1" max="500" value="1" /></label>
-        <label class="bz-field bz-wide"><span>Note</span><input class="bz-input" name="note" maxlength="60" placeholder="Who it's for" /></label>
-        <button class="solid" type="submit">Make codes</button></form>
-      <div class="bz-codes">${(data.codes || []).length ? data.codes.map(codeRow).join("") : `<p class="bz-note">No codes yet.</p>`}</div></section>` : "";
-    // Test mode (worker/test-mode.js): the owner's forced results, on a separate test account. Only the owner gets an answer.
-    let tm = null;
-    const opt = (list, labels, cur) => list.map((v) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(labels[v] || v)}</option>`).join("");
-    const testBox = () => tm ? `<section class="rt-box bz-box bz-admin" aria-labelledby="bz-test"><h2 class="cs-h" id="bz-test">Test mode</h2>
-      <p class="bz-note">Only you see this. When it's on you play on a separate test account that looks like yours, with test coins. Nothing you do there reaches your real account, Live rips, rankings, the Discord feed or other players. Trades, jackpots, battles, Rocket and flips against players are off while it's on.</p>
-      <form class="bz-make" data-test>
-        <label class="bz-field"><span>Test mode</span><select class="bz-input" name="enabled">${opt(["off", "on"], { off: "Off", on: "On" }, tm.enabled ? "on" : "off")}</select></label>
-        <label class="bz-field"><span>Casino</span><select class="bz-input" name="casino">${opt(tm.modes.casino, { fair: "Normal odds", win: "Always win", lose: "Always lose" }, tm.casino)}</select></label>
-        <label class="bz-field"><span>Packs</span><select class="bz-input" name="packs">${opt(tm.modes.packs, { fair: "Normal odds", lucky: "Lucky (best of 25)", huge: "Huge (best of 250)" }, tm.packs)}</select></label>
-        <button class="solid" type="submit">Save</button></form>
-      <form class="bz-make" data-test-reset>
-        <label class="bz-field"><span>Test coins</span><input class="bz-input" name="coins" type="number" min="0" max="1000000000" step="1" value="${esc(tm.defaultCoins)}" /></label>
-        <button class="ghost" type="submit">Start over</button>
-        <p class="bz-note bz-wide">${tm.coins == null ? "No test account yet. Saving with test mode on makes one." : `Test account balance: ${esc(num(tm.coins))} coins. Start over copies your real account again with this many test coins.`}</p></form></section>` : "";
     function paint() {
       const inside = data?.member;
       root.innerHTML = `<div class="cs-page bz-page bz-home">
@@ -127,48 +102,18 @@ function homePage(ctx, root) {
           <button class="solid rt-go" type="submit">Join the beta</button></form>
           <section class="rt-box bz-box"><h2 class="cs-h">What testers get</h2>${perks}
           <p class="bz-note">Games to try: ${BETA_GAMES.map((g) => esc(g.title)).join(", ")}. Free play with virtual coins, like the rest of the casino.</p></section>`}
-        ${data?.member && data?.admin ? "" : ""}${admin()}${testBox()}</div>`;
+        ${data?.admin ? `<p class="bz-note">Invite codes and test mode are in the <a class="tlink" href="/admin/beta">admin panel</a>.</p>` : ""}</div>`;
     }
     root.addEventListener("submit", async (e) => {
-      const test = e.target.closest("[data-test]");
-      const reset = e.target.closest("[data-test-reset]");
-      if (test || reset) {
-        e.preventDefault();
-        if (p.state.busy) return;
-        p.state.busy = true;
-        try {
-          const f = new FormData(test || reset);
-          const was = tm?.enabled;
-          tm = test
-            ? await post("/api/test-mode", { enabled: f.get("enabled") === "on", casino: f.get("casino"), packs: f.get("packs") })
-            : await post("/api/test-mode/reset", { coins: Number(f.get("coins")) });
-          // Switching accounts (or starting over while on) reloads, so every page reads the right save.
-          if (reset ? tm.enabled : tm.enabled !== was) return location.reload();
-          ctx.toast?.("Saved.");
-          paint();
-        } catch (err) {
-          p.fail(err);
-        } finally {
-          p.state.busy = false;
-        }
-        return;
-      }
       const join = e.target.closest("[data-join]");
-      const make = e.target.closest("[data-make]");
-      if (!join && !make) return;
+      if (!join) return;
       e.preventDefault();
       if (p.state.busy) return;
       p.state.busy = true;
       try {
-        if (join) {
-          await post("/api/casino/beta/join", { code: new FormData(join).get("code") });
-          ctx.toast?.("You're in. Welcome to the beta.");
-          ctx.refreshUser?.();
-        } else {
-          const f = new FormData(make);
-          const res = await post("/api/casino/beta/codes", { count: Number(f.get("count")), uses: Number(f.get("uses")), note: f.get("note") });
-          ctx.toast?.(`Made ${res.made.length} code${res.made.length === 1 ? "" : "s"}.`);
-        }
+        await post("/api/casino/beta/join", { code: new FormData(join).get("code") });
+        ctx.toast?.("You're in. Welcome to the beta.");
+        ctx.refreshUser?.();
         await load();
       } catch (err) {
         p.fail(err);
@@ -176,21 +121,9 @@ function homePage(ctx, root) {
         p.state.busy = false;
       }
     });
-    root.addEventListener("click", async (e) => {
-      const copy = e.target.closest("[data-copy]");
-      if (copy) {
-        try { await navigator.clipboard.writeText(copy.dataset.copy); ctx.toast?.("Copied."); } catch { ctx.toast?.(copy.dataset.copy); }
-        return;
-      }
-      const off = e.target.closest("[data-revoke]");
-      if (off) {
-        try { data.codes = (await post("/api/casino/beta/codes/revoke", { code: off.dataset.revoke })).codes; paint(); } catch (err) { p.fail(err); }
-      }
-    });
     async function load() {
       try {
         data = await api("/api/casino/beta");
-        tm = await api("/api/test-mode").catch(() => null);
         if (p.visible()) paint();
       } catch (err) {
         p.fail(err);

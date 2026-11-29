@@ -170,7 +170,9 @@ body[data-view="gear"]::after { display: none; }
 .gear-price.is-big .coin-i { width: 24px; height: 24px; }
 .gear-own { color: var(--k-2); font: 700 13.5px var(--font-h); white-space: nowrap; }
 .gear-own.is-quiet { color: var(--k-3); font-style: normal; font-weight: 600; }
-.gear-key.ghost.sm { flex: none; min-height: 34px; padding: 2px 12px 5px; font-size: 14px; }
+.gear-key.ghost.sm { flex: none; min-width: 88px; min-height: 34px; padding: 2px 12px 5px; font-size: 14px; }
+/* A phone's 138px tile: the key sizes to its word so it stays inside the tile. */
+@media (max-width: 720px) { .gear-key.ghost.sm { min-width: 0; padding-inline: 10px; } .gear-foot { padding-inline: 8px 6px; } }
 
 /* An empty list: a dashed place with a hollow ball. */
 .gear-empty { display: flex; align-items: center; gap: 14px; margin: 18px 0 0; padding: 22px 18px; }

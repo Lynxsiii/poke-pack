@@ -13,6 +13,50 @@
     ]
   },
   {
+    "id": "2026-11-29-layout-fixes",
+    "date": "2026-11-29",
+    "kind": "fix",
+    "title": "Four layout fixes on phones and computers",
+    "summary": "Buttons and cards that sat under something or got cut off now show in full.",
+    "items": [
+      "Messages on a big screen: the friend's name and Profile link at the top of a chat no longer hide under the menu bar.",
+      "A trainer's profile on a small iPhone: Message and Trade no longer overlap.",
+      "Sleeves & coins: the Equip key stays inside its tile on phones and computers.",
+      "Build & Battle boxes: the fourth promo card in the fan isn't cut off at the edge of the photo."
+    ]
+  },
+  {
+    "id": "2026-11-29-redeem-codes",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Redeem codes for coins, packs and more",
+    "summary": "Got a code from a video, a stream or the Discord? Type it at poke-pack.rip/redeem and the prize lands on your account straight away.",
+    "items": [
+      "Codes can hold coins, XP, cards, packs, sealed boxes and tins, sleeves, coins for the coin flip, binder editions or beta access.",
+      "Packs from a code are opened for you on the spot, and you see every card you pulled.",
+      "Each code works once per account. Some only work for a limited time or for the first few people, so be quick.",
+      "Find Redeem a code in the menu under More, or at the bottom of any page."
+    ],
+    "link": "/redeem",
+    "linkLabel": "Redeem a code"
+  },
+  {
+    "id": "2026-11-29-more-sounds",
+    "date": "2026-11-29",
+    "kind": "better",
+    "big": 1,
+    "title": "More sounds",
+    "summary": "Binders, grading, pack battles and achievements have their sounds now.",
+    "items": [
+      "Binders: the cover opening, page turns, and cards going in and out of pockets.",
+      "Grading: the slab shutting on your grade, with its own sound for a 10 and for a black label. Auto and bulk regrading too.",
+      "Pack battles: the start, and a win or a loss at the end.",
+      "Jackpot: each stake landing in the pot climbs a note, and the draw has a starting call.",
+      "Claiming achievements and locking in a master set."
+    ]
+  },
+  {
     "id": "2026-11-29-coin-jar",
     "date": "2026-11-29",
     "kind": "new",

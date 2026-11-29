@@ -46,7 +46,7 @@ import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from 
 import { createCardPicker } from "./card-picker.js?v=3";
 import { HIT_RARITIES, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
-import { sfx, configureSfx } from "./sfx.js?v=2";
+import { sfx, configureSfx } from "./sfx.js?v=3";
 import { createTear } from "./tear.js?v=2";
 import { initSocial, notifySignedIn, faceHtml, levelTag, sendChat, refreshLounge, currentFriends, paintLounge } from "./social.js?v=7";
 import { hubHeadHtml, socialTabFromPath, showEventsTab } from "./social-hub.js?v=4";
@@ -147,11 +147,11 @@ import { api, ApiError } from "./api.js";
 import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
-import { initBattles } from "./battles.js?v=13";
-import { initCasino } from "./casino.js?v=48";
+import { initBattles } from "./battles.js?v=14";
+import { initCasino } from "./casino.js?v=50";
 import { coinOf } from "./coin.js?v=9";
 // grading
-import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=26";
+import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=27";
 // trades
 import { initTrades, TRADES_ROUTE } from "./trades-page.js?v=10";
 import { coinTag } from "./battle-kit.js";
@@ -165,7 +165,7 @@ import { keptPack, keepPack, markPackSeen, dropPack } from "./first-rip.js?v=1";
 import { initVault } from "./vault-page.js?v=12";
 import { initBatchOpen } from "./batch-open.js?v=8";
 import { cartEligible } from "./orders-rules.js?v=1";
-import { initSearch } from "./search.js?v=9";
+import { initSearch, loadCardIndex } from "./search.js?v=9";
 import { initWishlist } from "./wishlist.js?v=4";
 import { initSecurity, securityTabHtml, resetSecurity, securityChanged, finishDiscordReturn, startTwoStep, inTwoStep, endTwoStep, twoStepAuthHtml, twoStepHandle } from "./account-security.js?v=1";
 import { createShareSheet, pullUrl } from "./share-pull.js?v=5";
@@ -180,6 +180,7 @@ import { renderNotesPage } from "./notes-page.js?v=4";
 import { initThisWeek } from "./this-week.js?v=1";
 import { initLiveRips } from "./live-rips.js?v=1";
 import { renderLegalPage, LEGAL_TITLES } from "./legal-page.js?v=9";
+import { initRedeem } from "./redeem-page.js?v=1";
 import { ageFieldsHtml, agreeRowHtml, readAgeFields, ageBlocked, blockAge, UNDERAGE_HTML, syncTermsSheet } from "./terms-sheet.js?v=1";
 
 const state = loadState();
@@ -500,6 +501,8 @@ const els = {
   viewSettings: document.getElementById("view-settings"),
   viewNotes: document.getElementById("view-notes"),
   viewLegal: document.getElementById("view-legal"),
+  viewRedeem: document.getElementById("view-redeem"),
+  viewAdmin: document.getElementById("view-admin"),
   homeKicker: document.getElementById("home-kicker"),
   homeBody: document.getElementById("home-body"),
   accountBody: document.getElementById("account-body"),
@@ -1197,6 +1200,8 @@ function renderHeader() {
     els.trainerChipHandle.textContent = `@${trainer.handle}`;
   }
   paintMeMenus(trainer);
+  // The owner's Admin link (worker/admin.js checks again on every call).
+  document.querySelectorAll("[data-owner-only]").forEach((el) => { el.hidden = !trainer?.owner; });
 }
 
 /** The menu under your name (computers) and the head of the phone menu: who you are, your level, your links. */
@@ -2885,6 +2890,7 @@ function binderGo(target) {
   const to = target < 0 ? -1 : binderViewOf(target);
   if (to === before) return;
   binderTurn = to > before ? 1 : -1;
+  sfx(before < 0 ? "binderOpen" : "pageTurn");
   binderOpen = to >= 0;
   if (binderOpen) binderSpread = to;
   binderHolding = null;
@@ -6191,6 +6197,8 @@ const VIEW_SECTIONS = {
   notes: "viewNotes",
   legal: "viewLegal",
   social: "viewSocial",
+  redeem: "viewRedeem",
+  admin: "viewAdmin",
 };
 
 const VIEW_PATHS = {
@@ -6215,6 +6223,8 @@ const VIEW_PATHS = {
   notes: "/notes",
   legal: "/legal",
   social: "/social",
+  redeem: "/redeem",
+  admin: "/admin",
 };
 
 const PATH_VIEWS = {
@@ -6279,6 +6289,8 @@ const VIEW_TITLES = {
   notes: "Patch notes | poke-pack.rip",
   legal: "Legal | poke-pack.rip",
   social: "Social | poke-pack.rip",
+  redeem: "Redeem a code | poke-pack.rip",
+  admin: "Admin | poke-pack.rip",
 };
 
 const VIEW_RENDER = {
@@ -6312,6 +6324,8 @@ const VIEW_RENDER = {
   notes: () => renderNotes(),
   legal: () => renderLegalPage(els.legalBody, legalDoc),
   social: () => renderSocial(),
+  redeem: () => redeemPage.show(redeemPath),
+  admin: () => showAdmin(),
 };
 
 function normalizePath(pathname) {
@@ -6349,6 +6363,16 @@ function viewFromPath(pathname) {
   if (path === "/account/security" || path === "/account/discord") {
     accountTab = "security";
     return "account";
+  }
+  // Promo codes: /redeem, and /redeem/<CODE> from an ad (js/redeem-page.js).
+  if (/^\/redeem(?:\/[A-Za-z0-9-]{3,40})?$/.test(path)) {
+    redeemPath = path;
+    return "redeem";
+  }
+  // The owner's admin panel (js/admin-page.js): /admin, /admin/<tab>, /admin/promos/<id>.
+  if (ADMIN_ROUTE.test(path)) {
+    adminPath = path;
+    return "admin";
   }
   const legal = path.match(/^\/(terms|privacy|legal)$/);
   if (legal) {
@@ -6433,6 +6457,8 @@ function pathForView(name) {
   if (name === "shop") return `/packs/${liveSet.id}`;
   if (name === "social") return socialTab === "rankings" ? "/rankings" : socialTab === "lounge" ? "/lounge" : socialTab === "events" ? "/events" : dmHandle ? `/social/${dmHandle}` : "/social";
   if (name === "legal") return `/${legalDoc}`;
+  if (name === "redeem") return redeemPath;
+  if (name === "admin") return adminPath;
   if (name === "binder") return binderPlace === "sets" ? "/binder/sets" : binderPlace === "book" ? `/binder/b/${binderAt || "main"}` : "/binder";
   return VIEW_PATHS[name] || "/home";
 }
@@ -6446,7 +6472,7 @@ const VIEW_AREA = {
   collection: "coll", vault: "coll", binder: "coll", grading: "coll", gear: "coll",
   casino: "casino", battles: "casino",
   social: "comm", rankings: "comm", trades: "comm",
-  account: "you", auth: "you", profile: "you", settings: "you", notes: "you",
+  account: "you", auth: "you", profile: "you", settings: "you", notes: "you", redeem: "you", admin: "you",
 };
 
 /** On a computer the header is a side menu, so its list of pages stays open. */
@@ -10812,6 +10838,7 @@ els.binderBody?.addEventListener("click", async (e) => {
     const id = pick.dataset.pick;
     if (placeInBinder(state, binderPicking, id, ownedReverse(id))) {
       binderMark = { i: binderPicking, kind: "in" };
+      sfx("cardPlace");
       binderPicking = null;
       await pushBinder();
       renderBinder();
@@ -10832,6 +10859,7 @@ els.binderBody?.addEventListener("click", async (e) => {
   if (out) {
     clearBinderSlot(state, Number(out.dataset.unpocket));
     binderMark = { i: Number(out.dataset.unpocket), kind: "out" };
+    sfx("cardLift");
     await pushBinder();
     // The last card out of a page on show: the profile hides an empty page, so
     // take it off the profile too rather than leave it holding one of the slots.
@@ -10862,6 +10890,7 @@ async function moveBinderCard(from, to) {
   saveState(state);
   binderHolding = null;
   binderMark = { i: to, kind: "in" };
+  sfx("cardPlace");
   await pushBinder();
   // A page on show that just lost its last card comes off the profile, as when a card is taken out.
   const page = Math.floor(from / BINDER_PAGE);
@@ -11392,6 +11421,111 @@ function showTcg() {
       if (view === "tcg") els.viewTcg.innerHTML = `<div class="tg-page"><p class="rt-empty tg-none">Couldn't load the game. Check your connection and try again.</p></div>`;
     });
 }
+
+/* The owner's banner and maintenance notice (set in /admin/site, served by GET /api/site, worker/site-state.js).
+   A closed banner stays closed on this device until a new one goes up; the maintenance notice can't be closed. */
+const SITE_NOTICE_SEEN = "pp-site-notice-closed";
+let siteNoticeAt = 0;
+async function loadSiteNotice(force = false) {
+  const box = document.getElementById("site-notice");
+  if (!box || (!force && Date.now() - siteNoticeAt < 60_000)) return;
+  siteNoticeAt = Date.now();
+  let site = null;
+  try {
+    const res = await fetch("/api/site", { credentials: "same-origin" });
+    if (res.ok) site = await res.json();
+  } catch { site = null; }
+  let closed = "";
+  try { closed = localStorage.getItem(SITE_NOTICE_SEEN) || ""; } catch { closed = ""; }
+  const maint = site?.maintenance?.on;
+  const b = site?.banner;
+  if (!maint && (!b || b.id === closed)) { box.hidden = true; box.innerHTML = ""; return; }
+  const safeLink = (l) => (/^\/[A-Za-z0-9/_\-?=&#.]*$/.test(l) || /^https:\/\/[^\s"'<>]+$/.test(l) ? l : "");
+  if (maint) {
+    box.className = "site-notice is-maint";
+    box.innerHTML = `<p>${esc(site.maintenance.message || "The site is down for a quick fix. Back soon.")}</p>`;
+  } else {
+    const link = safeLink(b.link || "");
+    box.className = `site-notice is-${b.tone === "warn" ? "warn" : b.tone === "party" ? "party" : "info"}`;
+    box.innerHTML = `<p>${esc(b.text)}${link ? ` <a href="${esc(link)}"${link.startsWith("http") ? ' target="_blank" rel="noopener"' : " data-site-notice-link"}>${esc(b.linkLabel || "Take a look")}</a>` : ""}</p>
+      <button type="button" aria-label="Close" data-site-notice-close>&times;</button>`;
+    box.dataset.id = b.id;
+  }
+  box.hidden = false;
+}
+document.getElementById("site-notice")?.addEventListener("click", (e) => {
+  const box = e.currentTarget;
+  if (e.target.closest("[data-site-notice-close]")) {
+    try { localStorage.setItem(SITE_NOTICE_SEEN, box.dataset.id || ""); } catch {}
+    box.hidden = true;
+    return;
+  }
+  const a = e.target.closest("[data-site-notice-link]");
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); navigateTo(a.getAttribute("href")); }
+});
+loadSiteNotice(true);
+setInterval(() => { if (!document.hidden) loadSiteNotice(); }, 5 * 60_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSiteNotice(); });
+
+/* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
+   the server answers only the owner anyway (worker/admin.js). */
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|site|beta|test|log))?$/;
+let adminPath = "/admin";
+let adminPage = null;
+let adminLoading = null;
+function showAdmin() {
+  if (adminPage) return adminPage.show(adminPath);
+  els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
+  adminLoading ||= Promise.all([import("./admin-page.js?v=2"), import("./search-rules.js?v=1")])
+    .then(([{ initAdmin }, rules]) => {
+      adminPage = initAdmin({
+        root: els.viewAdmin,
+        api,
+        esc,
+        toast,
+        isOwner: () => Boolean(cloudUser?.owner),
+        reload: () => location.reload(),
+        refreshSite: () => loadSiteNotice(true),
+        navigate: (path) => {
+          if (!ADMIN_ROUTE.test(path)) return navigateTo(path);
+          adminPath = path;
+          if (view !== "admin") return setView("admin");
+          if (normalizePath(location.pathname) !== path) history.pushState({ view: "admin" }, "", path);
+          window.scrollTo(0, 0);
+          adminPage.show(path);
+        },
+        loadCardIndex,
+        searchCards: rules.searchCards,
+      });
+      if (view === "admin") adminPage.show(adminPath);
+    })
+    .catch(() => {
+      adminLoading = null;
+      if (view === "admin") els.viewAdmin.innerHTML = `<div class="ad-page"><p class="rt-empty">Couldn't load the panel. Try again.</p></div>`;
+    });
+}
+
+/* poke-pack.rip/redeem: promo codes (js/redeem-page.js, worker/promos.js). */
+let redeemPath = "/redeem";
+const redeemPage = initRedeem({
+  root: els.viewRedeem,
+  api,
+  esc,
+  signedIn: () => Boolean(cloudUser),
+  signIn: () => openAuth("signin"),
+  applySave: (save) => {
+    if (!cloudUser || !save) return;
+    afterEconomy(save);
+    renderHeader();
+  },
+  cardFace: async (id, { reverse = false } = {}) => {
+    const set = setForCardId(id);
+    if (set) await loadSetData(set).catch(() => null);
+    const card = findCard(id);
+    return card ? tcgFace(reverse ? { ...card, reverse: true } : card, { small: true, stamp: false, lazy: true }) : "";
+  },
+  navigate: (path) => navigateTo(path),
+});
 
 const gearPage = initGear({
   root: els.viewGear,
