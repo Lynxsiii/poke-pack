@@ -25,11 +25,13 @@
      GET  /api/admin/catalog?set=<id>        a set's sealed products, the sleeves and coins, the binder editions (for the prize picker)
      GET  /api/admin/card?id=<id>            one card's name, for the prize picker
    Players, site switches and casino watch: worker/admin-players.js (routes listed there).
-   Mail, giveaways, reports, alts, Discord: worker/admin-mail.js (routes listed there). */
+   Mail, giveaways, reports, alts, Discord: worker/admin-mail.js (routes listed there).
+   Price checker and lock, rollbacks: worker/admin-tools.js (routes listed there). */
 import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
 import { sentMail, sendMail, listGiveaways, runGiveaway, listReports, setReport, openReportCount, findAlts, discordChannels, discordPost } from './admin-mail.js';
+import { priceCheck, lockPrice, unlockPrice, listLocks, tradePreview, rollbackTrade, packPreview, rollbackPack } from './admin-tools.js';
 import { searchPlayers, playerDetail, adjustPlayer, setSanction, liftSanction, siteView, setBanner, setMaintenance, setPaused, casinoWatch } from './admin-players.js';
 import { ensureBetaSchema, cleanCode, randInt } from './beta.js';
 import { loadGearCatalog } from './gear.js';
@@ -314,6 +316,32 @@ export async function handleAdmin(path, method, request, env, deps) {
       const done = await discordPost(env, body);
       await audit('discord.post', done.channel, { text: done.text.slice(0, 300) });
       return json({ ok: true, channels: discordChannels(env) });
+    }
+
+    // Prices and rollbacks (worker/admin-tools.js)
+    if (sub === 'price' && method === 'GET') return json(await priceCheck(env, request, url.searchParams.get('id'), deps));
+    if (sub === 'price/lock' && method === 'POST') {
+      const done = await lockPrice(env, request, user, body, deps);
+      await audit('price.lock', done.id, { name: done.name, coins: done.coins, before: done.before, reason: done.reason });
+      return json(await priceCheck(env, request, done.id, deps));
+    }
+    if (sub === 'price/unlock' && method === 'POST') {
+      const done = await unlockPrice(env, body);
+      await audit('price.unlock', done.id);
+      return json(await priceCheck(env, request, done.id, deps));
+    }
+    if (sub === 'locks' && method === 'GET') return json({ locks: await listLocks(env, request, deps) });
+    if (sub === 'rollback/trade' && method === 'GET') return json(await tradePreview(env, url.searchParams.get('id')));
+    if (sub === 'rollback/trade' && method === 'POST') {
+      const done = await rollbackTrade(env, user, body);
+      await audit('rollback.trade', done.id, { from: done.from, to: done.to, reason: done.reason });
+      return json(await tradePreview(env, done.id));
+    }
+    if (sub === 'rollback/pack' && method === 'GET') return json(await packPreview(env, url.searchParams.get('id')));
+    if (sub === 'rollback/pack' && method === 'POST') {
+      const done = await rollbackPack(env, user, body);
+      await audit('rollback.pack', `@${done.handle}`, { pack: done.id, set: done.set, refund: done.refund, reason: done.reason });
+      return json(await packPreview(env, done.id));
     }
 
     // Casino watch

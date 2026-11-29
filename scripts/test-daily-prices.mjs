@@ -224,6 +224,9 @@ assert.deepEqual(sealedRow, { boosterBox: 100, boosterPack: 5 });
 const productList = [{ id: "promoBox", price: 40 }, { id: "other", price: 12 }];
 assert.equal(overlayProducts(productList, rec), 1);
 assert.deepEqual(productList.map((p) => p.price), [55, 12]);
+// With no record for the set (or a lifted price lock), a card goes back to its baked price instead of keeping a stale one.
+assert.equal(overlayCards(cardList, undefined), 1);
+assert.deepEqual(cardList.map((c) => c.market), [1, 4, 3]);
 assert.equal(overlayCards(cardList, undefined), 0);
 assert.equal(overlaySealed({ _fetchedAt: "x" }, rec), 0);
 

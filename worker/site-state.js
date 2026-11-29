@@ -19,6 +19,11 @@ export const FEATURES = [
   { key: 'chat', name: 'Chat, DMs and comments', re: /^\/api\/(chat|lounge|dms)(\/|$)|^\/api\/u\/[^/]+\/comments$/ },
   { key: 'redeem', name: 'Promo codes', re: /^\/api\/redeem$/ },
   { key: 'signup', name: 'New sign-ups', re: /^\/api\/auth\/signup$/ },
+  // Bots: players can still play each other; only bringing a bot in is refused.
+  { key: 'bot-flip', bot: true, name: 'Coinflip bot', re: /^\/api\/casino\/coinflips\/bot$|^\/api\/casino\/coinflips\/[^/]+\/bot$/ },
+  { key: 'bot-jackpot', bot: true, name: 'Jackpot bots', re: /^\/api\/casino\/jackpots\/[^/]+\/bot$/ },
+  { key: 'bot-battle', bot: true, name: 'Pack battle bots', re: /^\/api\/battles\/[^/]+\/bot$/ },
+  { key: 'bot-tcg', bot: true, name: 'Card game bots', re: /^\/api\/tcg\/bot\/start$/ },
 ];
 const OPEN_IN_MAINTENANCE = /^\/api\/(auth\/(signin|signout|signin\/code)|admin(\/|$)|test-mode(\/|$)|site$)/;
 
