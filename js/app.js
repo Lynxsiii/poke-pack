@@ -11454,6 +11454,27 @@ function showTcg() {
    A closed banner stays closed on this device until a new one goes up; the maintenance notice can't be closed. */
 const SITE_NOTICE_SEEN = "pp-site-notice-closed";
 let siteNoticeAt = 0;
+/* Page errors go to the admin panel's error feed (worker/admin-insights.js): our own scripts only, each message once per
+   page load, at most five. */
+{
+  const sent = new Set();
+  const report = (message, stack, file) => {
+    if (sent.size >= 5 || !message || sent.has(message)) return;
+    if (file && !String(file).startsWith(location.origin)) return;
+    sent.add(message);
+    try {
+      fetch("/api/errors", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: String(message).slice(0, 300), stack: String(stack || "").slice(0, 1500), path: location.pathname }) }).catch(() => {});
+    } catch { /* never let reporting break the page */ }
+  };
+  window.addEventListener("error", (e) => { if (e.error || e.message) report(e.message || String(e.error), e.error?.stack, e.filename); });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason;
+    if (r && (r.status || r.name === "AbortError")) return; // an API answer the page already handles, or a cancelled fetch
+    report(r?.message || String(r), r?.stack, null);
+  });
+}
+
 /* Pull rates and pack sales the owner set in the admin panel (worker/admin-shop.js) come with /api/site: the same
    tables and sale list the Worker rips and charges with, so the odds pages and the prices shown match. */
 let shopSig = "";
@@ -11516,14 +11537,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 
 /* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
    the server answers only the owner anyway (worker/admin.js). */
-const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|shop|site|mail|reports|beta|test|log))?$/;
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|shop|site|mail|reports|beta|test|economy|errors|log))?$/;
 let adminPath = "/admin";
 let adminPage = null;
 let adminLoading = null;
 function showAdmin() {
   if (adminPage) return adminPage.show(adminPath);
   els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
-  adminLoading ||= Promise.all([import("./admin-page.js?v=5"), import("./search-rules.js?v=1")])
+  adminLoading ||= Promise.all([import("./admin-page.js?v=6"), import("./search-rules.js?v=1")])
     .then(([{ initAdmin }, rules]) => {
       adminPage = initAdmin({
         root: els.viewAdmin,

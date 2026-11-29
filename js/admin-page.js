@@ -13,6 +13,8 @@
      /admin/reports      players' reports about other players
      /admin/beta         beta invite codes and testers
      /admin/test         test mode (worker/test-mode.js)
+     /admin/economy      coins, packs and players day by day; the richest, the biggest spenders and the newest players
+     /admin/errors       server and page errors, grouped
      /admin/log          everything done in the panel
 
    initAdmin(deps) -> { show(path) }
@@ -31,6 +33,8 @@ const TABS = [
   ["reports", "Reports"],
   ["beta", "Beta"],
   ["test", "Test mode"],
+  ["economy", "Economy"],
+  ["errors", "Errors"],
   ["log", "Log"],
 ];
 const num = (n) => Number(n || 0).toLocaleString("en-US");
@@ -80,6 +84,11 @@ export function initAdmin(deps) {
   let odds = null;
   let oddsTry = null;
   let sales = null;
+  let econ = null;
+  let econDays = 60;
+  let top = null;
+  let errors = null;
+  let errOpen = "";
   const adjust = { cards: [] };
   let made = null;
   let busy = false;
@@ -114,7 +123,7 @@ export function initAdmin(deps) {
     }
     const body = tab === "promos" ? (promoId ? promoPage() : promosPage()) : tab === "players" ? (handle ? playerPage() : playersPage())
       : tab === "mail" ? mailPage() : tab === "reports" ? reportsPage()
-      : tab === "shop" ? shopPage() : tab === "prices" ? pricesPage() : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : overviewPage();
+      : tab === "shop" ? shopPage() : tab === "prices" ? pricesPage() : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : tab === "economy" ? economyPage() : tab === "errors" ? errorsPage() : overviewPage();
     root.innerHTML = `<div class="ad-page">
       <header class="ad-head"><h1 class="page-title">Admin</h1>${tabs()}</header>
       ${body}</div>`;
@@ -340,6 +349,79 @@ export function initAdmin(deps) {
     if (d.enabled) return d.enabled[0] === d.enabled[1] ? "" : d.enabled[1] ? "switched on" : "switched off";
     return "";
   }
+  // ---- Economy: one small chart per measure (never two scales on one chart), whales and newbies --------------------------
+  const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  function dayChart(id, title, rows, key, { bars = false, unit = "" } = {}) {
+    const pts = rows.map((r) => [r.day, r[key]]).filter(([, v]) => v != null);
+    if (pts.length < 2) return `<figure class="ad-chart" aria-labelledby="${id}"><figcaption class="ad-h3" id="${id}">${esc(title)}</figcaption>
+      <p class="ad-note">${pts.length ? `${num(pts[0][1])}${unit} on ${esc(shortDay(pts[0][0]))}. The line starts once there are two days.` : "Nothing recorded yet."}</p></figure>`;
+    const W = 600; const H = 150; const L = 4; const R = 4; const T = 10; const B = 22;
+    const max = Math.max(...pts.map(([, v]) => Number(v))) || 1;
+    const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / e) * e; })();
+    const step = (W - L - R) / (bars ? pts.length : pts.length - 1);
+    const y = (v) => T + (H - T - B) * (1 - Number(v) / nice);
+    const x = (i) => L + (bars ? step * i + step / 2 : step * i);
+    const last = pts.at(-1);
+    const marks = bars
+      ? pts.map(([d, v], i) => { const w = Math.max(1, step - 2); return `<g class="ad-hit"><rect x="${(x(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" fill="transparent"/>
+          <rect class="ad-bar" x="${(x(i) - w / 2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, H - B - y(v)).toFixed(1)}" rx="${Math.min(2, w / 2)}"/>
+          <title>${esc(shortDay(d))}: ${num(v)}${unit}</title></g>`; }).join("")
+      : `<path class="ad-line" d="${pts.map(([, v], i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("")}"/>
+         ${pts.map(([d, v], i) => `<g class="ad-hit"><rect x="${(x(i) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" fill="transparent"/>
+           <circle class="ad-dot${i === pts.length - 1 ? " is-last" : ""}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4"/><title>${esc(shortDay(d))}: ${num(v)}${unit}</title></g>`).join("")}`;
+    return `<figure class="ad-chart" aria-labelledby="${id}"><figcaption class="ad-h3" id="${id}">${esc(title)} <small>${num(last[1])}${unit} on ${esc(shortDay(last[0]))}</small></figcaption>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}, ${esc(shortDay(pts[0][0]))} to ${esc(shortDay(last[0]))}">
+        <line class="ad-grid-l" x1="${L}" x2="${W - R}" y1="${T}" y2="${T}"/><line class="ad-grid-l" x1="${L}" x2="${W - R}" y1="${(T + H - B) / 2}" y2="${(T + H - B) / 2}"/>
+        <line class="ad-axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>${marks}</svg>
+      <div class="ad-chart-scale" aria-hidden="true"><span>${esc(shortDay(pts[0][0]))}</span><span>top ${num(nice)}${unit}</span><span>${esc(shortDay(last[0]))}</span></div></figure>`;
+  }
+  function economyPage() {
+    if (!econ || !top) return skel();
+    const rows = econ.rows;
+    const seg = `<div class="ad-seg" role="radiogroup" aria-label="How far back">${[[14, "2 weeks"], [30, "30 days"], [60, "60 days"], [180, "6 months"]].map(([v, l]) =>
+      `<button type="button" class="rt-word${econDays === v ? " on" : ""}" role="radio" aria-checked="${econDays === v}" data-ad-econdays="${v}">${l}</button>`).join("")}</div>`;
+    const ago = (t) => { if (!t) return ""; const h = (Date.now() - t) / 3_600_000; return h < 1 ? "this hour" : h < 24 ? `${Math.floor(h)}h ago` : `${Math.floor(h / 24)}d ago`; };
+    const back = top.cameBack;
+    const people = (list, cols) => (list.length ? `<ul class="ad-rows">${list.map((p) => `<li class="rt-row">${cols(p)}</li>`).join("")}</ul>` : `<p class="ad-note">Nobody yet.</p>`);
+    const who = (p, sub) => `<span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(p.handle)}" data-ad-link>@${esc(p.handle)}</a><small>${sub}</small></span>`;
+    return `<section class="ad-sec" aria-labelledby="ad-ec-h"><div class="ad-sec-head"><h2 class="ad-h" id="ad-ec-h">The economy</h2>${seg}</div>
+        <p class="ad-note">Recorded every 10 minutes. Coins held and players active start on the day this went in; joins and packs go back further.</p>
+        <div class="ad-charts">
+          ${dayChart("ad-c1", "Coins held by players", rows, "coins")}
+          ${dayChart("ad-c2", "Packs ripped", rows, "packs", { bars: true })}
+          ${dayChart("ad-c3", "Coins spent on packs", rows, "packCoins", { bars: true })}
+          ${dayChart("ad-c4", "Players who played", rows, "active")}
+          ${dayChart("ad-c5", "New players", rows, "joined", { bars: true })}
+          ${dayChart("ad-c6", "Players in all", rows, "players")}
+        </div>
+        <details class="ad-table-wrap"><summary>Show the numbers</summary>
+          <table class="ad-table"><thead><tr><th>Day</th><th>Coins held</th><th>Packs</th><th>Pack coins</th><th>Played</th><th>New</th><th>Players</th></tr></thead>
+          <tbody>${rows.slice().reverse().map((r) => `<tr><td>${esc(r.day)}</td><td>${r.coins == null ? "" : num(r.coins)}</td><td>${num(r.packs)}</td><td>${num(r.packCoins)}</td><td>${r.active == null ? "" : num(r.active)}</td><td>${num(r.joined)}</td><td>${num(r.players)}</td></tr>`).join("")}</tbody></table></details></section>
+      <section class="ad-sec" aria-labelledby="ad-nb-h"><h2 class="ad-h" id="ad-nb-h">Newest players</h2>
+        <p class="ad-note">${back.joined ? `Of the ${num(back.joined)} who joined 1 to 8 days ago, <b>${num(back.back)}</b> (${Math.round((back.back / back.joined) * 100)}%) came back a day or more later.` : "Nobody joined 1 to 8 days ago."}</p>
+        ${people(top.fresh, (p) => `<span class="rt-row-lab">${esc(ago(p.joined))}</span>${who(p, `${num(p.packs)} packs, ${num(p.coins)} coins, last seen ${esc(ago(p.seen))}`)}`)}</section>
+      <section class="ad-sec" aria-labelledby="ad-wh-h"><h2 class="ad-h" id="ad-wh-h">Most coins</h2>
+        ${people(top.rich, (p) => `<span class="rt-row-lab">${num(p.coins)}</span>${who(p, `last seen ${esc(ago(p.seen))}`)}`)}</section>
+      <section class="ad-sec" aria-labelledby="ad-sp-h"><h2 class="ad-h" id="ad-sp-h">Biggest spenders, last 30 days</h2>
+        ${people(top.spenders, (p) => `<span class="rt-row-lab">${num(p.spent)}</span>${who(p, `${num(p.packs)} packs, last seen ${esc(ago(p.seen))}`)}`)}</section>`;
+  }
+
+  // ---- Errors ------------------------------------------------------------------------------------------------------
+  function errorsPage() {
+    if (!errors) return skel();
+    const list = errors.errors;
+    return `<section class="ad-sec" aria-labelledby="ad-er-h"><div class="ad-sec-head"><h2 class="ad-h" id="ad-er-h">Errors</h2>
+        ${list.length ? `<button class="ghost sm" type="button" data-ad-errclear="">Clear all</button>` : ""}</div>
+        <p class="ad-note">Server errors and errors on players' pages, grouped. ${num(errors.lastDay)} kinds in the last day.</p>
+        ${list.length ? `<ul class="ad-rows ad-errs">${list.map((r) => `<li class="rt-row ad-err${errOpen === r.key ? " is-open" : ""}">
+          <span class="rt-row-lab">${num(r.count)}x</span>
+          <span class="rt-row-name"><button class="ad-err-btn" type="button" data-ad-erropen="${esc(r.key)}" aria-expanded="${errOpen === r.key}">${esc(r.message)}</button>
+            <small>${r.source === "page" ? "Page" : "Server"}, ${esc(r.place)}, last ${esc(when(r.lastAt))}${r.count > 1 ? `, first ${esc(when(r.firstAt))}` : ""}</small>
+            ${errOpen === r.key && r.stack ? `<pre class="ad-stack">${esc(r.stack)}</pre>` : ""}</span>
+          <span class="rt-row-val"><button class="ghost sm" type="button" data-ad-errclear="${esc(r.key)}">Done</button></span></li>`).join("")}</ul>`
+          : `<p class="ad-note">No errors. Nice.</p>`}</section>`;
+  }
+
   function logPage() {
     if (!log) return skel();
     return `<section class="ad-sec" aria-labelledby="ad-log-h"><h2 class="ad-h" id="ad-log-h">Everything done here</h2>
@@ -689,6 +771,8 @@ export function initAdmin(deps) {
       } else if (tab === "prices") locks = (await api("/api/admin/locks")).locks;
       else if (tab === "reports") reports = (await api(`/api/admin/reports?status=${reportsStatus}`)).reports;
       else if (tab === "log") log = (await api("/api/admin/audit")).log;
+      else if (tab === "economy") [econ, top] = await Promise.all([api(`/api/admin/economy?days=${econDays}`), api("/api/admin/players-top")]);
+      else if (tab === "errors") errors = await api("/api/admin/errors");
     } catch (err) {
       if (err?.status === 404 && tab === "players" && handle) { player = null; fail(err); deps.navigate("/admin/players"); return; }
       if (err?.status === 404) { deps.isOwner = () => false; }
@@ -880,6 +964,25 @@ export function initAdmin(deps) {
     const pick = e.target.closest("[data-ad-pricepick]");
     if (pick) {
       try { price = await api(`/api/admin/price?id=${encodeURIComponent(pick.dataset.adPricepick)}`); priceHits = []; paint(); } catch (err) { fail(err); }
+      return;
+    }
+    const ed = e.target.closest("[data-ad-econdays]");
+    if (ed) {
+      econDays = Number(ed.dataset.adEcondays) || 60;
+      try { econ = await api(`/api/admin/economy?days=${econDays}`); } catch (err) { fail(err); }
+      paint();
+      return;
+    }
+    const eo = e.target.closest("[data-ad-erropen]");
+    if (eo) { errOpen = errOpen === eo.dataset.adErropen ? "" : eo.dataset.adErropen; paint(); return; }
+    const ec = e.target.closest("[data-ad-errclear]");
+    if (ec && !busy) {
+      const all = !ec.dataset.adErrclear;
+      if (all && ec.dataset.sure !== "1") { ec.dataset.sure = "1"; ec.textContent = "Sure? Clear all"; return; }
+      busy = true;
+      try { errors = await post("/api/admin/errors/clear", { key: ec.dataset.adErrclear || null }); } catch (err) { fail(err); }
+      busy = false;
+      paint();
       return;
     }
     if (e.target.closest("[data-ad-oddstry]") && !busy) {
@@ -1136,7 +1239,7 @@ export function initAdmin(deps) {
 
   return {
     show(path = "/admin") {
-      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|prices|shop|site|mail|reports|beta|test|log))?(?:\/([a-z0-9_]{1,18}))?$/);
+      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|prices|shop|site|mail|reports|beta|test|economy|errors|log))?(?:\/([a-z0-9_]{1,18}))?$/);
       tab = m?.[1] || "";
       promoId = tab === "promos" && /^[a-f0-9]{18}$/.test(m?.[2] || "") ? m[2] : "";
       const nextHandle = tab === "players" ? m?.[2] || "" : "";

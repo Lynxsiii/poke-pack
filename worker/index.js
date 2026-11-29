@@ -94,6 +94,7 @@ import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js
 import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
 import { publicSite, siteGate } from "./site-state.js";
 import { shopState } from "./admin-shop.js";
+import { recordEconomy, recordError, handlePageError } from "./admin-insights.js";
 import { handleMail } from "./admin-mail.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
 
@@ -189,7 +190,12 @@ export default {
       const message = isBinderLocked(err) ? LOCKED_MESSAGE : err?.message || "Server error.";
       const status = err.status && Number.isInteger(err.status) ? err.status
         : isBinderLocked(err) || /(active battles|open coin flips|open jackpots) before (deleting|resetting)/.test(message) ? 409 : 500;
-      if (status >= 500) console.error(err);
+      if (status >= 500) {
+        console.error(err);
+        // The admin panel's error feed (worker/admin-insights.js).
+        const noted = recordError(env, { source: "server", place: `${request.method} ${url.pathname}`, message: err?.message, stack: err?.stack });
+        if (ctx?.waitUntil) ctx.waitUntil(noted);
+      }
       return json({ error: status >= 500 ? "Server error." : message }, status);
     }
   },
@@ -204,6 +210,7 @@ export default {
     ctx.waitUntil(maintainCoinflips(env).catch(err => console.error('coinflip maintenance', err)));
     ctx.waitUntil(maintainTcg(env).catch(err => console.error('tcg maintenance', err)));
     ctx.waitUntil(flushFeed(env).catch(err => console.error('discord feed', err)));
+    ctx.waitUntil(recordEconomy(env).catch(err => console.error('economy record', err)));
     ctx.waitUntil(postNewPatchNotes(env).catch(err => console.error('discord patch notes', err)));
     ctx.waitUntil(maintainRankings(env, { findCatalogCard }).catch(err => console.error('rankings', err)));
     // Weekly events (worker/events.js): returns at once while js/events-rules.js EVENTS_MODE is "off".
@@ -264,6 +271,7 @@ export async function handleApi(request, env, url) {
   // The banner, maintenance mode and paused features the owner sets in the admin panel (worker/site-state.js).
   // Pull rates and pack sales from the admin panel (worker/admin-shop.js) go on the sets before anything rips or prices.
   const shop = await shopState(env);
+  if (path === "/api/errors" && method === "POST") return handlePageError(request, env, json);
   if (path === "/api/site" && method === "GET") return json({ ...(await publicSite(env)), odds: shop.odds, sales: shop.sales });
   const ownerAsking = async () => {
     const auth = await requireRealUser(request, env);
