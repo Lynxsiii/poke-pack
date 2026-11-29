@@ -24,10 +24,12 @@
      GET  /api/admin/redemptions             the last 100 redemptions
      GET  /api/admin/catalog?set=<id>        a set's sealed products, the sleeves and coins, the binder editions (for the prize picker)
      GET  /api/admin/card?id=<id>            one card's name, for the prize picker
-   Players, site switches and casino watch: worker/admin-players.js (routes listed there). */
+   Players, site switches and casino watch: worker/admin-players.js (routes listed there).
+   Mail, giveaways, reports, alts, Discord: worker/admin-mail.js (routes listed there). */
 import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
+import { sentMail, sendMail, listGiveaways, runGiveaway, listReports, setReport, openReportCount, findAlts, discordChannels, discordPost } from './admin-mail.js';
 import { searchPlayers, playerDetail, adjustPlayer, setSanction, liftSanction, siteView, setBanner, setMaintenance, setPaused, casinoWatch } from './admin-players.js';
 import { ensureBetaSchema, cleanCode, randInt } from './beta.js';
 import { loadGearCatalog } from './gear.js';
@@ -130,7 +132,7 @@ export async function liveStats(env) {
   const real = "COALESCE(tester, 0) = 0 AND id NOT LIKE 'tm\\_%' ESCAPE '\\'";
   const one = (sql, ...args) => env.DB.prepare(sql).bind(...args).first().catch(() => null);
   const since = await firstPackIdSince(env, now - DAY).catch(() => null);
-  const [players, joined1, joined7, active1h, active24, active7, online, coins, packs, redeemed, beta] = await Promise.all([
+  const [players, joined1, joined7, active1h, active24, active7, online, coins, packs, redeemed, beta, reports] = await Promise.all([
     one(`SELECT COUNT(*) AS n FROM users WHERE ${real}`),
     one(`SELECT COUNT(*) AS n FROM users WHERE ${real} AND created_at >= ?`, now - DAY),
     one(`SELECT COUNT(*) AS n FROM users WHERE ${real} AND created_at >= ?`, now - 7 * DAY),
@@ -144,6 +146,7 @@ export async function liveStats(env) {
       WHERE id >= ? AND user_id NOT LIKE 'tm\\_%' ESCAPE '\\'`, since),
     one('SELECT COUNT(*) AS n FROM promo_redemptions WHERE at >= ? AND test = 0', now - DAY),
     one('SELECT COUNT(*) AS n FROM users WHERE beta = 1'),
+    one("SELECT COUNT(*) AS n FROM player_reports WHERE status = 'open'"),
   ]);
   const n = (row, key = 'n') => Number(row?.[key] || 0);
   return {
@@ -151,7 +154,7 @@ export async function liveStats(env) {
     players: n(players), joinedToday: n(joined1), joinedWeek: n(joined7),
     activeHour: n(active1h), activeDay: n(active24), activeWeek: n(active7), online: n(online),
     coins: n(coins), avgCoins: n(coins, 'avg'),
-    packsDay: n(packs), packCoinsDay: n(packs, 'spent'), rippersDay: n(packs, 'rippers'),
+    packsDay: n(packs), packCoinsDay: n(packs, 'spent'), rippersDay: n(packs, 'rippers'), openReports: n(reports),
     redeemedDay: n(redeemed), betaMembers: n(beta),
   };
 }
@@ -283,6 +286,34 @@ export async function handleAdmin(path, method, request, env, deps) {
       const done = await setPaused(env, body);
       await audit(done.paused ? 'site.pause' : 'site.unpause', done.key);
       return json(await siteView(env));
+    }
+
+    // Mail, giveaways, reports, alts, Discord (worker/admin-mail.js)
+    if (sub === 'mail' && method === 'GET') return json({ mail: await sentMail(env) });
+    if (sub === 'mail' && method === 'POST') {
+      const done = await sendMail(env, request, user, body, deps);
+      await audit('mail.send', done.everyone ? 'everyone' : `@${done.to}`, { subject: done.subject, gift: done.gift });
+      return json({ done, mail: await sentMail(env) });
+    }
+    if (sub === 'giveaways' && method === 'GET') return json({ giveaways: await listGiveaways(env) });
+    if (sub === 'giveaways' && method === 'POST') {
+      const done = await runGiveaway(env, request, user, body, deps);
+      await audit('giveaway.run', done.name, { winners: done.winners, prize: done.prize, pool: done.pool });
+      return json({ done, giveaways: await listGiveaways(env) });
+    }
+    if (sub === 'reports' && method === 'GET') return json({ reports: await listReports(env, url.searchParams.get('status') || 'open'), open: await openReportCount(env) });
+    const rep = sub.match(/^reports\/([a-f0-9]{18})$/);
+    if (rep && method === 'POST') {
+      const done = await setReport(env, rep[1], body);
+      await audit(done.status === 'done' ? 'report.done' : 'report.reopen', `@${done.target}`, { outcome: done.outcome });
+      return json({ ok: true });
+    }
+    if (sub === 'alts' && method === 'GET') return json({ alts: await findAlts(env) });
+    if (sub === 'discord' && method === 'GET') return json({ channels: discordChannels(env) });
+    if (sub === 'discord' && method === 'POST') {
+      const done = await discordPost(env, body);
+      await audit('discord.post', done.channel, { text: done.text.slice(0, 300) });
+      return json({ ok: true, channels: discordChannels(env) });
     }
 
     // Casino watch

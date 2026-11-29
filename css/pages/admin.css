@@ -102,3 +102,14 @@ textarea.ad-input { height: auto; padding: 10px 12px; font: 600 15px/1.5 var(--f
 @media (max-width: 560px) {
   .ad-tabs { flex-wrap: wrap; }
 }
+
+/* Drop 3: mail, giveaways, reports, alts */
+.ad-text { min-height: 96px; resize: vertical; font: 500 15px/1.45 var(--font); }
+.ad-page > .ad-seg { margin: 0 0 16px; }
+.ad-quote { display: block; margin: 6px 0 2px; padding-left: 10px; border-left: 3px solid var(--rule); color: var(--k); font: 500 14px/1.4 var(--font); quotes: none; }
+.ad-outcome { width: 200px; min-width: 0; }
+@media (max-width: 560px) {
+  .ad-report { flex-wrap: wrap; }
+  .ad-report .rt-row-val { width: 100%; justify-content: stretch; }
+  .ad-outcome { flex: 1 1 auto; width: auto; }
+}

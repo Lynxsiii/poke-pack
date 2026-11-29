@@ -7,6 +7,8 @@
      /admin/players      find a player; /admin/players/<handle>: everything about them, give or take, ban, mute, freeze
      /admin/casino       the house's result per game, biggest winners, coinflip pairs to look at
      /admin/site         banner, maintenance mode, paused features
+     /admin/mail         message a player or everyone (with a gift), run a giveaway, post to Discord
+     /admin/reports      players' reports about other players
      /admin/beta         beta invite codes and testers
      /admin/test         test mode (worker/test-mode.js)
      /admin/log          everything done in the panel
@@ -21,6 +23,8 @@ const TABS = [
   ["players", "Players"],
   ["casino", "Casino"],
   ["site", "Site"],
+  ["mail", "Mail"],
+  ["reports", "Reports"],
   ["beta", "Beta"],
   ["test", "Test mode"],
   ["log", "Log"],
@@ -55,6 +59,14 @@ export function initAdmin(deps) {
   let casino = null;
   let casinoDays = 1;
   let site = null;
+  let mailBox = null;
+  let mailMode = "message";
+  let giveaways = null;
+  let channels = null;
+  let lastGiveaway = null;
+  let reports = null;
+  let reportsStatus = "open";
+  let alts = null;
   const adjust = { cards: [] };
   let made = null;
   let busy = false;
@@ -62,6 +74,17 @@ export function initAdmin(deps) {
   const draft = { kind: "typed", cards: [], packs: [], sealed: [], gear: [], editions: [] };
   let cardHits = [];
 
+  const rewardsFrom = (data) => ({
+    coins: Number(data.get("coins")) || 0,
+    xp: Number(data.get("xp")) || 0,
+    cards: draft.cards.map(({ id, qty, reverse }) => ({ id, qty, reverse })),
+    packs: draft.packs.map(({ set, qty }) => ({ set, qty })),
+    sealed: draft.sealed.map(({ set, product, qty }) => ({ set, product, qty })),
+    gear: draft.gear.map(({ kind, id, qty }) => ({ kind, id, qty })),
+    editions: data.getAll("edition"),
+    beta: data.get("beta") === "on",
+  });
+  const clearDraft = () => Object.assign(draft, { cards: [], packs: [], sealed: [], gear: [], editions: [] });
   const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
   const fail = (err) => deps.toast?.(err?.message || "That didn't work.");
 
@@ -77,6 +100,7 @@ export function initAdmin(deps) {
       return;
     }
     const body = tab === "promos" ? (promoId ? promoPage() : promosPage()) : tab === "players" ? (handle ? playerPage() : playersPage())
+      : tab === "mail" ? mailPage() : tab === "reports" ? reportsPage()
       : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : overviewPage();
     root.innerHTML = `<div class="ad-page">
       <header class="ad-head"><h1 class="page-title">Admin</h1>${tabs()}</header>
@@ -100,6 +124,7 @@ export function initAdmin(deps) {
         ${fig("Coins held by players", num(s.coins), `${num(s.avgCoins)} on average`)}
         ${fig("Codes redeemed today", num(s.redeemedDay))}
         ${fig("Beta testers", num(s.betaMembers))}
+        ${fig("Reports to look at", s.openReports ? `<a class="tlink" href="/admin/reports" data-ad-link>${num(s.openReports)}</a>` : "0")}
       </dl>
       <p class="ad-note">Test accounts aren't counted. Last 24 hours, as of ${esc(when(s.at))}.</p></section>`;
   }
@@ -151,7 +176,7 @@ export function initAdmin(deps) {
 
   function newPromoForm() {
     const k = draft.kind;
-    return `<form class="ad-sec ad-new" data-ad-new aria-labelledby="ad-new-h"><h2 class="ad-h" id="ad-new-h">New promo code</h2>
+    return `<form class="ad-sec ad-new" data-ad-new data-ad-keep aria-labelledby="ad-new-h"><h2 class="ad-h" id="ad-new-h">New promo code</h2>
       <label class="ad-field"><span>Name</span><input class="ad-input" name="name" maxlength="60" required placeholder="TikTok ad, Dec 1" /></label>
       <div class="ad-field"><span>Code</span><div class="ad-seg" role="radiogroup" aria-label="Code">
         ${[["typed", "I'll type it"], ["random", "Random"], ["unique", "Many unique codes"]].map(([v, l]) =>
@@ -277,6 +302,7 @@ export function initAdmin(deps) {
     "player.trade": "Froze trading", "player.ban.lift": "Lifted a ban", "player.mute.lift": "Lifted a mute", "player.trade.lift": "Unfroze trading",
     "site.banner": "Put up a banner", "site.banner.clear": "Took the banner down", "site.maintenance.on": "Turned maintenance on",
     "site.maintenance.off": "Turned maintenance off", "site.pause": "Paused", "site.unpause": "Resumed",
+    "mail.send": "Sent a message", "giveaway.run": "Ran a giveaway", "report.done": "Handled a report", "report.reopen": "Reopened a report", "discord.post": "Posted to Discord",
   };
   function detailText(d) {
     if (!d) return "";
@@ -288,6 +314,9 @@ export function initAdmin(deps) {
       return `${bits.join(", ")}: ${d.reason}`;
     }
     if (d.reason) return `${d.until ? `until ${when(d.until)}` : "until lifted"}: ${d.reason}`;
+    if (d.winners) return `${d.winners.map((h) => "@" + h).join(", ")}: ${d.prize}`;
+    if (d.subject) return `${d.subject}${d.gift ? ` (gift: ${d.gift})` : ""}`;
+    if (d.outcome) return d.outcome;
     if (d.text) return d.text;
     if (d.message) return d.message;
     if (d.rewards) return `${d.codes} code${d.codes === 1 ? "" : "s"}${d.first ? ` (${d.first}${d.codes > 1 ? ", ..." : ""})` : ""}: ${d.rewards}`;
@@ -317,7 +346,7 @@ export function initAdmin(deps) {
     return `<section class="ad-sec" aria-labelledby="ad-p-h"><h2 class="ad-h" id="ad-p-h">Find a player</h2>
       <label class="ad-field"><span>Handle</span><input class="ad-input" data-ad-pq type="search" autocomplete="off" spellcheck="false" placeholder="Start of a handle" value="${esc(playerQ)}" /></label>
       <p class="ad-note">Most recently played first.</p>
-      <div data-ad-plist>${playerRows(players)}</div></section>`;
+      <div data-ad-plist>${playerRows(players)}</div></section>${altsSection()}`;
   }
   const lengthOptions = `<option value="60">1 hour</option><option value="1440" selected>1 day</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="">Until I lift it</option>`;
   function playerPage() {
@@ -362,6 +391,86 @@ export function initAdmin(deps) {
     ${list("Devices", "ad-dv-h", player.sessions, (d) => li(esc(when(d.lastSeen || d.since)), esc(d.device || "Unknown device"), `${esc(d.place || "")}${d.live ? "" : ", ended"}`))}
     ${list("Account events", "ad-ev-h", player.events, (e) => li(esc(when(e.at)), esc(e.kind), `${esc(e.device)}${e.place ? `, ${esc(e.place)}` : ""}`))}
     ${list("What the panel did to them", "ad-hi-h", player.history, (h) => li(esc(when(h.at)), esc(ACTION_WORDS[h.action] || h.action), `@${esc(h.actor || "")}${detailText(h.detail) ? `, ${esc(detailText(h.detail))}` : ""}`))}`;
+  }
+
+
+  // ---- Mail, giveaways, Discord -----------------------------------------------------------------------------------
+  function mailPage() {
+    if (!mailBox || !catalog) return skel();
+    const m = mailMode;
+    const seg = `<div class="ad-seg" role="radiogroup" aria-label="What to send">${[["message", "Message"], ["giveaway", "Giveaway"], ["discord", "Discord post"]].map(([v, l]) =>
+      `<button type="button" class="rt-word${m === v ? " on" : ""}" role="radio" aria-checked="${m === v}" data-ad-mailmode="${v}">${l}</button>`).join("")}</div>`;
+    let form = "";
+    if (m === "message") {
+      form = `<form class="ad-sec ad-new" data-ad-mail data-ad-keep aria-labelledby="ad-ml-h"><h2 class="ad-h" id="ad-ml-h">Send a message</h2>
+        <p class="ad-note">It lands in the player's Mail on the site. Add a gift and they claim it from the message, once.</p>
+        <div class="ad-grid">
+          <label class="ad-field"><span>To</span><input class="ad-input" name="to" placeholder="handle, or everyone" required autocomplete="off" spellcheck="false" /></label>
+          <label class="ad-field"><span>Keep it up for (days, empty is always)</span><input class="ad-input" name="days" type="number" min="1" max="365" /></label>
+          <label class="ad-field ad-wide"><span>Subject</span><input class="ad-input" name="subject" maxlength="80" required /></label>
+          <label class="ad-field ad-wide"><span>Message</span><textarea class="ad-input ad-text" name="body" rows="5" maxlength="2000" required></textarea></label>
+        </div>
+        ${prizeEditor()}
+        <button class="solid rt-go" type="submit"${busy ? " disabled" : ""}>Send</button></form>`;
+    } else if (m === "giveaway") {
+      form = `<form class="ad-sec ad-new" data-ad-give data-ad-keep aria-labelledby="ad-gv-h"><h2 class="ad-h" id="ad-gv-h">Run a giveaway</h2>
+        <p class="ad-note">Picks winners at random from players who played recently (never you, bots, test accounts or banned players). Each winner gets a message with the prize to claim.</p>
+        <div class="ad-grid">
+          <label class="ad-field"><span>Name</span><input class="ad-input" name="name" maxlength="60" required placeholder="Weekend giveaway" /></label>
+          <label class="ad-field"><span>Winners</span><input class="ad-input" name="winners" type="number" min="1" max="100" value="3" /></label>
+          <label class="ad-field"><span>Played in the last (days)</span><input class="ad-input" name="activeDays" type="number" min="1" max="365" value="7" /></label>
+          <label class="ad-field"><span>Post the winners to Discord</span><select class="ad-input" name="announce"><option value="">No</option>
+            ${(channels || []).filter((c) => c.ready).map((c) => `<option value="${c.key}">${esc(c.name)}</option>`).join("")}</select></label>
+          <label class="ad-field ad-wide"><span>Message to winners <small>optional</small></span><textarea class="ad-input ad-text" name="body" rows="3" maxlength="2000" placeholder="Congrats! You were picked..."></textarea></label>
+        </div>
+        ${prizeEditor()}
+        <button class="solid rt-go" type="submit"${busy ? " disabled" : ""}>Pick the winners</button></form>
+        ${lastGiveaway ? `<section class="ad-sec ad-made"><h2 class="ad-h">Winners of ${esc(lastGiveaway.name)}</h2>
+          <p class="ad-note">Picked from ${num(lastGiveaway.pool)} players. Prize: ${esc(lastGiveaway.prize)}.${lastGiveaway.announced?.error ? ` Discord: ${esc(lastGiveaway.announced.error)}` : lastGiveaway.announced ? " Posted to Discord." : ""}</p>
+          <ul class="ad-rows">${lastGiveaway.winners.map((h) => `<li class="rt-row"><span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(h)}" data-ad-link>@${esc(h)}</a></span></li>`).join("")}</ul>
+          <button class="ghost sm" type="button" data-ad-copy="${esc(lastGiveaway.winners.map((h) => "@" + h).join(", "))}">Copy the winners</button></section>` : ""}`;
+    } else {
+      const ready = (channels || []).filter((c) => c.ready);
+      form = `<form class="ad-sec" data-ad-discord aria-labelledby="ad-dc-h"><h2 class="ad-h" id="ad-dc-h">Post to Discord</h2>
+        ${ready.length ? `<p class="ad-note">Posts as poke-pack.rip. Nobody gets pinged.</p>
+          <label class="ad-field"><span>Channel</span><select class="ad-input" name="channel">${ready.map((c) => `<option value="${c.key}">${esc(c.name)}</option>`).join("")}</select></label>
+          <label class="ad-field"><span>Message</span><textarea class="ad-input ad-text" name="text" rows="5" maxlength="1900" required></textarea></label>
+          <button class="solid rt-go" type="submit"${busy ? " disabled" : ""}>Post</button>`
+        : `<p class="ad-note">No Discord channel is set up on the site yet.</p>`}</form>`;
+    }
+    const past = m === "giveaway" ? (giveaways || []).map((g) => `<li class="rt-row"><span class="rt-row-lab">${esc(when(g.at))}</span>
+        <span class="rt-row-name">${esc(g.name)}<small>${g.winners.map((h) => "@" + esc(h)).join(", ")}: ${esc(g.prize)}</small></span>
+        <span class="rt-row-val"><small>${num(g.claimed)}/${num(g.winners.length)} claimed</small></span></li>`)
+      : m === "message" ? mailBox.map((x) => `<li class="rt-row"><span class="rt-row-lab">${esc(when(x.at))}</span>
+        <span class="rt-row-name">${esc(x.subject)}<small>${x.everyone ? "Everyone" : `@${esc(x.to || "?")}`}${x.gift ? `, gift: ${esc(x.gift)}` : ""}</small></span>
+        <span class="rt-row-val"><small>${num(x.reads)} read${x.claims != null ? `, ${num(x.claims)} claimed` : ""}</small></span></li>`) : [];
+    return `${seg}${form}${past.length ? `<section class="ad-sec" aria-labelledby="ad-past-h"><h2 class="ad-h" id="ad-past-h">${m === "giveaway" ? "Past giveaways" : "Sent"}</h2><ul class="ad-rows">${past.join("")}</ul></section>` : ""}`;
+  }
+
+  // ---- Reports -----------------------------------------------------------------------------------------------------
+  function reportsPage() {
+    const seg = `<div class="ad-seg" role="radiogroup" aria-label="Which reports">${[["open", "To look at"], ["done", "Handled"]].map(([v, l]) =>
+      `<button type="button" class="rt-word${reportsStatus === v ? " on" : ""}" role="radio" aria-checked="${reportsStatus === v}" data-ad-repstatus="${v}">${l}</button>`).join("")}</div>`;
+    if (!reports) return seg + skel();
+    return `${seg}<section class="ad-sec" aria-labelledby="ad-rp-h"><h2 class="ad-h" id="ad-rp-h">${reportsStatus === "open" ? "Reports to look at" : "Handled reports"}</h2>
+      ${reports.length ? `<ul class="ad-rows ad-reports">${reports.map((r) => `<li class="rt-row ad-report"><span class="rt-row-lab">${esc(when(r.at))}</span>
+        <span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(r.target)}" data-ad-link>@${esc(r.target)}</a>: ${esc(r.reasonText)}
+          <small>from @${esc(r.reporter || "?")}${r.where ? `, on their ${esc(r.where)}` : ""}${r.against > 1 ? `, <b class="ad-flag">${num(r.against)} reports about them</b>` : ""}</small>
+          ${r.note ? `<q class="ad-quote">${esc(r.note)}</q>` : ""}${r.outcome ? `<small>Outcome: ${esc(r.outcome)}</small>` : ""}</span>
+        <span class="rt-row-val">${r.status === "open"
+          ? `<input class="ad-input ad-outcome" data-ad-outcome="${r.id}" maxlength="200" placeholder="What you did (optional)" aria-label="Outcome" /><button class="ghost sm" type="button" data-ad-repdone="${r.id}">Done</button>`
+          : `<button class="ghost sm" type="button" data-ad-repopen="${r.id}">Reopen</button>`}</span></li>`).join("")}</ul>`
+        : `<p class="ad-note">${reportsStatus === "open" ? "Nothing to look at. Players report from someone's profile." : "None yet."}</p>`}</section>`;
+  }
+
+  // ---- Alts (on the Players page) ----------------------------------------------------------------------------------
+  function altsSection() {
+    return `<section class="ad-sec" aria-labelledby="ad-alt-h"><div class="ad-sec-head"><h2 class="ad-h" id="ad-alt-h">Might be the same person</h2>
+        ${alts ? "" : `<button class="ghost sm" type="button" data-ad-alts>Look</button>`}</div>
+      <p class="ad-note">From the last 60 days: the same device and place, value running one way in trades, coinflips against each other. The site keeps no IP addresses, so treat these as leads, not proof.</p>
+      ${!alts ? "" : alts.length ? `<ul class="ad-rows">${alts.map((p) => `<li class="rt-row${p.strong ? " is-flag" : ""}"><span class="rt-row-lab">Score ${num(p.score)}</span>
+        <span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(p.a)}" data-ad-link>@${esc(p.a)}</a> and <a class="tlink" href="/admin/players/${esc(p.b)}" data-ad-link>@${esc(p.b)}</a>
+          <small>${p.why.map(esc).join(". ")}</small></span></li>`).join("")}</ul>` : `<p class="ad-note">Nothing stands out.</p>`}</section>`;
   }
 
   // ---- Casino watch ------------------------------------------------------------------------------------------------
@@ -423,6 +532,13 @@ export function initAdmin(deps) {
       else if (tab === "players") players = (await api(`/api/admin/players?q=${encodeURIComponent(playerQ)}`)).players;
       else if (tab === "casino") casino = await api(`/api/admin/casino?days=${casinoDays}`);
       else if (tab === "site") site = await api("/api/admin/site");
+      else if (tab === "mail") {
+        const [box, gv, ch, cat] = await Promise.all([api("/api/admin/mail"), api("/api/admin/giveaways"), api("/api/admin/discord"), catalog ? null : api("/api/admin/catalog")]);
+        mailBox = box.mail;
+        giveaways = gv.giveaways;
+        channels = ch.channels;
+        if (cat) catalog = cat;
+      } else if (tab === "reports") reports = (await api(`/api/admin/reports?status=${reportsStatus}`)).reports;
       else if (tab === "log") log = (await api("/api/admin/audit")).log;
     } catch (err) {
       if (err?.status === 404 && tab === "players" && handle) { player = null; fail(err); deps.navigate("/admin/players"); return; }
@@ -434,7 +550,7 @@ export function initAdmin(deps) {
 
   // Keep what's typed in the new-promo form when a picker repaints it.
   function keepForm() {
-    const f = root.querySelector("[data-ad-new]");
+    const f = root.querySelector("[data-ad-keep]");
     if (!f) return null;
     const vals = {};
     for (const el of f.elements) {
@@ -445,7 +561,7 @@ export function initAdmin(deps) {
     return vals;
   }
   function restoreForm(vals) {
-    const f = root.querySelector("[data-ad-new]");
+    const f = root.querySelector("[data-ad-keep]");
     if (!f || !vals) return;
     const seen = {};
     for (const el of f.elements) {
@@ -589,6 +705,21 @@ export function initAdmin(deps) {
       if (item && !draft.gear.some((g) => g.id === id && g.kind === gkind)) draft.gear.push({ kind: gkind, id, name: item.name, qty: 1 });
       return repaintForm();
     }
+    const mm = e.target.closest("[data-ad-mailmode]");
+    if (mm) { mailMode = mm.dataset.adMailmode; return repaintForm(); }
+    const rs = e.target.closest("[data-ad-repstatus]");
+    if (rs) { reportsStatus = rs.dataset.adRepstatus; reports = null; paint(); return load(); }
+    const rd = e.target.closest("[data-ad-repdone], [data-ad-repopen]");
+    if (rd) {
+      const id = rd.dataset.adRepdone || rd.dataset.adRepopen;
+      const outcome = root.querySelector(`[data-ad-outcome="${id}"]`)?.value || "";
+      try { await post(`/api/admin/reports/${id}`, { status: rd.dataset.adRepdone ? "done" : "open", outcome }); reports = reports.filter((r) => r.id !== id); paint(); } catch (err) { fail(err); }
+      return;
+    }
+    if (e.target.closest("[data-ad-alts]")) {
+      try { alts = (await api("/api/admin/alts")).alts; paint(); } catch (err) { fail(err); }
+      return;
+    }
     const arm = e.target.closest("[data-ad-adjrm]");
     if (arm) { adjust.cards.splice(Number(arm.dataset.adAdjrm), 1); return paint(); }
     const lift = e.target.closest("[data-ad-lift]");
@@ -643,16 +774,7 @@ export function initAdmin(deps) {
           startsAt: fromInput(data.get("startsAt")),
           endsAt: fromInput(data.get("endsAt")),
           enabled: data.get("enabled") === "on",
-          rewards: {
-            coins: Number(data.get("coins")) || 0,
-            xp: Number(data.get("xp")) || 0,
-            cards: draft.cards.map(({ id, qty, reverse }) => ({ id, qty, reverse })),
-            packs: draft.packs.map(({ set, qty }) => ({ set, qty })),
-            sealed: draft.sealed.map(({ set, product, qty }) => ({ set, product, qty })),
-            gear: draft.gear.map(({ kind, id, qty }) => ({ kind, id, qty })),
-            editions: data.getAll("edition"),
-            beta: data.get("beta") === "on",
-          },
+          rewards: rewardsFrom(data),
         };
         const res = await post("/api/admin/promos", body);
         made = res.made;
@@ -698,6 +820,37 @@ export function initAdmin(deps) {
         deps.toast?.(on ? "Maintenance on." : "Maintenance off.");
         deps.refreshSite?.();
         paint();
+      } else if (f.matches("[data-ad-mail]")) {
+        const to = String(data.get("to") || "").trim();
+        const res = await post("/api/admin/mail", { to: /^everyone$/i.test(to) ? "everyone" : to, subject: data.get("subject"), body: data.get("body"), days: data.get("days"), rewards: rewardsFrom(data) });
+        mailBox = res.mail;
+        clearDraft();
+        deps.toast?.(res.done.everyone ? "Sent to everyone." : `Sent to @${res.done.to}.`);
+        paint();
+      } else if (f.matches("[data-ad-give]")) {
+        if (f.dataset.sure !== "1") {
+          f.dataset.sure = "1";
+          const key = f.querySelector('[type="submit"]');
+          if (key) key.textContent = `Sure? Pick ${data.get("winners")} now`;
+          return;
+        }
+        const res = await post("/api/admin/giveaways", { name: data.get("name"), winners: Number(data.get("winners")), activeDays: Number(data.get("activeDays")),
+          body: data.get("body") || undefined, announce: data.get("announce") || undefined, rewards: rewardsFrom(data) });
+        lastGiveaway = res.done;
+        giveaways = res.giveaways;
+        clearDraft();
+        paint();
+        window.scrollTo({ top: 0 });
+      } else if (f.matches("[data-ad-discord]")) {
+        if (f.dataset.sure !== "1") {
+          f.dataset.sure = "1";
+          const key = f.querySelector('[type="submit"]');
+          if (key) key.textContent = "Sure? Post it";
+          return;
+        }
+        await post("/api/admin/discord", { channel: data.get("channel"), text: data.get("text") });
+        deps.toast?.("Posted to Discord.");
+        paint();
       } else if (f.matches("[data-ad-beta]")) {
         const res = await post("/api/admin/beta/codes", { count: Number(data.get("count")), uses: Number(data.get("uses")), note: data.get("note") });
         beta = res;
@@ -725,7 +878,7 @@ export function initAdmin(deps) {
 
   return {
     show(path = "/admin") {
-      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|site|beta|test|log))?(?:\/([a-z0-9_]{1,18}))?$/);
+      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|site|mail|reports|beta|test|log))?(?:\/([a-z0-9_]{1,18}))?$/);
       tab = m?.[1] || "";
       promoId = tab === "promos" && /^[a-f0-9]{18}$/.test(m?.[2] || "") ? m[2] : "";
       const nextHandle = tab === "players" ? m?.[2] || "" : "";

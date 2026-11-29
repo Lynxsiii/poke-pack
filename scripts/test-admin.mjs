@@ -290,4 +290,58 @@ ok(pair && pair.flips === 7 && pair.flagged, 'the farming pair is flagged');
 eq(Math.abs(pair.toA), 140000);
 ok((pair.toA > 0 ? pair.a : pair.b) === 'guesser', 'value ran to the guesser');
 
+// ---- Drop 3: mail with gifts, giveaways, reports, alts, Discord ---------------------------------------------------
+const toOne = await call('/api/admin/mail', 'POST', { to: 'playerone', subject: 'Sorry about the bug', body: 'Here is something for the trouble.', rewards: { coins: 300 } }, owner.sid);
+eq(toOne.status, 200, JSON.stringify(toOne.body));
+const plySid = /pp_sid=([^;]+)/.exec((await worker.fetch(new Request('https://poke-pack.rip/api/auth/signin', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://poke-pack.rip' }, body: JSON.stringify({ handle: 'playerone', password: 'hunter22' }) }), env)).headers.get('set-cookie'))[1];
+const box = await call('/api/mail', 'GET', null, plySid);
+eq(box.status, 200);
+const msg = box.body.mail.find((m) => m.subject === 'Sorry about the bug');
+ok(msg && msg.gift && !msg.gift.claimed && box.body.unread >= 1, 'the player has the message and its gift');
+ok(!(await call('/api/mail', 'GET', null, other.sid)).body.mail.some((m) => m.id === msg.id), 'nobody else sees it');
+eq((await call('/api/mail/claim', 'POST', { id: msg.id }, other.sid)).status, 404, "someone else can't claim it");
+const before1 = coinsOf(ply.id);
+const claim = await call('/api/mail/claim', 'POST', { id: msg.id }, plySid);
+eq(claim.status, 200, JSON.stringify(claim.body));
+eq(coinsOf(ply.id), before1 + 300, 'gift paid');
+eq((await call('/api/mail/claim', 'POST', { id: msg.id }, plySid)).status, 409, 'only once');
+const giftCode = db.prepare("SELECT c.code FROM promo_codes c JOIN promos p ON p.id = c.promo_id WHERE p.kind = 'mail' LIMIT 1").get().code;
+eq((await call('/api/redeem', 'POST', { code: giftCode }, other.sid)).status, 400, "a gift's code doesn't work on /redeem");
+ok(!(await call('/api/admin/promos', 'GET', null, owner.sid)).body.promos.some((p) => p.kind === 'mail'), 'gifts stay out of the promo list');
+await call('/api/mail/read', 'POST', { id: msg.id }, plySid);
+ok((await call('/api/mail', 'GET', null, plySid)).body.mail.find((m) => m.id === msg.id).read, 'marked read');
+
+const all = await call('/api/admin/mail', 'POST', { to: 'everyone', subject: 'Big update', body: 'New sets are out.' }, owner.sid);
+eq(all.status, 200);
+ok((await call('/api/mail', 'GET', null, other.sid)).body.mail.some((m) => m.subject === 'Big update'), 'mail to everyone');
+const sent = await call('/api/admin/mail', 'GET', null, owner.sid);
+eq(sent.body.mail.find((m) => m.subject === 'Sorry about the bug').claims, 1, 'the panel sees the claim');
+
+const ga = await call('/api/admin/giveaways', 'POST', { name: 'Weekend', winners: 2, activeDays: 30, rewards: { coins: 1000 } }, owner.sid);
+eq(ga.status, 200, JSON.stringify(ga.body));
+eq(ga.body.done.winners.length, 2, 'two winners');
+ok(!ga.body.done.winners.includes('polar'), 'never the owner');
+const winner = ga.body.done.winners[0];
+const winnerRow = db.prepare('SELECT id FROM users WHERE handle = ?').get(winner);
+ok(db.prepare('SELECT 1 FROM site_mail WHERE to_id = ? AND giveaway_id IS NOT NULL').get(winnerRow.id), 'winners get mail');
+eq((await call('/api/admin/giveaways', 'POST', { name: 'Nope', winners: 1, activeDays: 30 }, owner.sid)).status, 400, 'a giveaway needs a prize');
+
+const rp = await call('/api/report', 'POST', { handle: 'someone', reason: 'scam', note: 'took my cards', where: 'trade' }, plySid);
+eq(rp.status, 200, JSON.stringify(rp.body));
+eq((await call('/api/report', 'POST', { handle: 'playerone', reason: 'scam' }, plySid)).status, 400, 'no reporting yourself');
+eq((await call('/api/report', 'POST', { handle: 'someone', reason: 'bogus' }, plySid)).status, 400, 'a real reason');
+const reps = await call('/api/admin/reports', 'GET', null, owner.sid);
+ok(reps.body.open === 1 && reps.body.reports[0].target === 'someone' && reps.body.reports[0].note === 'took my cards', 'report inbox');
+eq((await call(`/api/admin/reports/${reps.body.reports[0].id}`, 'POST', { status: 'done', outcome: 'warned' }, owner.sid)).status, 200);
+eq((await call('/api/admin/reports', 'GET', null, owner.sid)).body.open, 0, 'handled');
+eq((await call('/api/admin/stats', 'GET', null, owner.sid)).body.stats.openReports, 0);
+
+const alts = await call('/api/admin/alts', 'GET', null, owner.sid);
+eq(alts.status, 200, JSON.stringify(alts.body));
+ok(alts.body.alts.some((p) => [p.a, p.b].includes('guesser') && [p.a, p.b].includes('friendo')), 'the coinflip feeder pair shows as maybe one person');
+
+const ch = await call('/api/admin/discord', 'GET', null, owner.sid);
+ok(ch.body.channels.every((c) => !c.ready), 'no webhooks in tests');
+eq((await call('/api/admin/discord', 'POST', { channel: 'pulls', text: 'Hello' }, owner.sid)).status, 400, 'not set up: refused');
+
 console.log(`admin + promos ok (${checks} checks)`);
