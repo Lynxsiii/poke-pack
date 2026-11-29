@@ -128,6 +128,20 @@ and washed its ink out. Rest = a cool silver base at 0.14.
 - pop5-16 / pop5-17 stay non-holo (data/pop5.json unchanged): the English POP 5 prints are non-holo in the audit's fresh-pack
   tilted frames, an angled slab and the Elite Fourum thread; only the Japanese prints have a cosmos window.
 
+## v8 (2026-11-29): the Pokémon cut traced on a real-card photo
+
+Noah circled Rayquaza's horns, jaw spike and thin arm lighting as silver. Cause: the cut was a GrabCut on the 600 px scan,
+which is too soft to hold thin parts, so they stayed in the foil ground (the same on Raikou's tail star, Latios's chest mark,
+Metagross's claw tips). `make_figure_cuts.py` now registers a sharp slab photo of each card to the scan (SIFT homography; the
+22 registered crops are in the project folder gold-star-holos/refs/, sources in refs/photos/SOURCES.txt), runs SAM 2's
+automatic masks over the art window, lets each segment vote against the old cut (smallest labelled segment wins a pixel), applies
+figure_cut_hints.json and writes cuts/<id>.png; `make_ex_gold_star_maps.py` uses that cut in place of its GrabCut and names
+the maps -v8. The sheet's recipe is unchanged. Lessons: SAM on the soft scan is as ragged as GrabCut (use the photo); a hint
+point claims only segments under 3 % of the window (bigger ones turned sky into Pokémon), and a "prior" polygon restores the
+old cut where the photo's segments merged sky and Pokémon (Flareon's flames, Treecko's hand); after any re-cut, view the
+generator's own --debug-dir output for EVERY card, not the tracer's preview (a stale cut file once lost Rayquaza's head between the
+two). Shine gate 0 of 22 lost.
+
 ## Not done yet
 
 - The gold-foil star symbol after the name (needs a per-card mask; LegitApp shows it on Power Keepers).

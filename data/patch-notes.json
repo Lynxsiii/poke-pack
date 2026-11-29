@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-11-29-gold-star-cutouts",
+    "date": "2026-11-29",
+    "kind": "fix",
+    "title": "Gold Star holos stop shining through the Pokémon",
+    "summary": "The foil on all 22 Gold Star cards now ends exactly on the Pokémon's outline, traced from photos of the real cards.",
+    "items": [
+      "Rayquaza ★: the horns, the spike under its jaw and its thin arm are solid ink again instead of see-through silver.",
+      "Raikou's tail star, Latios's chest mark and Metagross's claw tips no longer light up with the background.",
+      "The shine itself is unchanged: same sparkle, same strength."
+    ]
+  },
+  {
     "id": "2026-11-29-layout-fixes",
     "date": "2026-11-29",
     "kind": "fix",

@@ -55,7 +55,12 @@ const V5 = new Set(["ex7-107", "ex7-109", "ex8-107", "ex10-113", "ex13-103", "ex
 /** v6 (review r3): Entei's pale smoke (the top-centre and top-right banks, the right-edge column, two strands at the lower right), two
  * mane-spike tips and the fur fringe under its armour out of the ground (matte ink on the real card). */
 const V6 = new Set(["ex10-113"]);
-const mapVersion = (card) => (V6.has(card.id) ? 6 : V5.has(card.id) ? 5 : 4);
+/** v8 (2026-11-29, every card): the Pokémon cut traced on a sharp photo of the real card instead of the 600 px scan
+ * (make_figure_cuts.py, then make_ex_gold_star_maps.py). The scan's cut was a blob that left thin parts in the foil ground:
+ * Rayquaza's horns, jaw spike and arm lit as silver, Raikou's tail star, Latios's chest mark, Metagross's claw tips. V5 and V6
+ * stay as the record of the earlier maps (still on disk for cached pages). */
+const V8 = MAPPED;
+const mapVersion = (card) => (V8.has(card.id) ? 8 : V6.has(card.id) ? 6 : V5.has(card.id) ? 5 : 4);
 
 /**
  * Per-card tuning, from the audit photos: `sheen` scales the mirror ground (1 on light skies that light up as a silver sheet:
