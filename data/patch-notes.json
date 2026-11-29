@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-11-29-mail-reports",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Mail and reporting players",
+    "summary": "News and gifts from Poke Pack now land in your Mail, and you can report a player from their profile.",
+    "items": [
+      "Open Mail from the More menu. A red number shows when something's waiting.",
+      "Some messages carry a gift: claim it right from the message.",
+      "Report on someone's profile sends it straight to us with a reason and a note."
+    ],
+    "link": "/mail"
+  },
+  {
     "id": "2026-11-29-sharp-packs-older",
     "date": "2026-11-29",
     "kind": "better",
