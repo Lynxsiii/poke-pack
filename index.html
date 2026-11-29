@@ -80,6 +80,7 @@
     <link rel="stylesheet" href="css/binder/editions.css?v=4" />
     <link rel="stylesheet" href="css/binder/editor.css?v=6" />
     <link rel="stylesheet" href="css/binder/flipbook.css?v=4" />
+    <link rel="stylesheet" href="css/binder/shelf.css?v=1" />
     <link rel="stylesheet" href="css/pages/account.css?v=25" />
     <link rel="stylesheet" href="css/pages/rankings.css?v=11" />
     <link rel="stylesheet" href="css/pages/events.css?v=1" />
@@ -378,7 +379,7 @@
     <link rel="modulepreload" href="js/cart-page.js?v=12" />
     <link rel="modulepreload" href="js/first-rip-rules.js?v=1" />
     <link rel="modulepreload" href="js/first-rip.js?v=1" />
-    <link rel="modulepreload" href="js/vault-page.js?v=11" />
+    <link rel="modulepreload" href="js/vault-page.js?v=12" />
     <link rel="modulepreload" href="js/batch-open.js?v=8" />
     <link rel="modulepreload" href="js/search.js?v=9" />
     <link rel="modulepreload" href="js/wishlist.js?v=4" />
@@ -819,15 +820,22 @@
         <div id="binder-tabs"></div>
         <header class="bd-head">
           <div class="bd-title">
+            <a class="bd-back" id="binder-back" href="/binder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All binders</a>
             <h1 id="binder-name">Binder</h1>
             <p id="binder-count">0 cards on show</p>
           </div>
           <!-- Arrange holds all the editing (js/app.js renderBinder; css/binder/flipbook.css) -->
           <button class="ghost" type="button" id="binder-arrange" aria-pressed="false" hidden>Arrange</button>
+          <!-- a locked master set: its cover can be dressed, its cards only come out all together (js/app.js openMsSheet) -->
+          <div class="binder-set-actions">
+            <button class="ghost sm" type="button" id="binder-set-look">Customise</button>
+            <button class="ghost sm" type="button" id="binder-unlock">Unlock set</button>
+          </div>
           <div class="binder-actions bd-edit-only">
             <!-- binder customiser (js/binder-editor.js) -->
             <button class="ghost sm" type="button" id="binder-customise" aria-expanded="false" aria-controls="binder-editor" hidden>Customise</button>
             <button class="ghost sm" type="button" id="binder-add-page">Add page</button>
+            <button class="ghost sm" type="button" id="binder-remove">Remove binder</button>
           </div>
         </header>
         <div class="binder-layout" id="binder-layout">
@@ -965,6 +973,9 @@
       </div>
     </div>
 
+    <!-- lock a master set in, unlock one, remove a binder (js/app.js openMsSheet; css/binder/shelf.css) -->
+    <div class="overlay hidden" id="ms-dialog" role="dialog" aria-modal="true" aria-labelledby="ms-title"><div class="ms-sheet" id="ms-sheet"></div></div>
+
     <div class="overlay hidden" id="price-dialog" role="dialog" aria-modal="true" aria-labelledby="price-title">
       <div class="price-stage">
         <button class="ghost inspect-close" id="price-close">Close</button>
@@ -1078,7 +1089,7 @@
       </nav>
     </footer>
     <script type="module" src="js/etch.js?v=1"></script>
-    <script type="module" src="js/app.js?v=466"></script>
+    <script type="module" src="js/app.js?v=467"></script>
     <script type="module" src="js/rotom.js?v=3"></script>
     <script type="module" src="js/phone-layout.js?v=3"></script>
   </body>

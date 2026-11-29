@@ -36,6 +36,8 @@
   Cache-Control: no-cache
 /binder
   Cache-Control: no-cache
+/binder/*
+  Cache-Control: no-cache
 /catalog
   Cache-Control: no-cache
 /social
