@@ -16,6 +16,7 @@ import { botAction } from "../js/tcg/bot.js";
 import { LESSON, LESSON_CARDS, createLesson } from "../js/tcg/tutorial.js";
 import { buildBotDeck, buildDeck, checkDeck, deckList, roomFor } from "../js/tcg/decks.js";
 import { BASIC_ENERGY, boxCardList } from "../js/catalog.js";
+import { applySwaps, buildAround, deckValue, finishDeck, fitsFor, leadsOf, printsOf, sameAs, showOff, tipsFor, upgradesFor } from "../js/tcg/assist.js";
 
 const rules = JSON.parse(readFileSync("data/tcg/rules.json", "utf8"));
 const sets = {};
@@ -8365,6 +8366,122 @@ test("Standard attacks: every read attack text of a Standard Pokémon runs, bots
     });
   }
   assert.ok(ran > 500, `ran ${ran}`);
+});
+
+/* ---------- help with building a deck (js/tcg/assist.js) ---------- */
+
+/** A collection the way packs deal one: most of one set a few times over, bits of others. Seeded. */
+function collectionOf(main, others = [], seed = 7) {
+  let x = seed;
+  const rnd = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const owned = {};
+  for (const setId of [main, ...others]) {
+    for (const c of sets[setId] || []) {
+      const r = c.rarity || "";
+      const big = setId === main;
+      let q = 0;
+      if (/^Common|^Uncommon/.test(r)) q = big ? 2 + Math.floor(rnd() * 3) : rnd() < 0.5 ? 1 + Math.floor(rnd() * 3) : 0;
+      else if (r === "Rare") q = big ? 1 + Math.floor(rnd() * 3) : rnd() < 0.4 ? 1 : 0;
+      else if (r === "Double Rare") q = big ? (rnd() < 0.8 ? 1 + Math.floor(rnd() * 2) : 0) : rnd() < 0.25 ? 1 : 0;
+      else if (/Illustration|Ultra|Hyper|ACE/.test(r)) q = big ? (rnd() < 0.45 ? 1 : 0) : rnd() < 0.08 ? 1 : 0;
+      if (q) owned[c.id] = q;
+    }
+  }
+  return owned;
+}
+const poolOf = (owned) => Object.entries(owned).map(([id, n]) => ({ def: defs(id), owned: n })).filter((p) => p.def);
+const priceOf = (id) => byId.get(id)?.market || 0;
+
+test("assist: the same card in another print, and two cards that share a name", () => {
+  assert.equal(sameAs(defs("sv8-57")), sameAs(defs("sv8-238")), "Pikachu ex and its Special Illustration Rare");
+  assert.notEqual(sameAs(defs("sv8-1")), sameAs(defs("sv8-2")), "the two Exeggcute of Surging Sparks");
+  assert.equal(sameAs(defs("sv4pt5-80")), sameAs(defs("sv4pt5-237")), "Iono");
+});
+
+test("assist: a deck built around a lead is legal, owned, and shaped like a deck", () => {
+  let built = 0;
+  for (const [main, others, format] of [["sv8", ["sv6", "sv5", "sv7", "sv9", "sv10"], "standard"], ["sv9", ["sv8", "sv10"], "standard"], ["me1", ["me2", "sv10"], "standard"], ["swsh1", ["swsh2", "swsh3"], "expanded"], ["base1", ["base2", "base3"], "unlimited"], ["xy1", ["xy2"], "expanded"]]) {
+    if (!sets[main]) continue;
+    const owned = collectionOf(main, others);
+    const pool = poolOf(owned);
+    const leads = leadsOf(pool, format, 6);
+    assert.ok(leads.length, `${main} ${format} has a lead`);
+    for (const lead of leads) {
+      const deck = buildAround(pool, format, lead.id);
+      assert.ok(deck, `${main} ${lead.name} builds`);
+      const check = checkDeck({ format, cards: deck.cards }, owned, defs);
+      assert.deepEqual(check.problems, [], `${main} ${format} ${lead.name}`);
+      const count = (test) => Object.entries(deck.cards).reduce((a, [id, n]) => a + (test(defs(id)) ? n : 0), 0);
+      const energy = count((d) => d.kind === "energy");
+      const basics = count((d) => d.kind === "pokemon" && d.stage === "basic");
+      assert.ok(basics >= 6, `${main} ${lead.name}: ${basics} Basic Pokémon`);
+      assert.ok(energy >= 8 && energy <= 26, `${main} ${lead.name}: ${energy} Energy`);
+      assert.ok(Object.keys(deck.cards).some((id) => defs(id).name === lead.name), `${lead.name} is in its own deck`);
+      // Every Stage has something under it.
+      for (const id of Object.keys(deck.cards)) {
+        const d = defs(id);
+        if (d.kind === "pokemon" && d.stage !== "basic") assert.ok(Object.keys(deck.cards).some((o) => defs(o).name === d.evolvesFrom), `${main} ${lead.name}: ${d.name} has ${d.evolvesFrom}`);
+      }
+      built += 1;
+    }
+  }
+  assert.ok(built >= 12, `built ${built}`);
+});
+
+test("assist: tips name owned cards with room, and Finish it fills any start to a legal deck", () => {
+  const owned = collectionOf("sv8", ["sv6", "sv5", "sv7", "sv9", "sv10"]);
+  const pool = poolOf(owned);
+  const starts = [{}, { "sv8-59": 2 }, { "sv8-57": 2, "sv8-60": 2 }, { "sv8-175": Math.min(4, owned["sv8-175"] || 0), "energy-fire": 30 }];
+  for (const cards of starts) {
+    const deck = { format: "standard", cards: { ...cards } };
+    const tips = tipsFor(deck, pool);
+    for (const tip of tips) {
+      if (tip.act !== "add") continue;
+      assert.equal(tip.adds.reduce((a, x) => a + x.n, 0), tip.n);
+      for (const x of tip.adds) assert.ok(roomFor(deck, x.id, owned, defs) >= x.n, `${tip.title}: room for ${x.n} ${x.id}`);
+    }
+    if (!Object.keys(cards).length) assert.equal(tips[0]?.key, "start");
+    const done = finishDeck(deck, pool);
+    assert.deepEqual(checkDeck({ format: "standard", cards: done.cards }, owned, defs).problems, [], JSON.stringify(cards));
+    for (const [id, n] of Object.entries(cards)) assert.ok(done.cards[id] >= n, "what was in the deck stays");
+    assert.ok(done.added.length);
+  }
+  // A Stage 1 with no Basic under it is the first thing said.
+  assert.match(tipsFor({ format: "standard", cards: { "sv8-59": 2 } }, pool)[0].title, /nothing to evolve from/);
+  assert.ok(fitsFor({ format: "standard", cards: { "sv8-57": 2 } }, pool).length > 3);
+});
+
+test("assist: Show off swaps prints, never cards", () => {
+  const owned = { "sv8-57": 3, "sv8-238": 1, "sv8-219": 1, "sv8-1": 4, "sv8-2": 4, "sv8-192": 1, "sv8-170": 2, "sv8-230": 1 };
+  const pool = poolOf(owned);
+  const deck = { format: "standard", cards: { "sv8-57": 3, "sv8-1": 2, "sv8-2": 2, "sv8-170": 2, "energy-lightning": 51 } };
+  const shown = showOff(deck, pool, priceOf, true);
+  assert.deepEqual(shown, { "sv8-238": 1, "sv8-219": 1, "sv8-57": 1, "sv8-192": 1, "sv8-1": 1, "sv8-2": 2, "sv8-230": 1, "sv8-170": 1, "energy-lightning": 51 });
+  assert.deepEqual(checkDeck({ format: "standard", cards: shown }, owned, defs).problems, []);
+  assert.ok(deckValue(shown, priceOf) > deckValue(deck.cards, priceOf) + 300);
+  const plain = showOff({ format: "standard", cards: shown }, pool, priceOf, false);
+  assert.equal(plain["sv8-57"], 3);
+  assert.equal(plain["sv8-238"], undefined);
+  assert.deepEqual(printsOf("sv8-57", deck, pool, priceOf).map((p) => p.id), ["sv8-238", "sv8-219", "sv8-57"]);
+});
+
+test("assist: upgrades for a bought deck keep it legal and only use owned cards", () => {
+  const cards = Object.fromEntries(JSON.parse(readFileSync("data/box-contents.json", "utf8"))["me2/deck-gengar"].cards);
+  const owned = { ...collectionOf("me2", ["me1", "sv10", "sv9"]) };
+  for (const e of BASIC_ENERGY) if (!byId.has(e.id)) byId.set(e.id, e);
+  for (const [id, n] of Object.entries(cards)) owned[id] = Math.max(owned[id] || 0, n);
+  // The list as sold is a card short of 60 in our data; a free Energy stands in.
+  const short = 60 - Object.values(cards).reduce((a, n) => a + n, 0);
+  if (short > 0) cards["energy-darkness"] = short;
+  const pool = poolOf(owned);
+  const format = ["standard", "expanded", "unlimited"].find((f) => checkDeck({ format: f, cards }, owned, defs).ok);
+  assert.ok(format, `the deck as sold is legal somewhere: ${checkDeck({ format: "unlimited", cards }, owned, defs).problems.join(" ")}`);
+  const swaps = upgradesFor({ format, cards }, pool, priceOf);
+  assert.ok(swaps.length, "a big collection has something to offer");
+  const next = applySwaps(cards, swaps.filter((s) => !s.print));
+  assert.deepEqual(checkDeck({ format, cards: next }, owned, defs).problems, []);
+  const all = applySwaps(cards, swaps);
+  assert.deepEqual(checkDeck({ format, cards: all }, owned, defs).problems, []);
 });
 
 console.log(`${passed} checks passed${process.exitCode ? ", some failed" : ""}`);

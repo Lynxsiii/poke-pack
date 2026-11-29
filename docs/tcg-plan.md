@@ -78,6 +78,17 @@ Kept on the device for now (localStorage, per account): decks, the match in
 progress, wins and losses. Nothing touches the Worker or the save, and
 nothing pays out.
 
+## Help with building a deck (2026-11-29, `js/tcg/assist.js`)
+
+Noah asked for an auto or assisted builder from owned cards, a way to show off the priciest prints, and a way to upgrade a bought deck. The editor is now the deck itself (evolution lines in rows, Trainers, Energy) with the player's cards beside it on a computer and behind "Add cards" on a phone.
+
+- **Build it for me**: New deck lists the Pokémon worth leading with (`leadsOf`); `buildAround` makes a legal 60 around the pick: its line 4-3-3, partners on the same Energy, Trainers by job, Energy for the rest. This brings back auto-built decks; decks bought in the shop still arrive as their own.
+- **Tips**: `tipsFor` names one next step at a time (a Stage with nothing under it, too few Basics, no draw, no switch, missing Energy). "Finish it for me" is `finishDeck`.
+- **Show off**: `showOff` swaps each card for the priciest owned print of the same card. Same card means `sameAs`: same name, HP, attacks and Ability, so the deck never plays differently. Tapping a card in the deck opens its prints.
+- **Upgrade**: `upgradesFor` lists swaps with reasons; a bought deck (`theme`) is copied, never changed.
+- Names taken elsewhere on the page: `.tg-coach`, `.tg-side`, `.tg-line` are the table's; `data-card`, `data-show`, `data-finish` are app.js's. The editor uses `.tg-tipbox`, `.tg-mine`, `.tg-evo`, `data-dc`, `data-shine`, `data-fin`.
+- Tests: the `assist:` cases in `scripts/test-tcg.mjs`.
+
 ## How it is built, and why
 
 - The engine is pure: `createGame`, `legalActions`, `apply`, `viewFor`. No

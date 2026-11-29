@@ -29,6 +29,7 @@ import { ENERGY_TYPES, FREE_ENERGY, createDefs, isFreeEnergy } from "./tcg/cards
 import { botAction } from "./tcg/bot.js";
 import { MAX_DECKS, buildBotDeck, buildDeck, checkDeck, deckList, deckSize, notLegal, roomFor, rulesOf } from "./tcg/decks.js";
 import { BOT_FALLBACK, DECK_FORMATS, FORMAT_NOTES } from "./tcg/formats.js";
+import { applySwaps, buildAround, deckValue, finishDeck, jobOf, leadsOf, printsOf, roleOf, showOff, tipsFor, upgradesFor } from "./tcg/assist.js";
 import { LESSON, LESSON_CARDS, LESSON_SET, createLesson } from "./tcg/tutorial.js";
 import { coinStageHTML, flipCoin } from "./coin.js?v=9";
 import { api } from "./api.js";
@@ -76,8 +77,12 @@ export function initTcg(deps) {
   let record = { wins: 0, losses: 0 };
   /** The bot's level for the next match, kept on the device. */
   let level = "normal";
-  let draft = { open: false, format: "standard" };
-  let editor = { tab: "cards", query: "", type: "", bumped: "" };
+  /** The new-deck box: the format, who leads the deck built for you (`lead`), and whether it comes in your priciest prints. */
+  let draft = { open: false, format: "standard", lead: "", showy: false, leads: null, ups: null };
+  /** The editor: the search of your cards, tips skipped for each deck, whether your cards are open (phone), every Energy row shown. */
+  let editor = { tab: "cards", query: "", type: "", bumped: "", skipped: new Map(), cardsOpen: false, energyOpen: false };
+  /** The sheet over the editor: { kind: "card", id } or { kind: "upgrade", deckId, swaps, on: Set } */
+  let sheet = null;
   /** Where the editor's bar last stood for each deck, so the next paint slides from there. */
   const meterWas = new Map();
   /** The match on the table: { state, deckId, botSet, sel, sheet, busy, line, setup, shownState, over } */
@@ -339,21 +344,50 @@ export function initTcg(deps) {
 
   const formatNote = (format) => `${FORMAT_NOTES[format] || ""} 60 cards, 6 prizes, up to 4 of a card by name.`;
 
-  function draftHtml(playable) {
+  /** The Pokémon worth building around and the bought decks worth upgrading, worked out once each time the box opens. */
+  function draftFacts() {
+    if (!draft.leads || draft.leadsFor !== draft.format) {
+      const pool = ownedPool();
+      draft.leads = leadsOf(pool, draft.format, 6);
+      draft.leadsFor = draft.format;
+      if (!draft.leads.some((l) => l.id === draft.lead)) draft.lead = draft.leads[0]?.id || "";
+      draft.ups = decks
+        .filter((d) => d.theme)
+        .map((d) => ({ deck: d, n: upgradesFor(d, pool, priceOf).filter((x) => !x.print).length }))
+        .filter((u) => u.n > 0)
+        .sort((a, b) => b.n - a.n)
+        .slice(0, 2);
+    }
+    return draft;
+  }
+
+  function draftHtml() {
+    const { leads, ups } = draftFacts();
+    const picked = leads.find((l) => l.id === draft.lead);
+    const leadLine = (l) => `${l.types.length ? esc(l.types.slice(0, 2).join(" and ")) : "Any Energy"}, ${l.stages > 1 ? (l.full ? "full line" : "part of its line") : `${l.owned} owned`}`;
     return `<div class="rt-box tg-draft">
-      <h3>New deck</h3>
+      <div class="tg-draft-head"><h3>New deck</h3><button type="button" class="tlink" data-cancel>Cancel</button></div>
       ${formatSegHtml(draft.format)}
       <p class="tg-draft-note">${formatNote(draft.format)}</p>
-      <p class="tg-draft-note">Want one ready to play? Theme Decks and Battle Decks in the shop arrive here as decks.</p>
+      ${leads.length ? `<h4 class="tg-h4">Build it for me <small>Pick who leads</small></h4>
+      <div class="tg-leads">
+        ${leads.map((l) => `<button type="button" class="tg-lead${l.id === draft.lead ? " on" : ""}" data-lead="${esc(l.id)}" aria-pressed="${l.id === draft.lead}"><span class="tg-lead-face"><img src="${img(l.id)}" alt="" loading="lazy" decoding="async" draggable="false" /></span><b>${esc(l.name)}</b><small>${leadLine(l)}</small></button>`).join("")}
+      </div>
+      <p class="tg-draft-note">You get a legal 60 around ${esc(picked?.name || "it")} from cards you own: its partners, Trainers that fit, and Energy. Change anything after.</p>
       <div class="tg-draft-keys">
-        <button type="button" class="solid" data-empty>Start building</button>
-        <button type="button" class="tlink" data-cancel>Cancel</button>
+        <button type="button" class="solid" data-build>Build it</button>
+        <button type="button" class="tg-check${draft.showy ? " on" : ""}" data-showy aria-pressed="${draft.showy}"><i></i>Use my priciest prints</button>
+      </div>` : `<p class="tg-draft-note">Nothing you own can lead a ${esc(FORMATS[draft.format].name)} deck yet. Rip a few packs, or pick up a Battle Deck in the shop: it arrives here ready to play.</p>`}
+      <h4 class="tg-h4">Or</h4>
+      <div class="tg-draft-rows">
+        ${ups.map((u) => rowHtml(`data-upgrade="${esc(u.deck.id)}"`, "Upgrade", esc(u.deck.name), `${plural(u.n, "swap")} from your collection would make it stronger`, "See")).join("")}
+        ${rowHtml("data-empty", "Empty", "Build it myself", "Pick every card, with tips as you go", "Start")}
       </div>
     </div>`;
   }
 
   function newDeck(cards, types = []) {
-    const base = types.length ? `${types.join(" and ")} deck` : "New deck";
+    const base = typeof types === "string" ? types : types.length ? `${types.join(" and ")} deck` : "New deck";
     let name = base;
     for (let n = 2; decks.some((d) => d.name === name); n += 1) name = `${base} ${n}`;
     const deck = { id: `d${Date.now().toString(36)}`, name, format: draft.format, cards, v: 2 };
@@ -361,6 +395,7 @@ export function initTcg(deps) {
     saveDecks();
     write("pick", deck.id);
     draft.open = false;
+    draft.leads = null;
     return deck;
   }
 
@@ -415,22 +450,38 @@ export function initTcg(deps) {
 
   const deckById = (id) => decks.find((d) => d.id === id) || null;
 
+  const priceOf = (id) => Number(cardOf(id)?.market) || 0;
+  const money = (n) => `$${n >= 100 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2)}`;
+  const needsOf = (def) => new Set((def?.attacks || []).flatMap((a) => a.cost).filter((c) => c !== "Colorless"));
+
+  /** The Energy types the deck's Pokémon attack with, most asked for first. */
+  function deckTypes(deck) {
+    const asks = {};
+    for (const [id, n] of Object.entries(deck.cards)) {
+      const def = defs(id);
+      if (def?.kind === "pokemon") for (const type of needsOf(def)) asks[type] = (asks[type] || 0) + n;
+    }
+    return Object.keys(asks).sort((a, b) => asks[b] - asks[a]);
+  }
+
+  /** Your cards beside the deck: the ones that go with it first, then by type and name. */
   function editorRows(deck) {
     const have = owned();
     const q = editor.query.trim().toLowerCase();
     const rows = [];
+    const types = deckTypes(deck);
+    const goes = (def) => (def.kind !== "pokemon" ? 0 : !types.length || [...needsOf(def)].every((t) => types.includes(t)) ? 0 : 1);
     const ids = new Set([...Object.keys(have).filter((id) => have[id] > 0), ...Object.keys(deck.cards)]);
     for (const id of ids) {
       const def = defs(id);
       // Pokémon, Trainers and Special Energy come from the collection; basic Energy has its own box.
       if (!def || !def.playable || (def.kind !== "pokemon" && def.kind !== "trainer" && !(def.kind === "energy" && !def.basic))) continue;
-      if (editor.tab === "deck" && !deck.cards[id]) continue;
       if (editor.type && !(def.types || []).includes(editor.type)) continue;
       if (q && !def.name.toLowerCase().includes(q)) continue;
-      rows.push({ id, def, owned: have[id] || 0, inDeck: deck.cards[id] || 0 });
+      rows.push({ id, def, owned: have[id] || 0, inDeck: deck.cards[id] || 0, off: goes(def) + (notLegal(def, deck.format) ? 2 : 0) });
     }
     const typeAt = (def) => (def.kind === "energy" ? 101 : def.kind === "trainer" ? 100 : ENERGY_TYPES.indexOf(def.types[0]) + 1 || 99);
-    rows.sort((a, b) => typeAt(a.def) - typeAt(b.def) || a.def.name.localeCompare(b.def.name) || a.id.localeCompare(b.id));
+    rows.sort((a, b) => a.off - b.off || typeAt(a.def) - typeAt(b.def) || a.def.name.localeCompare(b.def.name) || a.id.localeCompare(b.id));
     return rows;
   }
 
@@ -450,7 +501,7 @@ export function initTcg(deps) {
     const n = row.inDeck;
     const name = esc(def.name);
     // The count strip on its ink plate: minus, the count, plus. A card you own but left out says Add instead.
-    return `<div class="tg-tile${n ? " in" : ""}${why ? " off" : ""}">
+    return `<div class="tg-tile${n ? " in" : ""}${why ? " off" : ""}${!n && room < 1 ? " full" : ""}">
       <button type="button" class="tg-tile-face" data-look="${esc(id)}" aria-label="Look at ${name}">
         <img src="${img(id)}" alt="" loading="lazy" decoding="async" draggable="false" />
       </button>
@@ -464,6 +515,7 @@ export function initTcg(deps) {
     </div>`;
   }
 
+  /** Basic Energy: the types in the deck, each with its steps; "Change" opens every type. */
   function energyHtml(deck) {
     const have = owned();
     const rows = FREE_ENERGY.filter((e) => cardOf(e.id)).map((e) => ({ id: e.id, type: e.type, n: deck.cards[e.id] || 0 }));
@@ -472,9 +524,11 @@ export function initTcg(deps) {
       const def = defs(id);
       if (def?.kind === "energy" && def.basic && !isFreeEnergy(id)) rows.push({ id, type: def.provides[0], n, ownedPrint: have[id] || 0 });
     }
-    return `<div class="rt-box tg-energy">
-      <h3>Basic Energy <small>Free, as many as you need</small></h3>
-      ${rows.map((r) => `<div class="tg-energy-row">${pip(r.type)}<span>${esc(r.type)}</span>${stepHtml(r.id, r.n, roomFor(deck, r.id, have, defs), `${r.type} Energy`)}</div>`).join("")}
+    const inDeck = rows.filter((r) => r.n > 0);
+    const shown = editor.energyOpen || !inDeck.length ? rows : inDeck;
+    return `<div class="tg-energy">
+      ${shown.map((r) => `<div class="tg-energy-row">${pip(r.type)}<span>${esc(r.type)}</span>${stepHtml(r.id, r.n, roomFor(deck, r.id, have, defs), `${r.type} Energy`)}</div>`).join("")}
+      ${inDeck.length && inDeck.length < rows.length ? `<button type="button" class="tlink tg-energy-more" data-energy-open>${editor.energyOpen ? "Show less" : "Other types"}</button>` : ""}
     </div>`;
   }
 
@@ -503,18 +557,124 @@ export function initTcg(deps) {
       </div>`;
   }
 
+  /** What the deck is missing, less the tips this player skipped. */
+  function liveTips(deck, pool = ownedPool()) {
+    const skipped = editor.skipped.get(deck.id);
+    return tipsFor(deck, pool).filter((tip) => !skipped?.has(tip.key));
+  }
+
+  /** The coach: one next step with its reason and a key that does it, and "Finish it for me" while the deck is short. */
+  function tipHtml(deck, tips) {
+    const short = rulesOf(deck.format).deckSize - deckSize(deck);
+    const tip = tips[0];
+    if (!tip && short <= 0) return "";
+    const finish = short > 0 ? `<button type="button" class="tlink" data-fin>Finish it for me</button>` : "";
+    if (!tip) return `<div class="rt-box tg-tipbox tg-tipbox-bare"><p>${plural(short, "card")} to go<small>Add them yourself, or have the rest picked from your cards.</small></p>${finish}</div>`;
+    const def = defs(tip.id);
+    const what = isFreeEnergy(tip.id) ? pip(def?.provides?.[0] || "Colorless") : `<button type="button" class="tg-tipbox-face" data-look="${esc(tip.id)}" aria-label="Look at ${esc(def?.name || "the card")}"><img src="${img(tip.id)}" alt="" loading="lazy" decoding="async" draggable="false" /></button>`;
+    return `<div class="rt-box tg-tipbox">
+      <span class="tg-tipbox-what">${what}</span>
+      <p>${esc(tip.title)}<small>${esc(tip.why)}</small></p>
+      <button type="button" class="solid sm" data-tip="${esc(tip.key)}">${tip.act === "cut" ? `Take ${tip.n} out` : `Add ${tip.n}`}</button>
+      <div class="tg-tipbox-more"><span>Tip 1 of ${tips.length}</span><button type="button" class="tlink" data-skip="${esc(tip.key)}">Skip</button>${finish}</div>
+    </div>`;
+  }
+
+  /** A card in the deck: its face and how many. Tapping it opens its prints and its count. */
+  const deckFaceHtml = (id, n, tag = "") =>
+    `<button type="button" class="tg-dc${editor.bumped === id ? " is-bump" : ""}" data-dc="${esc(id)}" aria-label="${esc(defs(id)?.name || "Card")}, ${n} in the deck"><img src="${img(id)}" alt="" loading="lazy" decoding="async" draggable="false" />${tag ? `<span class="tg-dc-tag">${tag}</span>` : ""}<span class="tg-dc-n">${n}</span></button>`;
+
+  /**
+   * The deck laid out the way it sits on a table: each evolution line in a row, Basic to the left,
+   * with a dashed place where a tip says one is short; Pokémon that stand alone together; then
+   * Trainers by what they do, then Energy.
+   */
+  function listHtml(deck, tips, pool) {
+    const ids = Object.keys(deck.cards).filter((id) => defs(id));
+    const mons = ids.filter((id) => defs(id).kind === "pokemon");
+    const count = (list) => list.reduce((n, id) => n + deck.cards[id], 0);
+    // Show off is on when every card already sits in the priciest print owned.
+    const showy = showOff(deck, pool, priceOf, true);
+    const plain = showOff(deck, pool, priceOf, false);
+    const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((id) => a[id] === b[id]);
+    const canShow = !same(showy, plain);
+    const isShowy = canShow && same(showy, deck.cards);
+    const tag = (id) => (isShowy && priceOf(id) >= 1 && printsOf(id, deck, pool, priceOf).length > 1 ? money(priceOf(id)).replace(/\.\d+$/, "") : "");
+    const face = (id) => deckFaceHtml(id, deck.cards[id], tag(id));
+    const byPrice = (a, b) => priceOf(b) - priceOf(a) || a.localeCompare(b);
+
+    // Families: every Pokémon with the ones it evolves from and into.
+    const byName = new Map();
+    for (const id of mons) {
+      const name = defs(id).name;
+      if (!byName.has(name)) byName.set(name, []);
+      byName.get(name).push(id);
+    }
+    const rootOf = (name, depth = 0) => {
+      const from = defs(byName.get(name)?.[0])?.evolvesFrom;
+      return from && depth < 3 ? (byName.has(from) ? rootOf(from, depth + 1) : from) : name;
+    };
+    const families = new Map();
+    for (const name of byName.keys()) {
+      const root = rootOf(name);
+      if (!families.has(root)) families.set(root, []);
+      families.get(root).push(name);
+    }
+    const stageAt = (name) => {
+      const def = defs(byName.get(name)[0]);
+      return def.stage === "basic" ? 0 : def.line === 2 ? 2 : 1;
+    };
+    const lines = [];
+    const singles = [];
+    for (const names of families.values()) {
+      if (names.length === 1 && stageAt(names[0]) === 0) singles.push(...byName.get(names[0]));
+      else lines.push(names.sort((a, b) => stageAt(a) - stageAt(b)));
+    }
+    const lineTip = (names) => tips.find((tip) => /^(under|room):/.test(tip.key) && tip.act === "add" && (names.includes(defs(tip.id)?.name) || names.some((n) => defs(byName.get(n)[0]).evolvesFrom === defs(tip.id)?.name)));
+    const lineHtml = (names) => {
+      const stages = [0, 1, 2].map((st) => names.filter((n) => stageAt(n) === st)).filter((list) => list.length);
+      const top = names[names.length - 1];
+      const tip = lineTip(names);
+      const note = tip ? esc(tip.title) : stages.length > 1 && stageAt(names[0]) === 0 ? "Complete" : "";
+      return `<div class="tg-evo">
+        ${tip ? `<button type="button" class="tg-slot" data-tip="${esc(tip.key)}" aria-label="${esc(tip.title)}: add ${tip.n}">+</button><i class="tg-to"></i>` : ""}
+        ${stages.map((list) => list.flatMap((n) => byName.get(n).sort(byPrice)).map(face).join("")).join(`<i class="tg-to"></i>`)}
+        <span class="tg-evo-why">${esc(top)} line${note ? `<small>${note}</small>` : ""}</span>
+      </div>`;
+    };
+    lines.sort((a, b) => count(b.flatMap((n) => byName.get(n))) - count(a.flatMap((n) => byName.get(n))));
+
+    const order = ["draw", "refresh", "search", "evolve", "switch", "gust", "energize", "recover", "tool", "stadium"];
+    const jobAt = (id) => (order.indexOf(jobOf(defs(id))) + 1 || 99);
+    const trainers = ids.filter((id) => defs(id).kind === "trainer").sort((a, b) => jobAt(a) - jobAt(b) || defs(a).name.localeCompare(defs(b).name) || byPrice(a, b));
+    const specials = ids.filter((id) => defs(id).kind === "energy" && !defs(id).basic);
+    const energy = ids.filter((id) => defs(id).kind === "energy");
+    const value = deckValue(deck.cards, priceOf);
+    const showKey = canShow ? `<button type="button" class="tlink" data-shine="${isShowy ? "plain" : "showy"}">${isShowy ? `Showing off, ${money(value).replace(/\.\d+$/, "")}` : "Show off"}</button>` : value >= 1 ? `<span class="tg-worth">Worth ${money(value)}</span>` : "";
+    return `<h2 class="tg-h2 tg-dh">Pokémon <small>${count(mons)}</small>${showKey}</h2>
+      ${mons.length ? `<div class="tg-evos">
+        ${lines.map(lineHtml).join("")}
+        ${singles.length ? `<div class="tg-set">${singles.sort((a, b) => deck.cards[b] - deck.cards[a] || byPrice(a, b)).map(face).join("")}</div>` : ""}
+      </div>` : `<p class="rt-empty tg-none">No Pokémon yet. ${tips[0]?.key === "start" ? "The tip above has a good one to start with." : "They're under Your cards."}</p>`}
+      <h2 class="tg-h2 tg-dh">Trainers <small>${count(trainers)}</small></h2>
+      ${trainers.length ? `<div class="tg-set">${trainers.map(face).join("")}</div>` : `<p class="rt-empty tg-none">No Trainers yet.</p>`}
+      <h2 class="tg-h2 tg-dh">Energy <small>${count(energy)}</small><button type="button" class="tlink" data-fill>Fill with Energy</button></h2>
+      ${specials.length ? `<div class="tg-set">${specials.map(face).join("")}</div>` : ""}
+      ${energyHtml(deck)}`;
+  }
+
   function gridHtml(deck) {
     const rows = editorRows(deck);
-    const body = rows.length
+    return rows.length
       ? `<div class="tg-grid">${rows.map((row) => tileHtml(deck, row)).join("")}</div>`
-      : `<p class="rt-empty tg-none">${editor.tab === "deck" ? "No Pokémon in this deck yet. They're under Your cards." : editor.query || editor.type ? "Nothing matches that." : "You don't own any Pokémon that can be played yet."}</p>`;
-    return `${body}${energyHtml(deck)}`;
+      : `<p class="rt-empty tg-none">${editor.query || editor.type ? "Nothing matches that." : "You don't own any cards that can be played yet."}</p>`;
   }
 
   function editorHtml(deck) {
     const have = owned();
     const types = ENERGY_TYPES.concat("Dragon", "Colorless").filter((t) => Object.keys(have).some((id) => have[id] > 0 && defs(id)?.kind === "pokemon" && defs(id).types.includes(t)));
-    const inDeck = Object.keys(deck.cards).filter((id) => defs(id)?.kind === "pokemon").length;
+    const pool = ownedPool();
+    const tips = liveTips(deck, pool);
     return `<div class="tg-page tg-editor" data-deck="${esc(deck.id)}">
       <header class="tg-head tg-ed-head">
         <label class="tg-name"><span class="sr-only">Deck name</span><input type="text" id="tg-name" maxlength="32" value="${esc(deck.name)}" autocomplete="off" spellcheck="false" /></label>
@@ -524,34 +684,160 @@ export function initTcg(deps) {
         ${formatSegHtml(deck.format)}
         <p class="tg-ed-note">${FORMATS[deck.format].pick ? formatNote(deck.format) : `${esc(FORMATS[deck.format].name)}s are retired. Pick a format above, then fill the deck to 60 cards.`}</p>
       </div>
-      <div class="rt-box tg-sum rt-still" id="tg-sum">${summaryHtml(deck)}</div>
-      <div class="tg-tools">
-        <div class="tg-tabs" role="group" aria-label="Show">
-          <button type="button" class="rt-word${editor.tab === "cards" ? " on" : ""}" data-tab="cards" aria-pressed="${editor.tab === "cards"}">Your cards</button>
-          <button type="button" class="rt-word${editor.tab === "deck" ? " on" : ""}" data-tab="deck" aria-pressed="${editor.tab === "deck"}">In the deck${inDeck ? ` (${inDeck})` : ""}</button>
-          <button type="button" class="tlink tg-fill" data-fill>Fill with Energy</button>
+      <div class="tg-cols">
+        <div class="tg-main">
+          <div class="rt-box tg-sum rt-still" id="tg-sum">${summaryHtml(deck)}</div>
+          <div id="tg-tips">${tipHtml(deck, tips)}</div>
+          <div id="tg-deck">${listHtml(deck, tips, pool)}</div>
+          <div class="tg-foot">
+            <button type="button" class="tlink" data-upgrade="${esc(deck.id)}">Upgrade with my cards</button>
+            <button type="button" class="ghost sm danger" data-delete>Delete deck</button>
+          </div>
         </div>
-        <div class="tg-find">
-          <input type="search" class="search" id="tg-q" placeholder="Search your Pokémon" value="${esc(editor.query)}" autocomplete="off" aria-label="Search your Pokémon" />
-          <select class="filter" id="tg-type" aria-label="Type">
-            <option value="">All types</option>
-            ${types.map((t) => `<option value="${t}"${editor.type === t ? " selected" : ""}>${t}</option>`).join("")}
-          </select>
-        </div>
+        <div class="tg-mine-bg" data-cards-close${editor.cardsOpen ? "" : " hidden"}></div>
+        <aside class="tg-mine${editor.cardsOpen ? " open" : ""}" aria-label="Your cards">
+          <div class="tg-mine-head"><h2 class="tg-h2">Your cards <small>What fits this deck first</small></h2><button type="button" class="tlink tg-mine-done" data-cards-close>Done</button></div>
+          <div class="tg-find">
+            <input type="search" class="search" id="tg-q" placeholder="Search your cards" value="${esc(editor.query)}" autocomplete="off" aria-label="Search your cards" />
+            <select class="filter" id="tg-type" aria-label="Type">
+              <option value="">All types</option>
+              ${types.map((t) => `<option value="${t}"${editor.type === t ? " selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </div>
+          <div id="tg-grid">${gridHtml(deck)}</div>
+        </aside>
       </div>
-      <div id="tg-grid">${gridHtml(deck)}</div>
-      <div class="tg-foot">
-        <button type="button" class="ghost sm danger" data-delete>Delete deck</button>
-      </div>
-    </div>`;
+      <div class="tg-add rt-still"><button type="button" class="ghost" data-cards-open>Add cards</button></div>
+    </div>
+    <div id="tg-over">${edSheetHtml(deck, pool)}</div>`;
   }
 
   function repaintEditor(deck, { tools = false } = {}) {
     if (tools) return paint();
-    const sum = root.querySelector("#tg-sum");
-    const grid = root.querySelector("#tg-grid");
-    if (sum) sum.innerHTML = summaryHtml(deck);
-    if (grid) grid.innerHTML = gridHtml(deck);
+    const pool = ownedPool();
+    const tips = liveTips(deck, pool);
+    const put = (id, html) => {
+      const el = root.querySelector(id);
+      if (el) el.innerHTML = html;
+    };
+    put("#tg-sum", summaryHtml(deck));
+    put("#tg-tips", tipHtml(deck, tips));
+    put("#tg-deck", listHtml(deck, tips, pool));
+    put("#tg-grid", gridHtml(deck));
+    put("#tg-over", edSheetHtml(deck, pool));
+  }
+
+  /* ---------- the sheets over the editor: one card's prints, and the upgrade list ---------- */
+
+  function edSheetHtml(deck, pool) {
+    if (!sheet) return "";
+    if (sheet.kind === "card") {
+      const def = defs(sheet.id);
+      const prints = def ? printsOf(sheet.id, deck, pool, priceOf) : [];
+      // A card no longer owned still shows, so it can be taken out.
+      if (def && !prints.some((p) => p.id === sheet.id)) prints.unshift({ id: sheet.id, owned: owned()[sheet.id] || 0, inDeck: deck.cards[sheet.id] || 0, price: priceOf(sheet.id) });
+      if (!def) return "";
+      const total = prints.reduce((n, p) => n + p.inDeck, 0);
+      const worth = prints.reduce((n, p) => n + p.inDeck * p.price, 0);
+      const rarity = (id) => esc(cardOf(id)?.rarity || "Print");
+      return `<div class="tg-sheet-bg" data-sheet-close></div>
+        <div class="tg-sheet tg-ps" role="dialog" aria-label="${esc(def.name)}">
+          <h3>${esc(def.name)}</h3>
+          <p class="tg-ps-note">${prints.length > 1 ? "Every print plays the same. Pick the ones you want on the table." : esc(roleOf(def))}</p>
+          <div class="tg-prints" data-n="${Math.min(3, prints.length)}">
+            ${prints.map((p) => `<div class="tg-print${p.inDeck ? " in" : ""}">
+              <button type="button" class="tg-print-face" data-look="${esc(p.id)}" aria-label="Look at the ${rarity(p.id)} print"><img src="${img(p.id)}" alt="" loading="lazy" decoding="async" draggable="false" /></button>
+              <b>${rarity(p.id)}</b><small>${p.price ? `${money(p.price)}, ` : ""}own ${p.owned}</small>
+              ${stepHtml(p.id, p.inDeck, roomFor(deck, p.id, owned(), defs), def.name)}
+            </div>`).join("")}
+          </div>
+          <p class="tg-ps-val"><span>${total} ${esc(def.name)} in the deck</span>${worth ? `<b>${money(worth)}</b>` : ""}</p>
+          <div class="tg-sheet-keys"><button type="button" class="solid sm" data-sheet-close>Done</button></div>
+        </div>`;
+    }
+    if (sheet.kind === "upgrade") {
+      const from = deckById(sheet.deckId);
+      if (!from) return "";
+      const n = sheet.swaps.filter((_, i) => sheet.on.has(i)).length;
+      return `<div class="tg-sheet-bg" data-sheet-close></div>
+        <div class="tg-sheet tg-up" role="dialog" aria-label="Upgrade ${esc(from.name)}">
+          <h3>Upgrade ${esc(from.name)}</h3>
+          <p class="tg-ps-note">${plural(sheet.swaps.length, "swap")} from cards you own.${from.theme ? " The deck you bought stays as it is, this makes a copy." : ""}</p>
+          <div class="tg-swaps">
+            ${sheet.swaps.map((sw, i) => `<button type="button" class="tg-swap${sheet.on.has(i) ? " on" : ""}" data-swap="${i}" aria-pressed="${sheet.on.has(i)}">
+              <i class="tg-tick"></i>
+              <img src="${img(sw.out.id)}" alt="" loading="lazy" decoding="async" /><i class="tg-to"></i><img src="${img(sw.in.id)}" alt="" loading="lazy" decoding="async" />
+              <span>${esc(sw.title)}<small>${esc(sw.why)}${sw.print && priceOf(sw.in.id) ? `, ${money(priceOf(sw.in.id))}` : ""}</small></span>
+            </button>`).join("")}
+          </div>
+          <div class="tg-sheet-keys">
+            <button type="button" class="solid" data-upgrade-go${n ? "" : " disabled"}>${from.theme ? "Make the upgraded deck" : `Make ${plural(n, "swap")}`}</button>
+            <button type="button" class="tlink" data-sheet-close>Cancel</button>
+          </div>
+        </div>`;
+    }
+    return "";
+  }
+
+  /** Open the upgrade list for a deck, from the editor or from the new-deck box. */
+  function openUpgrade(deckId) {
+    const from = deckById(deckId);
+    if (!from) return;
+    const swaps = upgradesFor(from, ownedPool(), priceOf);
+    if (!swaps.length) return toast("Nothing in your collection beats what's in this deck yet.");
+    sheet = { kind: "upgrade", deckId, swaps, on: new Set(swaps.map((sw, i) => (sw.print ? -1 : i)).filter((i) => i >= 0)) };
+    if (route.name === "deck" && route.id === deckId) return repaintEditor(from);
+    draft.open = false;
+    deps.navigate(`/play/deck/${deckId}`);
+  }
+
+  function doUpgrade() {
+    const from = deckById(sheet?.deckId);
+    if (!from || sheet.kind !== "upgrade") return;
+    const cards = applySwaps(from.cards, sheet.swaps.filter((_, i) => sheet.on.has(i)));
+    sheet = null;
+    if (!from.theme) {
+      from.cards = cards;
+      saveDecks();
+      toast("Upgraded.");
+      return repaintEditor(from);
+    }
+    if (decks.length >= MAX_DECKS) {
+      toast(`You can keep ${MAX_DECKS} decks. Delete one to make room for the copy.`);
+      return repaintEditor(from);
+    }
+    const format = draft.format;
+    draft.format = from.format;
+    const copy = newDeck(cards, `${from.name} upgraded`.slice(0, 32));
+    draft.format = format;
+    if (from.lead) copy.lead = from.lead;
+    saveDecks();
+    deps.navigate(`/play/deck/${copy.id}`);
+  }
+
+  /** Do what a tip says: add the copies it names, or take them out. */
+  function doTip(deck, key) {
+    const tip = liveTips(deck).find((x) => x.key === key);
+    if (!tip) return;
+    if (tip.act === "cut") {
+      const next = Math.max(0, (deck.cards[tip.id] || 0) - tip.n);
+      if (next) deck.cards[tip.id] = next;
+      else delete deck.cards[tip.id];
+    } else for (const add of tip.adds || [{ id: tip.id, n: tip.n }]) deck.cards[add.id] = (deck.cards[add.id] || 0) + Math.min(add.n, roomFor(deck, add.id, owned(), defs));
+    saveDecks();
+    editor.bumped = tip.id;
+    repaintEditor(deck);
+    editor.bumped = "";
+  }
+
+  function doFinish(deck) {
+    const done = finishDeck(deck, ownedPool());
+    if (!done.added.length) return toast("The deck is full.");
+    deck.cards = done.cards;
+    saveDecks();
+    const names = done.added.map((x) => `${x.n} ${defs(x.id)?.name || "Energy"}`);
+    toast(`Added ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${done.added.slice(3).reduce((n, x) => n + x.n, 0)} more` : ""}.`);
+    repaintEditor(deck);
   }
 
   function changeCount(deck, id, by) {
@@ -3225,6 +3511,11 @@ export function initTcg(deps) {
   root.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("[data-close]")) return closeLook();
+    if (t.closest("[data-sheet-close]")) {
+      sheet = null;
+      const open = route.name === "deck" ? deckById(route.id) : null;
+      return open ? repaintEditor(open) : paint();
+    }
     const go = t.closest("[data-go]");
     if (go) return deps.navigate(go.dataset.go);
     const look = t.closest("[data-look]");
@@ -3278,12 +3569,25 @@ export function initTcg(deps) {
     }
     if (t.closest("[data-new]")) {
       draft.open = true;
-      return paint();
+      draft.leads = null;
+      paint();
+      return root.querySelector(".tg-draft")?.scrollIntoView({ block: "nearest", behavior: deps.reduceMotion() ? "auto" : "smooth" });
     }
     if (t.closest("[data-cancel]")) {
       draft.open = false;
       return paint();
     }
+    const lead = t.closest("[data-lead]");
+    if (lead) {
+      draft.lead = lead.dataset.lead;
+      return paint();
+    }
+    if (t.closest("[data-showy]")) {
+      draft.showy = !draft.showy;
+      return paint();
+    }
+    const up = t.closest("[data-upgrade]");
+    if (up) return openUpgrade(up.dataset.upgrade);
     const pickLevel = t.closest("[data-level]");
     if (pickLevel && LEVELS.some((l) => l.id === pickLevel.dataset.level)) {
       level = pickLevel.dataset.level;
@@ -3301,9 +3605,14 @@ export function initTcg(deps) {
       return paint();
     }
     if (t.closest("[data-build]")) {
-      const built = buildDeck(ownedPool(), draft.format);
+      const pool = ownedPool();
+      const built = (draft.lead && buildAround(pool, draft.format, draft.lead)) || buildDeck(pool, draft.format);
       if (!built) return toast(`You need at least one Basic Pokémon that can be played in ${FORMATS[draft.format].name}.`);
-      const deck = newDeck(built.cards, built.types);
+      const cards = draft.showy ? showOff({ format: draft.format, cards: built.cards }, pool, priceOf, true) : built.cards;
+      const leadId = Object.keys(cards).find((id) => defs(id)?.name === built.lead);
+      const deck = newDeck(cards, built.lead ? `${built.lead} deck`.slice(0, 32) : built.types);
+      if (leadId) deck.lead = leadId;
+      saveDecks();
       return deps.navigate(`/play/deck/${deck.id}`);
     }
     if (t.closest("[data-empty]")) return deps.navigate(`/play/deck/${newDeck({}).id}`);
@@ -3314,10 +3623,44 @@ export function initTcg(deps) {
     if (more) return changeCount(deck, more.dataset.more, 1);
     const less = t.closest("[data-less]");
     if (less) return changeCount(deck, less.dataset.less, -1);
-    const tab = t.closest("[data-tab]");
-    if (tab) {
-      editor.tab = tab.dataset.tab;
-      return repaintEditor(deck, { tools: true });
+    const card = t.closest("[data-dc]");
+    if (card) {
+      sheet = { kind: "card", id: card.dataset.dc };
+      return repaintEditor(deck);
+    }
+    const tip = t.closest("[data-tip]");
+    if (tip) return doTip(deck, tip.dataset.tip);
+    const skip = t.closest("[data-skip]");
+    if (skip) {
+      if (!editor.skipped.has(deck.id)) editor.skipped.set(deck.id, new Set());
+      editor.skipped.get(deck.id).add(skip.dataset.skip);
+      return repaintEditor(deck);
+    }
+    if (t.closest("[data-fin]")) return doFinish(deck);
+    const show = t.closest("[data-shine]");
+    if (show) {
+      deck.cards = showOff(deck, ownedPool(), priceOf, show.dataset.shine === "showy");
+      saveDecks();
+      return repaintEditor(deck);
+    }
+    const swap = t.closest("[data-swap]");
+    if (swap && sheet?.kind === "upgrade") {
+      const i = Number(swap.dataset.swap);
+      if (sheet.on.has(i)) sheet.on.delete(i);
+      else sheet.on.add(i);
+      return repaintEditor(deck);
+    }
+    if (t.closest("[data-upgrade-go]")) return doUpgrade();
+    if (t.closest("[data-energy-open]")) {
+      editor.energyOpen = !editor.energyOpen;
+      return repaintEditor(deck);
+    }
+    if (t.closest("[data-cards-open]") || t.closest("[data-cards-close]")) {
+      editor.cardsOpen = Boolean(t.closest("[data-cards-open]"));
+      root.querySelector(".tg-mine")?.classList.toggle("open", editor.cardsOpen);
+      const bg = root.querySelector(".tg-mine-bg");
+      if (bg) bg.hidden = !editor.cardsOpen;
+      return;
     }
     if (t.closest("[data-fill]")) return fillEnergy(deck);
     const del = t.closest("[data-delete]");
@@ -3363,6 +3706,11 @@ export function initTcg(deps) {
   document.addEventListener("keydown", (e) => {
     if (!shown || e.key !== "Escape") return;
     if (root.querySelector(".tg-look-holder")) return closeLook();
+    if (sheet && route.name === "deck") {
+      sheet = null;
+      const open = deckById(route.id);
+      return open && repaintEditor(open);
+    }
     if (match && (route.name === "match" || route.name === "online") && (match.sel || match.sheet === "attacks")) tableAct("cancel");
   });
 
@@ -3387,6 +3735,11 @@ export function initTcg(deps) {
     shown = true;
     route = parse(path || "/play");
     leaving(from, route);
+    // A sheet belongs to the deck it was opened on; your cards (phone) close with the page.
+    if (!(sheet?.kind === "upgrade" && route.name === "deck" && sheet.deckId === route.id)) sheet = null;
+    editor.cardsOpen = false;
+    editor.energyOpen = false;
+    draft.leads = null;
     if (!defs) root.innerHTML = `<div class="tg-page"><div class="rt-skel tg-loading">Loading</div></div>`;
     try {
       await load();

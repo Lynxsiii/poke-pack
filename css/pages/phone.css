@@ -314,6 +314,9 @@
     transition: transform 0.12s var(--ease-out);
   }
   .tabbar #hud-me:active { transform: translateY(-9px) scale(1.14); }
+  /* The ring must keep the button's own size. `.tabbar svg` (24px icons, 2.2 stroke) outranks
+     `.hud-ring`, so inside the bar the ring shrank to 24px and sat up-left of the face. */
+  .tabbar #hud-me .hud-ring { top: 0; left: 0; width: 100%; height: 100%; stroke-width: 3; }
   /* Coins take the corner your picture left. */
   .site-header .header-right > .balance { margin-left: 0; margin-right: auto; }
   /* The menu rises from your picture. */
