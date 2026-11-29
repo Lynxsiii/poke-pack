@@ -11,6 +11,37 @@
     ]
   },
   {
+    "id": "2026-11-29-binders-master-sets",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 3,
+    "title": "More binders and master sets",
+    "summary": "You can keep up to 12 binders now, and a set you have finished can be locked into its own binder so none of it gets sold, staked or traded by accident.",
+    "items": [
+      "Binders: the Binder tab is now a shelf. Every binder has its own name, cover and pages. Tap the empty one at the end to start a new binder.",
+      "Master sets: a new tab next to Binders. Sets you own every card of are at the top, then the sets you have locked in, then the ones you are closest to finishing.",
+      "Lock it in: one copy of every card in the set goes into a binder of its own, in set order, with the set's logo on the cover. Graded copies count. Spare copies stay free.",
+      "A locked set can't be rearranged and no single card comes out of it. To unlock the whole set, open its binder, press Unlock set and type the set's name.",
+      "A card in any binder is locked the same way as before, and a card can only be in as many pockets as you have copies."
+    ],
+    "link": "/binder/sets",
+    "linkLabel": "See your master sets"
+  },
+  {
+    "id": "2026-11-29-bulk-grading",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Bulk grading",
+    "summary": "Send a whole pile of cards to grading at once. Tick them, set a spending limit if you like, and every slab comes back on one screen.",
+    "items": [
+      "Find it on the Grading page under Send a bunch, or from Send a card.",
+      "Pick up to 100 cards, plain or reverse holo, and choose how many copies of each. Spares only keeps one of every card raw.",
+      "Each card pays its usual fee and gets the usual odds, one roll each.",
+      "The results show how many 10s, 9s and Black Labels you got, and what the slabs are worth next to the raw cards and the fees."
+    ]
+  },
+  {
     "id": "2026-11-28-sound-effects",
     "date": "2026-11-28",
     "kind": "new",

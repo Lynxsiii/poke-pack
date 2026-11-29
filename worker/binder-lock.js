@@ -18,24 +18,45 @@
      races and for every path that moves cards inside other triggers (casino
      escrow, trades, sell-all winnings), and for any path added later.
    Applied once per isolate (no session can run remote migrations); every
-   statement is IF NOT EXISTS, purely additive. Migration 0043 holds the same. */
+   statement is IF NOT EXISTS, purely additive. Migrations 0043 and 0045 hold the same. */
 
 export const BINDER_LOCKED = 'binder-locked';
 export const LOCKED_MESSAGE = "That card is locked in your binder. Take it out of the binder first.";
 
-/** Pockets in `user`'s binder holding `card`, as SQL. A broken binder value counts as empty. */
-const pockets = (user, card) => `(SELECT COUNT(*) FROM profiles p, json_each(CASE WHEN json_valid(p.binder) THEN p.binder ELSE '[]' END) s
-      WHERE p.user_id = ${user} AND s.type = 'object' AND json_extract(s.value, '$.id') = ${card})`;
+/** Pockets holding `card` across every binder `user` keeps, as SQL: the first binder (profiles.binder) plus
+    the extra and master set binders (the binders table, worker/binders.js). A broken value counts as empty. */
+const pockets = (user, card) => `((SELECT COUNT(*) FROM profiles p, json_each(CASE WHEN json_valid(p.binder) THEN p.binder ELSE '[]' END) s
+      WHERE p.user_id = ${user} AND s.type = 'object' AND json_extract(s.value, '$.id') = ${card})
+    + (SELECT COUNT(*) FROM binders b, json_each(CASE WHEN json_valid(b.slots) THEN b.slots ELSE '[]' END) s
+      WHERE b.user_id = ${user} AND s.type = 'object' AND json_extract(s.value, '$.id') = ${card}))`;
 
+/** Extra binders: one row each. kind 'free' is a binder the player fills; 'set' is a locked master set (set_id). */
+export const BINDERS_DDL = [
+  `CREATE TABLE IF NOT EXISTS binders (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'free',
+  set_id TEXT,
+  look TEXT,
+  slots TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS binders_user ON binders(user_id, created_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS binders_user_set ON binders(user_id, set_id) WHERE set_id IS NOT NULL`,
+];
+
+/* The v2 triggers count every binder. The first pair (0043) counted only profiles.binder; they are
+   dropped once the new pair is in, so there is never a moment with no lock. */
 export const BINDER_LOCK_DDL = [
-  `CREATE TRIGGER IF NOT EXISTS binder_lock_cards BEFORE UPDATE OF qty ON cards
+  ...BINDERS_DDL,
+  `CREATE TRIGGER IF NOT EXISTS binder_lock_cards_v2 BEFORE UPDATE OF qty ON cards
 WHEN NEW.qty < OLD.qty
   AND NEW.qty + (SELECT COUNT(*) FROM graded_cards g WHERE g.user_id = OLD.user_id AND g.card_id = OLD.card_id AND g.status = 'slabbed' AND g.locked IS NULL)
     < ${pockets('OLD.user_id', 'OLD.card_id')}
 BEGIN
   SELECT RAISE(ABORT, '${BINDER_LOCKED}');
 END`,
-  `CREATE TRIGGER IF NOT EXISTS binder_lock_slabs BEFORE UPDATE ON graded_cards
+  `CREATE TRIGGER IF NOT EXISTS binder_lock_slabs_v2 BEFORE UPDATE ON graded_cards
 WHEN OLD.status = 'slabbed' AND OLD.locked IS NULL
   AND (NEW.status NOT IN ('slabbed', 'cracked') OR NEW.locked IS NOT NULL OR NEW.user_id IS NOT OLD.user_id OR NEW.card_id IS NOT OLD.card_id)
   AND COALESCE((SELECT qty FROM cards c WHERE c.user_id = OLD.user_id AND c.card_id = OLD.card_id), 0)
@@ -44,6 +65,8 @@ WHEN OLD.status = 'slabbed' AND OLD.locked IS NULL
 BEGIN
   SELECT RAISE(ABORT, '${BINDER_LOCKED}');
 END`,
+  `DROP TRIGGER IF EXISTS binder_lock_cards`,
+  `DROP TRIGGER IF EXISTS binder_lock_slabs`,
 ];
 
 let ready = false;
@@ -71,14 +94,27 @@ export async function ensureBinderLock(env, ensureGradingSchema) {
 export const isBinderLocked = (err) => String(err?.message || err || '').includes(BINDER_LOCKED);
 
 /** Pockets per card id in a stored binder value (JSON text or a list). */
-export function pocketCounts(binder) {
+export function pocketCounts(binder, held = {}) {
   let list = binder;
   if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = []; } }
-  const held = {};
   for (const slot of Array.isArray(list) ? list : []) {
     const id = slot && typeof slot === 'object' ? String(slot.id || '') : '';
     if (id) held[id] = (held[id] || 0) + 1;
   }
+  return held;
+}
+
+const noTable = (err) => { if (/no such table/i.test(String(err?.message || err))) return { results: [] }; throw err; };
+
+/** Pockets per card id across every binder `userId` keeps; `except` leaves one out ('main', or an extra binder's id). */
+export async function allPocketCounts(env, userId, except = null) {
+  const held = {};
+  if (except !== 'main') {
+    const profile = await env.DB.prepare('SELECT binder FROM profiles WHERE user_id = ?').bind(userId).first();
+    pocketCounts(profile?.binder, held);
+  }
+  const rows = (await env.DB.prepare('SELECT id, slots FROM binders WHERE user_id = ?').bind(userId).all().catch(noTable)).results || [];
+  for (const row of rows) if (row.id !== except) pocketCounts(row.slots, held);
   return held;
 }
 
@@ -88,22 +124,24 @@ export function pocketCounts(binder) {
  * `collection` is the raw map from inventoryMap when the caller already has it.
  */
 export async function binderLocks(env, userId, collection = null) {
-  const profile = await env.DB.prepare('SELECT binder FROM profiles WHERE user_id = ?').bind(userId).first();
-  const held = pocketCounts(profile?.binder);
+  const held = await allPocketCounts(env, userId);
   const ids = Object.keys(held);
   const slabs = {};
   const raw = {};
   if (ids.length) {
-    const marks = ids.map(() => '?').join(',');
+    // Every active slab of the player in one read (a master set binder holds more ids than D1 binds in one statement).
     const slabRows = (await env.DB.prepare(
-      `SELECT card_id AS id, COUNT(*) AS n FROM graded_cards WHERE user_id = ? AND status = 'slabbed' AND locked IS NULL AND card_id IN (${marks}) GROUP BY card_id`
-    ).bind(userId, ...ids).all().catch((err) => { if (/no such table/i.test(String(err?.message || err))) return { results: [] }; throw err; })).results || [];
-    for (const row of slabRows) slabs[row.id] = Number(row.n) || 0;
+      `SELECT card_id AS id, COUNT(*) AS n FROM graded_cards WHERE user_id = ? AND status = 'slabbed' AND locked IS NULL GROUP BY card_id`
+    ).bind(userId).all().catch(noTable)).results || [];
+    for (const row of slabRows) if (held[row.id]) slabs[row.id] = Number(row.n) || 0;
     if (collection) {
       for (const id of ids) raw[id] = collection[id] || 0;
     } else {
-      const rows = (await env.DB.prepare(`SELECT card_id AS id, qty FROM cards WHERE user_id = ? AND card_id IN (${marks})`).bind(userId, ...ids).all()).results || [];
-      for (const row of rows) raw[row.id] = Number(row.qty) || 0;
+      for (let i = 0; i < ids.length; i += 90) {
+        const part = ids.slice(i, i + 90);
+        const rows = (await env.DB.prepare(`SELECT card_id AS id, qty FROM cards WHERE user_id = ? AND card_id IN (${part.map(() => '?').join(',')})`).bind(userId, ...part).all()).results || [];
+        for (const row of rows) raw[row.id] = Number(row.qty) || 0;
+      }
     }
   }
   const need = (id) => held[id] || 0;

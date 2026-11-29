@@ -145,3 +145,62 @@ body.no-motion .gb-item.is-new .gd-plate, body.no-motion .gb-box::after { animat
 /* The grade it started at shows its number only, so the name keeps its room on a phone. */
 .gb-grades .gb-was > span { display: none; }
 @media (max-width: 380px) { .gb-grades .gd-plate > span { display: none; } }
+
+/* ---- Bulk grading (js/grading-bulk-send.js) ---------------------------------------- */
+.bs-page .gd-lede { margin: 4px 0 0; max-width: 60ch; }
+.bs-stops { grid-template-columns: minmax(0, 320px); }
+.bs-tools { margin: 0 0 10px; }
+.bs-pick { display: flex; align-items: center; gap: 8px; padding-right: 4px; }
+.bs-pick .gb-pick-hit { flex: 1; min-width: 0; grid-template-columns: 26px 40px minmax(0, 1fr); }
+.bs-pick .gb-name small + small { color: var(--k-3); }
+.bs-thumb { display: block; width: 40px; transition: transform 0.16s var(--ease-out); }
+.bs-thumb img { display: block; width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 2px; }
+@media (hover: hover) { .bs-pick .gb-pick-hit:hover .bs-thumb { transform: translateY(-2px) rotate(-2deg); } }
+
+/* Copies: a small ink stepper, shown on every row so the count never jumps in. */
+.bs-qty { flex: none; display: flex; align-items: center; gap: 2px; }
+.bs-step {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: var(--line-w) solid var(--k); border-radius: var(--r); background: var(--box); color: var(--k);
+  font: 700 20px/1 var(--font-h); cursor: pointer; transition: transform 0.12s var(--ease-pop);
+}
+.bs-step:active:not(:disabled) { transform: scale(0.92); }
+.bs-step:disabled { border-color: var(--rule-2); color: var(--k-3); cursor: default; }
+.bs-step:focus-visible { box-shadow: 0 0 0 3px var(--cy-2); outline: none; }
+.bs-count { display: grid; justify-items: center; min-width: 42px; font: 700 18px/1 var(--font-h); font-variant-numeric: tabular-nums; }
+.bs-count small { margin-top: 2px; color: var(--k-3); font: 700 11px/1 var(--font-h); }
+.bs-qty.is-one { padding-right: 38px; }
+.bs-pick:not(.is-on) .bs-count { color: var(--k-3); }
+.bs-more-row { padding: 14px 0; list-style: none; }
+.bs-more-row .gd-more { width: 100%; justify-content: center; }
+
+/* The results: how many of each grade, then one row per card. */
+.bs-tally { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 0; padding: 10px 0; border-top: 1.5px solid var(--rule); border-bottom: 1.5px solid var(--rule); }
+.bs-tally > div { display: flex; align-items: center; gap: 8px; margin: 0; }
+.bs-tally dt, .bs-tally dd { margin: 0; }
+.bs-tally dd { font: 700 20px/1 var(--font-h); font-variant-numeric: tabular-nums; }
+.bs-low { color: var(--k-2); font: 700 13px var(--font-h); }
+.bs-page.is-run .gb-item.is-ten { background: var(--box); }
+.bs-page .gb-item-hit .bs-thumb { width: 40px; }
+.bs-page .gb-out .coin-i { width: 13px; height: 13px; }
+
+@media (max-width: 380px) {
+  .bs-pick .gb-pick-hit { grid-template-columns: 24px 34px minmax(0, 1fr); gap: 9px; }
+  .bs-thumb, .bs-page .gb-item-hit .bs-thumb { width: 34px; }
+  .bs-step { width: 32px; height: 32px; }
+  .bs-count { min-width: 34px; }
+  .bs-qty.is-one { padding-right: 34px; }
+}
+body.no-motion .bs-thumb, body.no-motion .bs-step { transition: none; }
+@media (prefers-reduced-motion: reduce) { .bs-thumb, .bs-step { transition: none; } }
+.bs-line { color: var(--k-3) !important; }
+/* While you scroll the list, the send key rides along above the tab bar. */
+.bs-gobar {
+  position: sticky; bottom: calc(var(--tabbar) + 10px); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 12px 0 0; padding: 10px 12px; border: var(--line-w) solid var(--k); border-radius: var(--r); background: var(--box);
+  box-shadow: 4px 4px 0 var(--k);
+}
+.bs-gobar[hidden] { display: none; }
+.bs-gobar > span { font: 700 15px var(--font-h); font-variant-numeric: tabular-nums; }
+.bs-gobar .solid { flex: none; }
+.bs-gobar > span { display: inline-flex; align-items: center; gap: 4px; } .bs-gobar .coin-i { width: 18px; height: 18px; }
