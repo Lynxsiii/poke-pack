@@ -4,6 +4,8 @@
  *
  *   GET  /api/grading                 { slabs, guards: { owned, equipped }, rulesVersion }
  *   POST /api/grading/submit          { cardId, reverse, requestId }  -> { slab, save }
+ *   POST /api/grading/submit/bulk     { items: [{ cardId, reverse }], requestId, from, maxSpend }
+ *                                     -> { results: [{ i, slab } | { i, skip, reasonText }], stop, save }
  *   POST /api/grading/crack           { slabId }                      -> { save }
  *   POST /api/grading/sell            { slabId, requestId }           -> { sold, save }
  *   POST /api/grading/guard           { slabId, guardId | null }      -> { slab, save }
@@ -452,6 +454,78 @@ async function submit(env, request, helpers, user, body) {
   return rowFor(env, user.id, requestId);
 }
 
+// ---- Bulk grading ------------------------------------------------------------------
+/* Many raw cards at once. Each item is an ordinary submit() with its own requestId
+   (`<requestId>-<from + i>`), so the fee, the odds and the binder rule are the single
+   key's, and a retried chunk finds the rows it already made instead of grading twice.
+   The page sends the list in chunks of BULK_SEND_STEP and passes what is left of its
+   spending limit; a card whose fee is over what is left is skipped, not graded. */
+export const BULK_SEND_MAX = 100;
+export const BULK_SEND_STEP = 20; // about 7 queries a card, well under D1's 1,000 per invocation
+const SKIP_WORDS = {
+  gone: "You don't have that copy any more.",
+  spend: "Over your spending limit.",
+  card: "That card isn't in the catalog.",
+  locked: "That copy is held in a binder pocket.",
+  coins: "Not enough coins left.",
+  cap: `You hit the ${GRADING_LIMITS.maxSlabs} slab limit.`,
+};
+
+async function bulkSubmit(env, request, helpers, user, body) {
+  const requestId = String(body.requestId || "");
+  if (!/^[a-zA-Z0-9-]{8,60}$/.test(requestId)) error("Provide a unique requestId.");
+  const from = Number(body.from || 0);
+  if (!Number.isInteger(from) || from < 0 || from >= BULK_SEND_MAX) error("That batch is out of range.");
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (!items.length) error("Pick some cards.");
+  if (items.length > BULK_SEND_STEP || from + items.length > BULK_SEND_MAX) error(`Send at most ${BULK_SEND_STEP} cards per request, ${BULK_SEND_MAX} in all.`);
+  const limit = body.maxSpend == null || body.maxSpend === "" ? Infinity : Number(body.maxSpend);
+  if (!(limit >= 0)) error("Set a spending limit of zero or more, or leave it empty.");
+  let left = limit;
+  const results = [];
+  let stop = "";
+  for (let k = 0; k < items.length; k++) {
+    const i = from + k;
+    const item = items[k] || {};
+    const cardId = String(item.cardId || "");
+    const reverse = item.reverse === true || item.reverse === 1 || item.reverse === "1";
+    if (stop) {
+      results.push({ i, skip: stop, reasonText: SKIP_WORDS[stop] });
+      continue;
+    }
+    const itemId = `${requestId}-${i}`;
+    const existing = await rowFor(env, user.id, itemId);
+    if (existing) {
+      // A retried chunk: this one was graded and paid for already.
+      left -= existing.fee_cents / 100;
+      results.push({ i, slab: existing });
+      continue;
+    }
+    const card = CARD_ID.test(cardId) ? await helpers.findCatalogCard(env, request, cardId) : null;
+    if (!card) {
+      results.push({ i, skip: "card", reasonText: SKIP_WORDS.card });
+      continue;
+    }
+    const fee = Math.round(gradingFee(card) * 100) / 100;
+    if (fee > left + 1e-9) {
+      results.push({ i, skip: "spend", reasonText: SKIP_WORDS.spend });
+      continue;
+    }
+    try {
+      const row = await submit(env, request, helpers, user, { cardId, reverse, requestId: itemId });
+      left -= row.fee_cents / 100;
+      results.push({ i, slab: row });
+    } catch (err) {
+      const why = /binder-locked/.test(err.message || "") ? "locked" : err.status === 404 ? "gone" : err.status === 402 ? "coins" : err.status === 409 ? "cap" : "";
+      if (!why) throw err;
+      // Out of coins or out of room ends the bulk; a missing copy only skips that card.
+      if (why === "coins" || why === "cap") stop = why;
+      results.push({ i, skip: why, reasonText: SKIP_WORDS[why] });
+    }
+  }
+  return { results, stop };
+}
+
 async function crack(env, user, body) {
   const id = slabIdOf(body);
   const row = await slabFor(env, user.id, id);
@@ -635,7 +709,7 @@ export async function handleGrading(path, method, request, env, helpers) {
       if (!body || typeof body !== "object") error("Expected JSON.");
       return await handleAuto(path, method, request, env, helpers, auth.user, body);
     }
-    const action = path.match(/^\/api\/grading\/(submit|crack|sell|guard|show|guards\/buy)$/)?.[1];
+    const action = path.match(/^\/api\/grading\/(submit|submit\/bulk|crack|sell|guard|show|guards\/buy)$/)?.[1];
     if (!action || method !== "POST") return json({ error: "Not found." }, 404);
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) error("Use this site to grade.", 403);
@@ -651,6 +725,14 @@ export async function handleGrading(path, method, request, env, helpers) {
       if (shut) return shut;
       const row = await submit(env, request, helpers, user, body);
       return json({ slab: await view(row), save: await helpers.loadSave(env, user.id) });
+    }
+    if (action === "submit/bulk") {
+      const shut = await gateResponse(env, json, user.id, "grading");
+      if (shut) return shut;
+      const { results, stop } = await bulkSubmit(env, request, helpers, user, body);
+      const out = [];
+      for (const r of results) out.push(r.slab ? { i: r.i, slab: await view(r.slab) } : r);
+      return json({ results: out, stop, save: await helpers.loadSave(env, user.id) });
     }
     if (action === "crack") {
       await crack(env, user, body);
