@@ -1,5 +1,20 @@
 [
   {
+    "id": "2026-11-29-holo-round",
+    "date": "2026-11-29",
+    "kind": "better",
+    "big": 2,
+    "title": "Better holos on five kinds of card",
+    "summary": "Engraved lines you can see without tilting, less milky wash, and reverse holos that no longer blow out to white.",
+    "items": [
+      "Scarlet & Violet Special Illustration Rares and Ultra Rares: sharper engraving on all 969 cards, and Supporters keep their skin colour under the light.",
+      "Mega gold Hyper Rares: the gold catches the light where the real card does.",
+      "XY full arts: the pale haze is gone.",
+      "Sun & Moon reverse holos: Colorless, Trainer and Special Energy cards fixed.",
+      "Mega Evolution reverse holos: the white blotches on Japanese cards are gone, and Stadiums shine like Trainers."
+    ]
+  },
+  {
     "id": "2026-11-29-mail-reports",
     "date": "2026-11-29",
     "kind": "new",
