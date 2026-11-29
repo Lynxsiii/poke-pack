@@ -148,7 +148,7 @@ import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
 import { initBattles } from "./battles.js?v=13";
-import { initCasino } from "./casino.js?v=47";
+import { initCasino } from "./casino.js?v=48";
 import { coinOf } from "./coin.js?v=9";
 // grading
 import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=26";
@@ -11546,6 +11546,7 @@ const casino = initCasino({
   bar: els.casinoBar,
   user: () => cloudUser,
   settings: () => state.settings,
+  coins: () => Number(state.coins || 0), // the wallet: coins can go into a Jackpot or an Upgrader stake
   featuredSetId: () => liveSet?.id || state.activeSetId,
   applySave: (save) => {
     if (!cloudUser || !save) return;

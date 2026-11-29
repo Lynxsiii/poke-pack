@@ -5,7 +5,11 @@
 
    Slabs are unique (one row each), so a slab tile is a toggle with no stepper.
    A slab counts at its graded value, the figure the Worker freezes at stake time.
-   onConfirm(cards, totalCoins, choices, slabIds).
+   onConfirm(cards, totalCoins, choices, slabIds, coinsValue).
+
+   Coins (opts.coins, Jackpot and Upgrader): a field under the figure puts coins from the wallet in beside the cards. They
+   count at face value in the total, like a slab's graded value; a fill tops up with cards around them. opts.coins is
+   { max (cents or null), note (a line under the field) }; the wallet is ctx.coins().
 
    Two modes. Free: "put up cards", showing the window a challenger may match.
    Match: a target window (min..max coins) the total has to land in.
@@ -124,7 +128,7 @@ export function createStakePicker(ctx) {
   const totalCents = () => {
     let sum = 0;
     for (const [id, qty] of state.picked) sum += cents(state.byId.get(id)?.value || 0) * qty;
-    return sum + slabCents();
+    return sum + slabCents() + (state.coinCents || 0);
   };
   const copies = () => [...state.picked.values()].reduce((n, q) => n + q, 0);
   const slabCents = () => {
@@ -133,9 +137,15 @@ export function createStakePicker(ctx) {
     return sum;
   };
   const slabCount = () => state.pickedSlabs.size;
+  /** What the picked slabs and the typed coins already count for: a fill only fills cards around them. */
+  const heldCents = () => slabCents() + (state.coinCents || 0);
   const hasSlabs = () => state.slabs.length > 0;
   const capped = () => slabCount() >= state.maxSlabs;
-  const stakeWords = (n, s) => (s ? (n ? `${plural(n, "card")}, ${plural(s, "slab")}` : plural(s, "slab")) : plural(n, "card"));
+  const stakeWords = (n, s) => {
+    const parts = [n || !s ? plural(n, "card") : "", s ? plural(s, "slab") : "", state?.coinCents ? `${coins(state.coinCents / 100)} coins` : ""].filter(Boolean);
+    if (state?.coinCents && !n && !s) return "coins only";
+    return parts.join(", ");
+  };
 
   function listed() {
     const q = state.query.trim().toLowerCase();
@@ -294,10 +304,11 @@ export function createStakePicker(ctx) {
       btn.disabled = typed == null;
       btn.textContent = typed == null ? state.confirmLabel(total / 100, n, s) : `Fill to ${coins(typed / 100)}`;
     } else {
-      btn.disabled = !ok || state.busy;
+      btn.disabled = !ok || state.busy || Boolean(coinsWrong());
       btn.innerHTML = state.busy ? state.busyLabel || "Working" : state.confirmLabel(total / 100, n, s);
     }
-    root.querySelector("[data-clear]")?.toggleAttribute("hidden", !n && !s);
+    root.querySelector("[data-clear]")?.toggleAttribute("hidden", !n && !s && !state.coinCents);
+    paintCoins();
     const pickedSeg = root.querySelector('[data-scope="picked"]');
     if (pickedSeg) pickedSeg.textContent = n + s ? `Picked (${count(n + s)})` : "Picked";
   }
@@ -444,13 +455,47 @@ export function createStakePicker(ctx) {
     paintMeter();
   }
 
+  /** The wallet in cents (what the header shows). */
+  const wallet = () => Math.max(0, Math.round((Number(ctx.coins?.()) || 0) * 100));
+  /** The most coins that fit: the wallet, the game's own cap, and in match mode what the window still has room for. */
+  function coinRoom() {
+    let room = wallet();
+    if (state.coinMax != null) room = Math.min(room, state.coinMax);
+    if (state.target) room = Math.min(room, Math.max(0, cents(state.target.max) - (totalCents() - (state.coinCents || 0))));
+    return room;
+  }
+  /** Put `c` cents of coins in (the field shows them unless the player is typing in it). */
+  function setCoins(c) {
+    state.coinCents = Math.max(0, Math.round(c) || 0);
+    const field = root?.querySelector(".cs-coin-in");
+    if (field && document.activeElement !== field) field.value = state.coinCents ? coins(state.coinCents / 100) : "";
+  }
+  /** The line under the coin field: what is wrong first, else the game's note and the wallet. */
+  function paintCoins() {
+    if (!state.coinsOn) return;
+    const note = root.querySelector(".cs-coins-note");
+    const have = wallet();
+    let text = `Counts at face value. You have ${coins(have / 100)}.`;
+    let bad = false;
+    if (state.coinBad) { text = state.coinBad; bad = true; }
+    else if (state.coinCents > have) { text = `You only have ${coins(have / 100)} coins.`; bad = true; }
+    else if (state.coinMax != null && state.coinCents > state.coinMax) { text = `At most ${coins(state.coinMax / 100)} here. ${state.coinNote}`.trim(); bad = true; }
+    else if (state.coinNote) text = `${state.coinNote} You have ${coins(have / 100)}.`;
+    note.textContent = text;
+    note.classList.toggle("is-bad", bad);
+    root.querySelector("[data-coinmax]").disabled = state.busy || !(state.target ? wallet() : coinRoom());
+    root.querySelector(".cs-coin-in").disabled = state.busy;
+  }
+  /** Coins the stake may not hold right now: over the wallet or over the game's cap. */
+  const coinsWrong = () => state.coinsOn && (state.coinBad || state.coinCents > wallet() || (state.coinMax != null && state.coinCents > state.coinMax));
+
   async function confirm() {
     if (state.busy) return;
     state.busy = true;
     paintMeter();
     setError("");
     try {
-      await state.onConfirm([...state.picked].map(([id, qty]) => ({ id, qty })), totalCents() / 100, { ...state.choices }, [...state.pickedSlabs].map((id) => state.slabById.get(id).id));
+      await state.onConfirm([...state.picked].map(([id, qty]) => ({ id, qty })), totalCents() / 100, { ...state.choices }, [...state.pickedSlabs].map((id) => state.slabById.get(id).id), (state.coinCents || 0) / 100);
       close();
     } catch (err) {
       state.busy = false;
@@ -466,7 +511,7 @@ export function createStakePicker(ctx) {
   function runFill(want, { quiet = false } = {}) {
     if (state.loading) { state.pending = () => runFill(want, { quiet }); return; }
     const t = state.target;
-    const held = slabCents();
+    const held = heldCents();
     clearNote();
     if (t && (want < cents(t.min) || want > cents(t.max))) {
       state.flash = `${coins(want / 100)} is outside the window. Needs ${coins(t.min)} to ${coins(t.max)}.`;
@@ -526,7 +571,7 @@ export function createStakePicker(ctx) {
     const field = root?.querySelector(".cs-amount");
     if (field && document.activeElement === field) field.blur();
     if (state.loading) { state.pending = () => quick(kind, opts); return; }
-    const base = poolCents() + slabCents();
+    const base = poolCents() + heldCents();
     if (kind === "match") return runFill(cents(state.target.value ?? (state.target.min + state.target.max) / 2), opts);
     if ((kind === "half" || kind === "all") && !poolCents()) {
       clearNote();
@@ -549,6 +594,7 @@ export function createStakePicker(ctx) {
       scope: "dupes", sort: "value", query: "", shown: PAGE, loading: true, busy: false,
       slabNote: opts.slabNote || "The winner takes the slab. A guard stays with you if the slab is lost.",
       dirty: false, fillNote: "", flash: "", bad: false, pending: null, qtyDirty: null, pressing: false, pressDirty: false, pinned: null,
+      coinsOn: Boolean(opts.coins), coinCents: 0, coinMax: opts.coins?.max ?? null, coinNote: opts.coins?.note || "",
     };
     root = document.createElement("div");
     root.className = "cs-sheet-wrap";
@@ -573,6 +619,12 @@ export function createStakePicker(ctx) {
           <p class="cs-meter-note" id="cs-sheet-note" aria-live="polite"></p>
           <p class="cs-meter-hint" hidden>Slabs count at graded value.</p>
         </div>
+        ${opts.coins ? `<div class="cs-coins">
+          <label class="cs-coins-field"><img class="cs-coins-mark" src="assets/coins/pp-coin-v2.svg" alt="" width="20" height="20" /><span class="cs-coins-word">Coins</span>
+            <input class="cs-coin-in" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" placeholder="0" aria-describedby="cs-coins-note" /></label>
+          <button type="button" class="cs-link cs-coins-max" data-coinmax>${opts.target ? "Pay in coins" : "Max"}</button>
+          <p class="cs-coins-note" id="cs-coins-note"></p>
+        </div>` : ""}
         <div class="cs-tools">
           ${(opts.options || []).map((o) => `<div class="cs-opt"><span>${esc(o.label)}</span><div class="cs-seg" role="group" aria-label="${esc(o.label)}" data-option="${esc(o.key)}">${o.values.map((v) => `<button type="button" data-optval="${esc(v)}" class="${String(v) === String(o.value) ? "on" : ""}">${esc(v)}</button>`).join("")}</div></div>`).join("")}
           <label class="cs-search">${icon("search")}<input type="search" inputmode="search" placeholder="Search your cards" autocomplete="off" enterkeyhint="search" /></label>
@@ -635,7 +687,16 @@ export function createStakePicker(ctx) {
       const sort = e.target.closest("[data-sort]");
       if (sort) { state.pinned = null; state.sort = sort.dataset.sort; paintTools(); paintGrid(); return; }
       if (e.target.closest("[data-more]")) { state.shown += state.scope === "graded" ? SLAB_PAGE : PAGE; paintGrid(); return; }
-      if (e.target.closest("[data-clear]")) { state.picked.clear(); state.pickedSlabs.clear(); clearNote(); state.pinned = null; setError(""); paintGrid(); paintMeter(); return; }
+      if (e.target.closest("[data-clear]")) { state.picked.clear(); state.pickedSlabs.clear(); setCoins(0); clearNote(); state.pinned = null; setError(""); paintGrid(); paintMeter(); return; }
+      if (e.target.closest("[data-coinmax]")) {
+        // Match mode: pay the amount to match in coins alone (the cards and slabs the fill picked go back). Free mode: as many as fit.
+        if (state.target) {
+          state.picked.clear(); state.pickedSlabs.clear(); state.pinned = null;
+          setCoins(Math.min(wallet(), state.coinMax ?? Infinity, cents(state.target.value ?? state.target.min)));
+          paintGrid();
+        } else setCoins(coinRoom());
+        clearNote(); setError(""); paintMeter(); return;
+      }
       if (e.target.closest("[data-confirm]")) confirm();
     });
     root.querySelector(".cs-search input").addEventListener("input", (e) => {
@@ -667,6 +728,18 @@ export function createStakePicker(ctx) {
       root.querySelector(`.cs-step-n[data-qty="${CSS.escape(f.dataset.qty)}"]`)?.blur();
     });
     root.addEventListener("focusout", (e) => { const f = qtyField(e); if (f && !state?.pressing) commitQty(f.dataset.qty); });
+    // The coin field counts as you type (it never refills cards on its own); junk says so under it.
+    const coinIn = root.querySelector(".cs-coin-in");
+    coinIn?.addEventListener("input", () => {
+      const raw = coinIn.value.trim();
+      const c = raw ? parseAmount(raw) : 0;
+      state.coinBad = c == null ? "That isn't a number. Try 50 or 12.5." : "";
+      state.coinCents = c ?? 0;
+      clearNote();
+      paintMeter();
+    });
+    coinIn?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); coinIn.blur(); } });
+    coinIn?.addEventListener("blur", () => { if (!state?.coinBad) setCoins(state?.coinCents || 0); });
     const input = root.querySelector(".cs-amount");
     input.addEventListener("focus", () => setTimeout(() => { if (root && !state.dirty && document.activeElement === input) input.setSelectionRange(0, input.value.length); }, 0));
     // A mouse click into the field would drop the caret after the focus handler selected everything: keep the selection once.

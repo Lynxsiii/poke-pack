@@ -801,6 +801,39 @@ body.cs-locked { overflow: hidden; }
 .cs-meter[data-state="high"] .cs-meter-note { color: var(--bad); }
 .cs-meter-hint { margin: 2px 0 0; color: var(--k-3); font-size: 13px; font-weight: 700; line-height: 1.4; }
 
+/* Coins beside the cards (Jackpot, Upgrader): one line, the house coin, a short field on the ink rule, the note under it. */
+.cs-coins { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 0 20px 8px; }
+.cs-coins-field {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 0 12px;
+  border: 2px solid var(--k); border-radius: var(--r); background: var(--box); color: var(--k); cursor: text;
+}
+.cs-coins-field:focus-within { box-shadow: 0 0 0 3px var(--cy); }
+.cs-coins-mark { flex: none; width: 20px; height: 20px; }
+.cs-coins-word { flex: none; font: italic 700 15px var(--font-h); }
+.cs-coin-in {
+  flex: 1; min-width: 0; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none;
+  color: var(--k); caret-color: var(--cy-2); font: 700 18px var(--font-h); font-variant-numeric: tabular-nums; text-align: right;
+  -webkit-appearance: none; appearance: none;
+}
+.cs-coin-in::placeholder { color: var(--k-3); }
+.cs-coins .cs-coin-in:focus, .cs-coins .cs-coin-in:focus-visible { outline: none; box-shadow: none; } /* the field's own ring shows focus */
+.cs-coin-in:disabled { color: var(--k-2); }
+.cs-coins-max { flex: none; padding: 0 4px; white-space: nowrap; }
+.cs-coins-max:disabled { color: var(--k-3); text-decoration-color: var(--rule-2); cursor: default; }
+.cs-coins-note { grid-column: 1 / -1; margin: 4px 2px 0; color: var(--k-2); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.cs-coins-note.is-bad { color: var(--bad); }
+
+/* Coins on a pile: the house coin as one more thumbnail (cs-stack), or as a tile with its tag (the haul). */
+.cs-coinchip { display: grid; place-items: center; flex: none; width: 30px; height: 42px; margin-left: -14px; border-radius: var(--r-tag); background: var(--k); box-shadow: 0 0 0 1.5px var(--box); }
+.cs-coinchip img { width: 22px; height: 22px; }
+.cs-stack.is-lg > .cs-coinchip { width: 34px; height: 47px; margin-left: -16px; }
+.cs-stack > .cs-coinchip:first-child { margin-left: 0; }
+.cs-coin-tile { cursor: default; }
+.cs-coin-face { display: grid; place-items: center; width: 100%; aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; background: var(--k); }
+.cs-coin-tile .cs-coin-face img { width: 56%; height: auto; aspect-ratio: auto; border-radius: 0; background: none; }
+.cs-stack > .cs-coinchip img { background: none; }
+@media (hover: hover) { .cs-coin-tile:hover { transform: none; } }
+
 .cs-tools { display: grid; gap: 10px; padding: 6px 20px 10px; border-bottom: var(--line-w) solid var(--k); }
 .cs-search {
   display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 12px;

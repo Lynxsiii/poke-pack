@@ -8,6 +8,7 @@ import { JACKPOT_DDL } from './casino-ddl.js';
 import { ensureSlabsSchema, resetSlabsSchemaCache } from './casino-slabs.js';
 import { stakeSlabView } from './grading.js';
 import { gateResponse } from './gates.js';
+import { buildCoinStake } from './casino-coins.js';
 
 /* Casino jackpot (migration 0016). Same shape as the coinflip in worker/casino.js:
    the rules live here and in the triggers of the migration, a client only asks.
@@ -33,7 +34,7 @@ export async function ensureJackpotSchema(env) {
   const rows = (await env.DB.prepare(`SELECT name FROM sqlite_master WHERE name IN (${JACKPOT_OBJECTS.map(() => '?').join(',')})`)
     .bind(...JACKPOT_OBJECTS).all()).results || [];
   if (rows.length < JACKPOT_OBJECTS.length) await env.DB.batch(JACKPOT_DDL.map(sql => env.DB.prepare(sql)));
-  await ensureSlabsSchema(env); // the slab columns and triggers (migration 0022), also applied lazily
+  await ensureSlabsSchema(env); // the slab columns and triggers (migration 0022) and coins-v1 (0047), also applied lazily
   jackpotSchemaReady = true;
 }
 
@@ -84,7 +85,7 @@ export function viewJackpot(row, entries, now = Date.now()) {
   const window = jackpotWindow(row.min_value);
   return { id: row.id, status: open && row.expires_at <= now ? 'expired' : row.status, hostId: row.host_id,
     maxPlayers: row.max_players, seatsOpen: Math.max(0, row.max_players - entries.length),
-    entries: entries.map(e => ({ seat: e.seat, player: player(e), stake: stakeView(parse(e.stake)), slabs: slabsView(parse(e.slabs)), value: centsToCoins(e.value),
+    entries: entries.map(e => ({ seat: e.seat, player: player(e), stake: stakeView(parse(e.stake)), slabs: slabsView(parse(e.slabs)), coins: centsToCoins(e.coins), value: centsToCoins(e.value),
       odds: total ? Math.round(e.value / total * 10000) / 10000 : 0, won: row.status === 'done' && row.winner_seat === e.seat })),
     pot: centsToCoins(total), minValue: centsToCoins(window.min), maxValue: centsToCoins(window.max),
     winnerSeat: row.winner_seat, createdAt: row.created_at, expiresAt: row.expires_at, drawnAt: row.drawn_at };
@@ -106,9 +107,14 @@ export async function maintainJackpots(env, now = Date.now()) {
 }
 
 // ---- Writing -----------------------------------------------------------------
-const entryInsert = (env, id, seat, userId, persona, stake, value, now, slabs = []) =>
-  env.DB.prepare(`INSERT INTO jackpot_entries(jackpot_id, seat, user_id, bot, bot_persona, stake, slabs, value, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(id, seat, userId, persona ? 1 : 0, persona, JSON.stringify(stake), slabs.length ? JSON.stringify(slabs) : null, value, now);
+const entryInsert = (env, id, seat, userId, persona, stake, value, now, slabs = [], coins = 0) =>
+  env.DB.prepare(`INSERT INTO jackpot_entries(jackpot_id, seat, user_id, bot, bot_persona, stake, slabs, value, created_at, coins) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, seat, userId, persona ? 1 : 0, persona, JSON.stringify(stake), slabs.length ? JSON.stringify(slabs) : null, value, now, coins);
+/** The binder statement for the cards and slabs leaving with an entry; none when the entry is coins only. */
+const entryBinder = async (env, helpers, shared, userId, id, built) => built.collection
+  ? [await shared.binderStatement(env, helpers, userId, built.collection, built.stake,
+    { sql: 'AND EXISTS(SELECT 1 FROM jackpot_entries WHERE jackpot_id = ? AND user_id = ?)', args: [id, userId] }, built.slabs)]
+  : [];
 /** The draw, guarded so it only lands on the exact table the winner was rolled for (a leave or join in between voids it). */
 const drawStatement = (env, id, winnerSeat, now, count, sum) =>
   env.DB.prepare(`UPDATE jackpots SET status = 'done', winner_seat = ?, drawn_at = ?
@@ -163,13 +169,14 @@ async function createPot(env, request, helpers, shared, user, body, quick) {
     const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM jackpots WHERE host_id = ? AND status = 'open'").bind(user.id).first();
     if (open.n >= JACKPOT_RULES.maxOpen) error(`You can host ${JACKPOT_RULES.maxOpen} open jackpots at once. Cancel one first.`, 409);
   }
-  const { stake, slabs, value, collection } = await shared.buildStake(env, request, helpers, user.id, body.cards, JACKPOT_RULES, 'jackpot', body.slabs);
+  const built = await buildCoinStake(env, request, helpers, shared, user.id, body, JACKPOT_RULES, 'jackpot');
+  const { stake, slabs, value, coins } = built;
   const now = Date.now(); const id = crypto.randomUUID();
   const entries = [{ seat: 0, value, user_id: user.id }];
   const statements = [
     env.DB.prepare(`INSERT INTO jackpots(id, host_id, request_id, max_players, min_value, created_at, expires_at) VALUES(?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, user.id, requestId, players, value, now, now + JACKPOT_RULES.openHours * 3600000),
-    entryInsert(env, id, 0, user.id, null, stake, value, now, slabs),
+    entryInsert(env, id, 0, user.id, null, stake, value, now, slabs, coins),
   ];
   if (quick) {
     const bots = await botEntries(env, request, helpers, shared, stake, slabs, value, players - 1, []);
@@ -178,8 +185,7 @@ async function createPot(env, request, helpers, shared, user, body, quick) {
   } else {
     await gameSeed(env, 'jackpot', id); // the pot's seed is fixed (and its hash shown) before anyone joins
   }
-  statements.push(await shared.binderStatement(env, helpers, user.id, collection, stake,
-    { sql: 'AND EXISTS(SELECT 1 FROM jackpot_entries WHERE jackpot_id = ? AND user_id = ?)', args: [id, user.id] }, slabs));
+  statements.push(...await entryBinder(env, helpers, shared, user.id, id, built));
   try { await env.DB.batch(statements); }
   catch (err) {
     // A double-tapped create that lost the race: the winner's row is the answer.
@@ -216,15 +222,14 @@ async function joinPot(env, request, helpers, shared, user, id, body) {
     if (row.status !== 'open' || row.expires_at <= now) error('That jackpot is over.', 409);
     const seats = freeSeats(entries, row.max_players);
     if (!seats.length) error('That jackpot is full.', 409);
-    built ||= await shared.buildStake(env, request, helpers, user.id, body.cards, JACKPOT_RULES, 'jackpot', body.slabs);
-    const { stake, slabs, value, collection } = built;
+    built ||= await buildCoinStake(env, request, helpers, shared, user.id, body, JACKPOT_RULES, 'jackpot');
+    const { stake, slabs, value, coins } = built;
     const { min, max } = jackpotWindow(row.min_value);
-    if (value < min || value > max) error(`Put up between ${centsToCoins(min)} and ${centsToCoins(max)} coins of cards to join.`);
+    if (value < min || value > max) error(`Put up between ${centsToCoins(min)} and ${centsToCoins(max)} coins to join.`);
     const seat = seats[0]; const all = [...entries, { seat, value, user_id: user.id }];
-    const statements = [entryInsert(env, id, seat, user.id, null, stake, value, now, slabs)];
+    const statements = [entryInsert(env, id, seat, user.id, null, stake, value, now, slabs, coins)];
     if (all.length >= row.max_players) statements.push(...await drawWith(env, id, all, now)); // the last seat: settle in the same transaction
-    statements.push(await shared.binderStatement(env, helpers, user.id, collection, stake,
-      { sql: 'AND EXISTS(SELECT 1 FROM jackpot_entries WHERE jackpot_id = ? AND user_id = ?)', args: [id, user.id] }, slabs));
+    statements.push(...await entryBinder(env, helpers, shared, user.id, id, built));
     try { await env.DB.batch(statements); }
     catch (err) { if (raceClash(err)) continue; throw err; } // someone took the seat first: read the table again
     if (all.length >= row.max_players) await drawPot(env, id, { now }); // a no-op unless the in-batch draw was voided
@@ -296,7 +301,7 @@ async function addBots(env, request, helpers, shared, user, id, body) {
 }
 
 // ---- Routes ------------------------------------------------------------------
-const CONFLICT = /no longer have|already settled|has expired|is full|is over|already in|Cancel or leave|cannot be drawn/;
+const CONFLICT = /no longer have|only have|already settled|has expired|is full|is over|already in|Cancel or leave|cannot be drawn/;
 export async function handleJackpots(path, method, request, env, helpers, shared) {
   try {
     await ensureJackpotSchema(env);

@@ -1,6 +1,6 @@
 import { ALL_SETS, money, offerPackCount, sellValue } from '../js/catalog.js';
 import { cartEligible } from '../js/orders-rules.js';
-import { UPGRADER_RULES, hasMarketPrice, slabTargetValue, upgradeChance } from '../js/upgrader-rules.js';
+import { UPGRADER_RULES, hasMarketPrice, maxCoinsFor, slabTargetValue, upgradeChance } from '../js/upgrader-rules.js';
 import { avatarId, avatarStyle } from '../js/cosmetics.js';
 import { UPGRADER_DDL, UPGRADER_V2_DDL } from './casino-ddl.js';
 import { ensureCasinoSchema } from './casino.js';
@@ -12,6 +12,7 @@ import { gateResponse } from './gates.js';
 import { takeRoll } from './fair.js';
 import { notShadow } from './test-mode.js';
 import { upgradeRoll } from '../js/fair.js';
+import { buildCoinStake, checkCoins, ensureUpgraderCoins } from './casino-coins.js';
 
 /* Casino Upgrader (migration 0028). Put up cards and/or graded slabs (valued like every casino stake) and pick a target worth
    more: any card of any set, or any sealed product the shop sells. One roll decides it:
@@ -51,6 +52,7 @@ export async function ensureUpgraderSchema(env) {
         // upgrader-v2 (migration 0031, slab targets): replace the two triggers, in one atomic batch, while either lacks its marker.
         const triggers = (await env.DB.prepare(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('upgrade_check', 'upgrade_take')`).all()).results || [];
         if (triggers.length < 2 || triggers.some(row => !String(row.sql).includes('upgrader-v2'))) await env.DB.batch(UPGRADER_V2_DDL.map(sql => env.DB.prepare(sql)));
+        await ensureUpgraderCoins(env); // coins-v1 (migration 0048): coins in a stake, always after upgrader-v2
         upgraderSchemaReady = true;
       } catch (err) {
         console.error('ensureUpgraderSchema', err);
@@ -87,7 +89,7 @@ export function viewUpgrade(row) {
   return { id: row.id,
     player: { userId: row.user_id, name: row.user_name || 'Trainer', handle: row.user_handle || '', color: row.user_color || 'gold',
       avatar: avatarId(row.user_avatar), avatarStyle: avatarStyle(row.user_avatar_style) },
-    stake: stakeView(parse(row.stake)), slabs: slabsView(parse(row.slabs)), stakeValue: centsToCoins(row.stake_value),
+    stake: stakeView(parse(row.stake)), slabs: slabsView(parse(row.slabs)), coins: centsToCoins(row.coins), stakeValue: centsToCoins(row.stake_value),
     target: { kind: row.target_kind, id: row.target_id, setId: (sealed ? row.target_set : snap.setId) ?? '', name: snap.name ?? '', image: snap.image ?? '',
       small: snap.small ?? null, number: snap.number ?? null, rarity: snap.rarity ?? null, short: snap.short ?? null, packs: snap.packs ?? null,
       ...(snap.grade ? { grade: snap.grade, blackLabel: Boolean(snap.bl) } : {}) },
@@ -138,7 +140,8 @@ async function resolveTarget(env, request, helpers, raw) {
 // Errors the triggers raise, with the status a player should see.
 const TRIGGER_ERRORS = [
   [/You no longer have those (?:cards|slabs)\./, 409],
-  [/That (?:stake|upgrade|target) is not valid\.|Put up at least one card\./, 400],
+  [/You no longer have those coins\./, 409],
+  [/That (?:stake|upgrade|target) is not valid\.|Put up at least one card\.|Coins can cover at most a quarter of the target\./, 400],
 ];
 
 // ---- The API ---------------------------------------------------------------
@@ -195,9 +198,11 @@ async function createUpgrade(env, request, helpers, shared, user, body) {
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) error('Provide a unique requestId.');
   const existing = await findByRequest(env, user.id, requestId);
   if (existing) return { id: existing.id }; // a retry: the stake already moved
-  const { stake, slabs, value: stakeValue, collection } = await shared.buildStake(env, request, helpers, user.id, body.cards, UPGRADER_RULES, 'upgrade', body.slabs);
+  const { stake, slabs, value: stakeValue, coins, collection } = await buildCoinStake(env, request, helpers, shared, user.id, body, UPGRADER_RULES, 'upgrade', { wallet: false });
   const target = await resolveTarget(env, request, helpers, body.target);
   if (target.value <= stakeValue) error('Pick a target worth more than your stake.');
+  if (coins > maxCoinsFor(target.value)) error(`Coins can cover at most a quarter of the target: ${centsToCoins(maxCoinsFor(target.value))} coins for this one.`);
+  await checkCoins(env, user.id, coins);
   const chance = upgradeChance(stakeValue, target.value);
   if (chance < UPGRADER_RULES.minChance) error('That target is too far away for this stake.');
   if (body.expectedChance !== undefined && body.expectedChance !== null) {
@@ -208,15 +213,19 @@ async function createUpgrade(env, request, helpers, shared, user, body) {
   const fair = await takeRoll(env, user.id);
   const roll = await fair.choose(upgradeRoll, (r) => (r < chance ? 1 : 0), { enough: 1, worst: 0 }); const won = roll < chance;
   const now = Date.now(); const id = crypto.randomUUID();
-  const insert = env.DB.prepare(`INSERT INTO upgrades(id, user_id, request_id, stake, slabs, stake_value, target_kind, target_id, target_set, target, target_value, chance, roll, won, created_at)
-    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, user.id, requestId, JSON.stringify(stake), slabs.length ? JSON.stringify(slabs) : null, stakeValue,
-    target.kind, target.id, target.kind === 'sealed' ? target.setId : null, JSON.stringify(target.snapshot), target.value, chance, roll, won ? 1 : 0, now);
+  const insert = env.DB.prepare(`INSERT INTO upgrades(id, user_id, request_id, stake, slabs, stake_value, target_kind, target_id, target_set, target, target_value, chance, roll, won, created_at, coins)
+    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, user.id, requestId, JSON.stringify(stake), slabs.length ? JSON.stringify(slabs) : null, stakeValue,
+    target.kind, target.id, target.kind === 'sealed' ? target.setId : null, JSON.stringify(target.snapshot), target.value, chance, roll, won ? 1 : 0, now, coins);
   // A won card is owned from this moment, so the binder keeps a slot for it even when a staked slab or card of the same id leaves.
-  const after = { ...collection };
-  if (won && target.kind === 'card') after[target.id] = (after[target.id] || 0) + 1;
-  const binder = await shared.binderStatement(env, helpers, user.id, after, stake, { sql: 'AND EXISTS(SELECT 1 FROM upgrades WHERE id = ?)', args: [id] }, slabs);
+  // A coins-only stake moves no card, so it has no binder slots to drop.
+  const statements = [insert];
+  if (collection) {
+    const after = { ...collection };
+    if (won && target.kind === 'card') after[target.id] = (after[target.id] || 0) + 1;
+    statements.push(await shared.binderStatement(env, helpers, user.id, after, stake, { sql: 'AND EXISTS(SELECT 1 FROM upgrades WHERE id = ?)', args: [id] }, slabs));
+  }
   const fairLog = fair.log('upgrader', id, { chance }, { roll, won }, now);
-  try { await env.DB.batch([insert, binder, fairLog]); }
+  try { await env.DB.batch([...statements, fairLog]); }
   catch (err) {
     // A double-tapped request that lost the race (or an answer that was lost after the batch committed): the row that exists is the answer.
     const raced = await findByRequest(env, user.id, requestId);

@@ -163,6 +163,8 @@ export function createJackpot(ctx) {
     </article>`;
   };
 
+  const coinsIn = (list) => Math.round(list.reduce((n, e) => n + (Number(e.coins) || 0), 0) * 100) / 100;
+
   const doneRowHTML = (pot, attr = "") => {
     const winner = pot.entries.find((e) => e.won)?.player;
     const lost = pot.entries.filter((e) => !e.won);
@@ -170,7 +172,7 @@ export function createJackpot(ctx) {
       <span class="rt-row-lab cs-row-lab">${seatAvatar(winner)}</span>
       <span class="cs-row-main">
         <span class="cs-row-line"><b>${esc(playerName(winner))}</b><small>beat ${plural(pot.entries.length - 1, "player")}</small></span>
-        ${stakeStack(lost.flatMap((e) => e.stake), 3, "cs-row-stack", lost.flatMap((e) => e.slabs || []))}
+        ${stakeStack(lost.flatMap((e) => e.stake), 3, "cs-row-stack", lost.flatMap((e) => e.slabs || []), coinsIn(lost))}
       </span>
       <span class="cs-row-end"><span class="cs-row-fig">${coinTag(pot.pot)}</span></span>
     </a>`;
@@ -184,7 +186,7 @@ export function createJackpot(ctx) {
     const fresh = !prev || was == null;
     return `<li class="jp-entry${e.won ? " is-won" : ""}${moved ? " is-moved" : ""}" data-seat="${e.seat}"${fresh ? " data-new" : ""} style="--i:${Math.min(fresh && prev ? 0 : i, 9)}${moved ? `;--from:${Math.min(8, was / e.odds).toFixed(4)}` : ""}">
       ${playerChip(e.player)}
-      <span class="jp-entry-stake">${stakeStack(e.stake, 3, "is-lg", e.slabs)}</span>
+      <span class="jp-entry-stake">${stakeStack(e.stake, 3, "is-lg", e.slabs, e.coins)}</span>
       <span class="jp-entry-figs">${coinTag(e.value)}</span>
       <span class="jp-share"><em class="jp-odds">${pct(e.odds)}</em><span class="jp-bar" aria-hidden="true"><b style="width:${Math.max(2, e.odds * 100)}%"></b></span></span>
     </li>`;
@@ -222,8 +224,8 @@ export function createJackpot(ctx) {
     const timeShare = pot.status === "open" ? Math.max(0, Math.min(1, (pot.expiresAt - clockNow()) / span)) : 0;
     const line =
       pot.status === "open"
-        ? `${pot.entries.length} of ${pot.maxPlayers} seats. Enter with ${coins(pot.minValue)} to ${coins(pot.maxValue)} coins of cards or slabs${left ? `, closes in ${left}` : ""}.`
-        : pot.status === "done" ? `${pot.entries.length} players, ${countLine(pot.entries.flatMap((e) => e.stake), pot.entries.flatMap((e) => e.slabs || []))} in the pot.` : "This pot was cancelled. Every pile went back to its owner.";
+        ? `${pot.entries.length} of ${pot.maxPlayers} seats. Enter with ${coins(pot.minValue)} to ${coins(pot.maxValue)} in cards, slabs or coins${left ? `, closes in ${left}` : ""}.`
+        : pot.status === "done" ? `${pot.entries.length} players, ${countLine(pot.entries.flatMap((e) => e.stake), pot.entries.flatMap((e) => e.slabs || []), coinsIn(pot.entries))} in the pot.` : "This pot was cancelled. Every pile went back to its owner.";
     root.innerHTML = `<div class="cs-page jp-page jp-table" data-status="${esc(pot.status)}">
       <a class="cs-back" href="/casino/jackpot" data-nav>${icon("back")}Jackpot</a>
       <div class="jp-board">
@@ -272,7 +274,10 @@ export function createJackpot(ctx) {
   /** What the viewer put in and lost, in one quiet line. */
   const lossLine = (pot) => {
     const lost = pot.entries.find((e) => me() && e.player.userId === me().id && !e.won);
-    return lost ? `You lose ${coins(lost.value)} coins of ${(lost.slabs || []).length ? "cards and slabs" : "cards"}.` : "";
+    if (!lost) return "";
+    const kinds = [lost.stake?.length ? "cards" : "", (lost.slabs || []).length ? "slabs" : "", Number(lost.coins) > 0 ? "coins" : ""].filter(Boolean);
+    const what = kinds.length === 1 && kinds[0] === "coins" ? "coins" : `coins of ${kinds.join(kinds.length > 2 ? ", " : " and ").replace(/, (\w+)$/, " and $1")}`;
+    return `You lose ${coins(lost.value)} ${what}.`;
   };
 
   /** A quiet second line when the viewer lost a slab: where it went, and that its guard stays. */
@@ -297,7 +302,7 @@ export function createJackpot(ctx) {
       const sub = root.querySelector(".jp-sub");
       if (sub && pot.status === "open") {
         const left = timeLeft(pot.expiresAt - clockNow());
-        sub.textContent = `${pot.entries.length} of ${pot.maxPlayers} seats. Enter with ${coins(pot.minValue)} to ${coins(pot.maxValue)} coins of cards or slabs${left ? `, closes in ${left}` : ""}.`;
+        sub.textContent = `${pot.entries.length} of ${pot.maxPlayers} seats. Enter with ${coins(pot.minValue)} to ${coins(pot.maxValue)} in cards, slabs or coins${left ? `, closes in ${left}` : ""}.`;
         const bar = root.querySelector(".jp-time .rt-track > i");
         if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (pot.expiresAt - clockNow()) / (JACKPOT_RULES.openHours * 3600000))).toFixed(4)})`;
       }
@@ -330,11 +335,12 @@ export function createJackpot(ctx) {
     if (haul && winner) {
       const all = pot.entries.filter((e) => !e.won).flatMap((e) => e.stake);
       const allSlabs = pot.entries.filter((e) => !e.won).flatMap((e) => e.slabs || []);
+      const allCoins = coinsIn(pot.entries);
       const mineWon = Boolean(me() && winner.player.userId === me().id);
       haul.hidden = false;
       haul.innerHTML = `<h2 class="cs-h">What ${mineWon ? "you won" : `${esc(playerName(winner.player))} won`}</h2>${
-        mineWon && allSlabs.length ? `<p class="cs-won-line">${esc(`You won ${plural(allSlabs.length, "slab")}`)}</p>` : ""
-      }<div class="cf-pile">${pileTiles(all, allSlabs)}</div>`;
+        mineWon && (allSlabs.length || allCoins) ? `<p class="cs-won-line">${esc(`You won ${[allSlabs.length ? plural(allSlabs.length, "slab") : "", allCoins ? `${coins(allCoins)} coins, already in your wallet` : ""].filter(Boolean).join(" and ")}`)}</p>` : ""
+      }<div class="cf-pile">${pileTiles(all, allSlabs, coinsIn(pot.entries.filter((e) => !e.won)))}</div>`;
     }
     const actions = root.querySelector(".jp-actions");
     const iWon = Boolean(me() && winner?.player.userId === me().id);
@@ -398,9 +404,10 @@ export function createJackpot(ctx) {
       confirmLabel: (total) => (quick ? `Play a quick pot for ${coins(total)}` : `Start a pot with ${coins(total)}`),
       busyLabel: quick ? "Drawing" : "Setting the table",
       noun: "pot",
-      hint: (total) => (total > 0 ? `Others can enter with ${coins(total)} to ${coins(total * JACKPOT_RULES.maxMultiple)} coins of cards or slabs.` : "Tap cards or slabs to put them in. They leave your collection until the pot is drawn."),
-      onConfirm: async (cards, _total, choices, slabIds) => {
-        const data = await post(quick ? "/api/casino/jackpots/quick" : "/api/casino/jackpots", { requestId: uuid(), cards, slabs: slabIds || [], players: Number(choices.players) });
+      hint: (total) => (total > 0 ? `Others can enter with ${coins(total)} to ${coins(total * JACKPOT_RULES.maxMultiple)} in cards, slabs or coins.` : "Tap cards or slabs, or put in coins. They leave you until the pot is drawn."),
+      coins: {},
+      onConfirm: async (cards, _total, choices, slabIds, coinsValue) => {
+        const data = await post(quick ? "/api/casino/jackpots/quick" : "/api/casino/jackpots", { requestId: uuid(), cards, slabs: slabIds || [], ...(coinsValue ? { coins: coinsValue } : {}), players: Number(choices.players) });
         ctx.clock.sync(data.serverNow);
         if (quick) pendingSave = data.save;
         else ctx.applySave?.(data.save);
@@ -421,8 +428,9 @@ export function createJackpot(ctx) {
       target: { min: pot.minValue, max: pot.maxValue, value: pot.minValue },
       confirmLabel: (total) => `Put in ${coins(total)}`,
       busyLabel: "Joining",
-      onConfirm: async (cards, _total, _choices, slabIds) => {
-        const data = await post(`/api/casino/jackpots/${encodeURIComponent(id)}/join`, { cards, slabs: slabIds || [] });
+      coins: {},
+      onConfirm: async (cards, _total, _choices, slabIds, coinsValue) => {
+        const data = await post(`/api/casino/jackpots/${encodeURIComponent(id)}/join`, { cards, slabs: slabIds || [], ...(coinsValue ? { coins: coinsValue } : {}) });
         ctx.clock.sync(data.serverNow);
         if (data.jackpot.status === "done") pendingSave = data.save;
         else ctx.applySave?.(data.save);

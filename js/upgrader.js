@@ -10,9 +10,9 @@
    The stage is three things in a row: your stake, the dial, the target. The
    dial is the whole page: a ring whose ink arc is the part of the ring that
    wins, and a needle that spins and stops somewhere on it. */
-import { api, esc, coins, icon, uuid, plural, countLine, copiesIn, playerName, emptyLine, emptyBox, seatAvatar, slabTileHTML, tagHTML, stickerHTML, coinTag, arrivals } from "./casino-kit.js";
-import { UPGRADER_RULES, upgradeChance, chanceText, multiplierText } from "./upgrader-rules.js?v=3";
-import { createTargetPicker } from "./target-picker.js?v=12";
+import { api, esc, coins, icon, uuid, plural, countLine, copiesIn, playerName, emptyLine, emptyBox, seatAvatar, slabTileHTML, tagHTML, stickerHTML, coinTag, arrivals, coinStackHTML } from "./casino-kit.js";
+import { UPGRADER_RULES, upgradeChance, chanceText, multiplierText, maxCoinsFor } from "./upgrader-rules.js?v=4";
+import { createTargetPicker } from "./target-picker.js?v=13";
 import { mountWinnings, winningsSlot } from "./casino-winnings.js";
 import { gateLock, gateNoticeHTML, gateRefusal } from "./gate-notice.js";
 import { ALL_SETS } from "./catalog.js";
@@ -48,7 +48,7 @@ export function createUpgrader(ctx) {
   let shown = null; // the finished upgrade on /casino/upgrader/<id>
 
   // The play state: what is on the stage.
-  let stake = null; // { cards:[{id,qty}], slabIds, cents, value, items, slabs }
+  let stake = null; // { cards:[{id,qty}], slabIds, coins, cents, value, items, slabs }
   let target = null; // what the target picker handed back
   let chanceOverride = 0; // the server's new chance after a 409, until either side changes
   let attempt = null; // { id } the requestId of the press in flight, kept across a retry
@@ -93,9 +93,10 @@ export function createUpgrader(ctx) {
     const parts = [
       ...(d.slabs || []).map((s) => ({ v: Number(s.value) || 0, html: `<span class="ug-fan-i is-slab">${slabTileHTML(s, "mini")}</span>` })),
       ...(d.stake || []).map((c) => ({ v: (Number(c.value) || 0) * (c.qty || 1), html: `<span class="ug-fan-i"><img src="${esc(c.small || c.image)}" alt="" loading="lazy" decoding="async" /></span>` })),
+      ...(Number(d.coins) > 0 ? [{ v: Number(d.coins), coin: true, html: `<span class="ug-fan-i is-coins">${coinStackHTML()}</span>` }] : []),
     ].sort((a, b) => b.v - a.v);
     const shownParts = parts.slice(0, 3);
-    const more = copiesIn(d.stake) + (d.slabs || []).length - shownParts.length;
+    const more = copiesIn(d.stake) + (d.slabs || []).length + (Number(d.coins) > 0 ? 1 : 0) - shownParts.length;
     return `<span class="ug-art-wrap"><span class="ug-fan">${shownParts.map((p) => p.html).join("")}</span>${
       more > 0 ? `<b class="ug-more">+${Number(more).toLocaleString("en-US")}</b>` : ""}<span class="ug-gone" aria-hidden="true">Used</span></span>`;
   }
@@ -103,12 +104,12 @@ export function createUpgrader(ctx) {
   function stakeSlotHTML(m) {
     const d = m.stake;
     if (!d) {
-      return `<button class="ug-slot ug-stake is-empty" type="button" data-stake aria-label="Put up cards or slabs">
+      return `<button class="ug-slot ug-stake is-empty" type="button" data-stake aria-label="Put up cards, slabs or coins">
         <span class="ug-label">Your stake</span><span class="ug-art-wrap"><span class="ug-empty rt-empty">${icon("plus")}<span>Put up cards</span></span></span></button>`;
     }
     const body = `<span class="ug-label">Your stake</span>${fanHTML(d)}
       <span class="ug-fig">${tagHTML(d.value)}</span>
-      <span class="ug-count">${esc(countLine(d.stake, d.slabs))}</span>
+      <span class="ug-count">${esc(countLine(d.stake, d.slabs, d.coins))}</span>
       ${m.interactive ? `<span class="ug-change">Change</span>` : ""}`;
     return m.interactive
       ? `<button class="ug-slot ug-stake" type="button" data-stake aria-label="Your stake, ${esc(coins(d.value))} coins. Change it">${body}</button>`
@@ -161,7 +162,7 @@ export function createUpgrader(ctx) {
   /** What the stage shows right now, from the play state. */
   function playModel() {
     const up = outcome;
-    const stakeDisp = stake ? { stake: stake.items, slabs: stake.slabs, value: stake.value } : null;
+    const stakeDisp = stake ? { stake: stake.items, slabs: stake.slabs, coins: stake.coins, value: stake.value } : null;
     const chance = up ? up.chance : chanceNow();
     return {
       stake: stakeDisp,
@@ -178,7 +179,7 @@ export function createUpgrader(ctx) {
   /** What the stage shows for a finished upgrade somebody else (or I) made. */
   function viewModel(up) {
     return {
-      stake: { stake: up.stake, slabs: up.slabs || [], value: up.stakeValue },
+      stake: { stake: up.stake, slabs: up.slabs || [], coins: up.coins || 0, value: up.stakeValue },
       target: { ...up.target, value: up.targetValue },
       chance: up.chance,
       mult: multiplierText(cents(up.stakeValue), cents(up.targetValue)),
@@ -234,10 +235,14 @@ export function createUpgrader(ctx) {
     const sc = stakeCents();
     const tc = targetCents();
     if (busy) return { label: "Upgrading", disabled: true, hint: "" };
-    if (!stake && !target) return { label: "Upgrade", disabled: true, hint: "Put up cards, then pick what you want." };
-    if (!stake) return { label: "Put up cards", disabled: true, hint: "Put up cards worth less than your target." };
+    if (!stake && !target) return { label: "Upgrade", disabled: true, hint: "Put up cards or coins, then pick what you want." };
+    if (!stake) return { label: "Put up cards", disabled: true, hint: "Put up cards or coins worth less than your target." };
     if (!target) return { label: "Pick a target", disabled: true, hint: "Pick a card, a slab or a sealed product worth more than your stake." };
     if (tc <= sc && !chanceOverride) return { label: "Pick a target worth more", disabled: true, hint: `Your stake is worth ${coins(sc / 100)}. The target has to be worth more.` };
+    const coinCap = maxCoinsFor(tc);
+    if (stake.coins && cents(stake.coins) > coinCap) {
+      return { label: "Too many coins", disabled: true, hint: `Coins can cover at most a quarter of the target: ${coins(coinCap / 100)} for this one. Take some out, add cards, or pick a bigger target.` };
+    }
     const ch = chanceNow();
     if (ch < s.minChance) return { label: "Too far away", disabled: true, hint: "That target is too far away for this stake. Pick a closer one." };
     return {
@@ -358,7 +363,7 @@ export function createUpgrader(ctx) {
     root.innerHTML = `<div class="cs-page ug-page">
       <header class="cs-head">
         <h1 class="page-title">Upgrader</h1>
-        <p class="cs-lede">Put up cards for a card, a slab or a box worth more.</p>
+        <p class="cs-lede">Put up cards or coins for a card, a slab or a box worth more.</p>
       </header>
       <div class="ug-gate"></div>
       <div class="ug-main">
@@ -435,7 +440,7 @@ export function createUpgrader(ctx) {
     return true;
   };
 
-  function setStake(cards, total, slabIds) {
+  function setStake(cards, total, slabIds, coinsValue = 0) {
     const snap = ctx.owned?.() || { cards: [], slabs: [] };
     const byId = new Map((snap.cards || []).map((e) => [e.id, e]));
     const slabById = new Map((snap.slabs || []).map((s) => [String(s.id), s]));
@@ -444,7 +449,7 @@ export function createUpgrader(ctx) {
       return { id: c.id, qty: c.qty, name: e.name || "Card", image: e.image || "", small: e.small || e.image || "", value: e.value || 0 };
     });
     const slabs = (slabIds || []).map((id) => slabById.get(String(id))).filter(Boolean);
-    stake = { cards, slabIds: slabIds || [], cents: cents(total), value: total, items, slabs };
+    stake = { cards, slabIds: slabIds || [], coins: coinsValue || 0, cents: cents(total), value: total, items, slabs };
     chanceOverride = 0;
     attempt = null;
     landed = "stake";
@@ -481,8 +486,13 @@ export function createUpgrader(ctx) {
     if (needSignIn()) return;
     if (lock()) return ctx.toast?.(gateRefusal(lock()));
     const r = rules();
+    const cap = target ? maxCoinsFor(targetCents()) : null;
     ctx.picker.open({
-      title: "Put up cards or slabs",
+      title: "Put up cards, slabs or coins",
+      coins: {
+        max: cap,
+        note: target ? `Coins can cover up to ${coins(cap / 100)} for this target, a quarter of its worth.` : "Coins can cover up to a quarter of your target's worth.",
+      },
       confirmLabel: (total) => `Put up ${coins(total)}`,
       busyLabel: "Putting them up",
       noun: "upgrade",
@@ -490,7 +500,7 @@ export function createUpgrader(ctx) {
       maxSlabs: r.maxSlabs,
       slabNote: "Slabs are used up, win or lose. The guard stays with you.",
       hint: () => "Pick a target worth more than this.",
-      onConfirm: async (cards, total, _choices, slabIds) => setStake(cards, total, slabIds),
+      onConfirm: async (cards, total, _choices, slabIds, coinsValue) => setStake(cards, total, slabIds, coinsValue),
     });
   }
 
@@ -498,7 +508,9 @@ export function createUpgrader(ctx) {
     if (phase !== "idle" || busy) return;
     const refresh = refreshTargets;
     refreshTargets = false;
-    targets.open({ stakeCents: stakeCents(), current: target, onPick: setTarget, ...(refresh ? { refresh: true } : {}) });
+    // Coins can cover at most a quarter of the target: anything under four times the coins is out of reach.
+    const floorCents = stake?.coins ? cents(stake.coins) * 4 : 0;
+    targets.open({ stakeCents: stakeCents(), current: target, onPick: setTarget, floorCents, ...(refresh ? { refresh: true } : {}) });
   }
 
   const targetBody = (t) => (t.kind === "sealed" ? { kind: "sealed", setId: t.setId, id: t.id } : { kind: "card", id: t.id, ...(t.grade ? { grade: t.grade, blackLabel: Boolean(t.blackLabel) } : {}) });
@@ -518,6 +530,7 @@ export function createUpgrader(ctx) {
         requestId: attempt.id,
         cards: stake.cards,
         slabs: stake.slabIds,
+        ...(stake.coins ? { coins: stake.coins } : {}),
         target: targetBody(target),
         expectedChance: chanceNow(),
       });

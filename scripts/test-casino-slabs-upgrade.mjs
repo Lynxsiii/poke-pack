@@ -12,7 +12,7 @@ import { resetCasinoSchemaCache } from '../worker/casino.js';
 import { resetJackpotSchemaCache, maintainJackpots } from '../worker/jackpot.js';
 import { resetGradingSchemaCache } from '../worker/grading.js';
 import { resetXpSchemaCache } from '../worker/xp.js';
-import { SLABS_DDL, SLABS_COLUMNS, BOT_SLABS_DDL, BOT_BL_DDL, BOT_V4_DDL } from '../worker/casino-ddl.js';
+import { SLABS_DDL, SLABS_COLUMNS, BOT_SLABS_DDL, BOT_BL_DDL, BOT_V4_DDL, JACKPOT_COINS_DDL } from '../worker/casino-ddl.js';
 import { SLABS_MARKER, SLABS_REQUIRED, SLABS_V2_REQUIRED, SLABS_V4_REQUIRED } from '../worker/casino-slabs.js';
 import { certNumber } from '../js/grading-rules.js';
 import { COINFLIP_RULES } from '../js/casino-rules.js';
@@ -139,7 +139,10 @@ const TABLES = ['users', 'profiles', 'cards', 'coinflips', 'jackpots', 'jackpot_
 const oldColumns = (db, t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name).filter(n => !['locked', 'host_slabs', 'guest_slabs', 'slabs', 'binder_look', 'profile_look'].includes(n));
 const snapshot = db => Object.fromEntries(TABLES.filter(t => db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t)).map(t =>
   [t, db.prepare(`SELECT ${oldColumns(db, t).join(', ')} FROM ${t} ORDER BY rowid`).all().map(r => ({ ...r }))]));
-const triggerSql = db => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().map(r => [r.name, r.sql]));
+// The four coin-only jackpot triggers (coins-v1, migration 0047) ride on every slab batch; the slab checks below compare the rest.
+// jackpot_entry_check stays in: its coin version carries every slab version's code (scripts/test-jackpot.mjs covers the coins).
+const COIN_ONLY = new Set(JACKPOT_COINS_DDL.map(sql => sql.match(/^CREATE TRIGGER (\w+)/)?.[1]).filter(name => name && name !== 'jackpot_entry_check'));
+const triggerSql = db => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().filter(r => !COIN_ONLY.has(r.name)).map(r => [r.name, r.sql]));
 const rawLedger = db => db.prepare('SELECT COALESCE(SUM(qty),0) n FROM cards').get().n
   + db.prepare("SELECT COALESCE(SUM(json_extract(j.value, '$.qty')), 0) n FROM coinflips f, json_each(f.host_stake) j WHERE f.status = 'open'").get().n
   + db.prepare(`SELECT COALESCE(SUM(json_extract(j.value, '$.qty')), 0) n FROM jackpot_entries e JOIN jackpots p ON p.id = e.jackpot_id, json_each(e.stake) j
@@ -321,12 +324,12 @@ await check('slabs-v4: a live v3 database gets only the bot cap triggers (three,
 // ---- Other ways to arrive at the new schema -----------------------------------------------------------------------------
 await check('the migration file applied by hand (wrangler path) leaves the Worker nothing to do; replaying its trigger half is harmless', async () => {
   const w = oldWorld(); const e = { DB: w.DB, ASSETS }; const a = apiFor(e); populate(w.db);
-  w.db.exec(migrationSql('0022_casino_slabs.sql')); w.db.exec(migrationSql('0027_casino_bot_slabs.sql')); w.db.exec(migrationSql('0029_grading_black_label.sql')); w.db.exec(migrationSql('0030_casino_bot_black_label.sql')); w.db.exec(migrationSql('0032_casino_bot_slabs_20.sql')); w.db.exec(migrationSql('0038_graded_lineage.sql')); assert.ok(hasMarker(w.db) && v2Current(w.db));
+  w.db.exec(migrationSql('0022_casino_slabs.sql')); w.db.exec(migrationSql('0027_casino_bot_slabs.sql')); w.db.exec(migrationSql('0029_grading_black_label.sql')); w.db.exec(migrationSql('0030_casino_bot_black_label.sql')); w.db.exec(migrationSql('0032_casino_bot_slabs_20.sql')); w.db.exec(migrationSql('0038_graded_lineage.sql')); w.db.exec(migrationSql('0047_casino_jackpot_coins.sql')); assert.ok(hasMarker(w.db) && v2Current(w.db));
   resetCaches(); const mark = w.log.length; const batches = w.DB.batches;
   assert.equal((await a('/api/casino/coinflips', 'GET', undefined, null)).status, 200);
   assert.deepEqual(w.log.slice(mark).filter(sql => !/^\s*CREATE (TABLE|INDEX) IF NOT EXISTS/i.test(sql) && /^\s*(ALTER|DROP|CREATE)/i.test(sql)), []); assert.equal(w.DB.batches, batches);
   const frozen = hash(triggerSql(w.db));
-  await w.DB.batch(SLABS_DDL.map(sql => w.DB.prepare(sql))); await w.DB.batch(BOT_SLABS_DDL.map(sql => w.DB.prepare(sql))); await w.DB.batch(BOT_BL_DDL.map(sql => w.DB.prepare(sql))); await w.DB.batch(BOT_V4_DDL.map(sql => w.DB.prepare(sql))); assert.equal(hash(triggerSql(w.db)), frozen, 'replaying the DROP + CREATE batches changes nothing');
+  await w.DB.batch(SLABS_DDL.map(sql => w.DB.prepare(sql))); await w.DB.batch(BOT_SLABS_DDL.map(sql => w.DB.prepare(sql))); await w.DB.batch(BOT_BL_DDL.map(sql => w.DB.prepare(sql))); await w.DB.batch([...BOT_V4_DDL, ...JACKPOT_COINS_DDL].map(sql => w.DB.prepare(sql))); assert.equal(hash(triggerSql(w.db)), frozen, 'replaying the DROP + CREATE batches changes nothing');
   // and the schema the Worker builds by itself is the same schema the migration builds
   const lazy = oldWorld(); lazy.db.exec('PRAGMA foreign_keys = ON'); resetCaches();
   populate(lazy.db); assert.equal((await apiFor({ DB: lazy.DB, ASSETS })('/api/casino/coinflips', 'GET', undefined, null)).status, 200);
@@ -402,7 +405,8 @@ await check('the escrow triggers come with the upgrade: an old Worker\'s crack, 
 await check('a path that strips comments (no marker in the stored SQL) does not make every cold isolate rebuild the triggers', async () => {
   const w = oldWorld(); const e = { DB: w.DB, ASSETS }; const a = apiFor(e); populate(w.db);
   for (const [, , sql] of SLABS_COLUMNS) w.db.exec(sql);
-  for (const sql of [...SLABS_DDL, ...BOT_SLABS_DDL, ...BOT_BL_DDL, ...BOT_V4_DDL]) w.db.exec(sql.replace(/\/\*.*?\*\//g, '').replace(/^\s*--.*$/gm, ''));
+  w.db.exec('ALTER TABLE jackpot_entries ADD COLUMN coins INTEGER NOT NULL DEFAULT 0');
+  for (const sql of [...SLABS_DDL, ...BOT_SLABS_DDL, ...BOT_BL_DDL, ...BOT_V4_DDL, ...JACKPOT_COINS_DDL.filter(q => !/^ALTER/.test(q))]) w.db.exec(sql.replace(/\/\*.*?\*\//g, '').replace(/^\s*--.*$/gm, ''));
   for (const name of ['coinflip_stake_check', 'coinflip_settle_check', 'jackpot_settle_check', 'jackpot_entry_check', 'graded_slab_escrow']) {
     assert.ok(!w.db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(name).sql.includes(SLABS_MARKER), `${name} has no comment marker`);
   }
@@ -510,7 +514,7 @@ await check('slabs-v1 -> v2: a live (v1) database with open and finished slab ga
   assert.deepEqual(changed, ['coinflip_settle_check', 'coinflip_slab_settle', 'jackpot_entry_check', 'jackpot_settle_check', 'jackpot_slab_settle'], 'exactly the five replaced triggers changed');
   for (const name of changed) assert.ok(v2Triggers[name].includes('/* slabs-v2 */'));
   assert.deepEqual(slabRows(w.db), frozenSlabs, 'no slab changed'); assert.equal(rawLedger(w.db), ledger);
-  for (const t of ['users', 'profiles', 'jackpot_entries']) assert.deepEqual(snapshot(w.db)[t].map(({ tester, feed_share, ...r }) => r), frozenSnapshot[t].map(({ tester, feed_share, ...r }) => r), `${t} is unchanged`);
+  for (const t of ['users', 'profiles', 'jackpot_entries']) assert.deepEqual(snapshot(w.db)[t].map(({ tester, feed_share, ...r }) => { if (t === 'jackpot_entries') delete r.coins; return r; }), frozenSnapshot[t].map(({ tester, feed_share, ...r }) => r), `${t} is unchanged`);
   // v1-era finished games render: slabs with their ids, a house flip with no slabs
   const done = listed.done.find(f => f.id === i.S_done); assert.equal(done.hostSlabs.length, 1); assert.equal(done.guestSlabs.length, 1);
   assert.equal(done.guestSlabs[0].id, s.g4); assert.equal(done.guestSlabs[0].cert, certNumber(s.g4)); assert.equal(done.guestSlabs[0].guard, 'guard-frost'); assert.equal(done.winner, 'host');
