@@ -307,7 +307,10 @@ export function initBulkRegrade(h) {
           el.dataset.html = html;
           if (rows[i]) rows[i].replaceWith(el);
           else list.append(el);
-          if (it.state === "hit") el.classList.add("is-new");
+          if (it.state === "hit") {
+            el.classList.add("is-new");
+            window.ppSfx?.("gradeMid");
+          }
         }
       });
     }

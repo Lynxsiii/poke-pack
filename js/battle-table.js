@@ -316,6 +316,7 @@ export function createTable(ctx) {
     }
     render();
     // Start pressed from the dock at the bottom: bring the table up for the 3-2-1.
+    if (prev === "lobby" && (next === "intro" || next === "live")) window.ppSfx?.("battleStart");
     if (prev === "lobby" && (next === "intro" || next === "live") && players() <= 2) {
       const top = region("head")?.getBoundingClientRect().top ?? 0;
       if (top < 0 || top > innerHeight * 0.4) region("head").scrollIntoView({ behavior: motion() ? "smooth" : "auto", block: "start" });
@@ -901,6 +902,10 @@ export function createTable(ctx) {
     const prev = view;
     view = "result";
     host.dataset.view = "result";
+    // Only a battle you sat in, and only when it ends in front of you (not on a reload of a finished one).
+    const mine = battle?.seats?.indexOf(mySeat()) ?? -1;
+    const mineWon = winners().some((w) => (settings().teams ? teamOf(w) === teamOf(mine) : w === mine));
+    if (finale && mine >= 0 && winners().length) window.ppSfx?.(mineWon ? "battleWin" : "battleLose", { delay: 0.3 });
     ensureTicker();
     const final = battle.result?.scores || battle.rounds.at(-1)?.scores || [];
     for (let i = 0; i < players(); i++) setScore(i, final[i] || 0, direct ? 0 : 500);
