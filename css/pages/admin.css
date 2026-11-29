@@ -113,3 +113,16 @@ textarea.ad-input { height: auto; padding: 10px 12px; font: 600 15px/1.5 var(--f
   .ad-report .rt-row-val { width: 100%; justify-content: stretch; }
   .ad-outcome { flex: 1 1 auto; width: auto; }
 }
+
+/* Drop 3b: prices, undo */
+.ad-price { display: flex; gap: 16px; align-items: flex-start; margin: 12px 0; }
+.ad-price-img { flex: none; width: 120px; height: auto; }
+.ad-price-info { flex: 1 1 auto; min-width: 0; }
+.ad-spark { list-style: none; margin: 12px 0 4px; padding: 0; height: 64px; display: flex; align-items: flex-end; gap: 2px; border-bottom: var(--line-w) solid var(--rule); }
+.ad-spark li { flex: 1 1 0; min-width: 2px; height: var(--h); background: var(--k-2); }
+.ad-spark li:last-child { background: var(--k); }
+.ad-undo { box-shadow: inset 4px 0 0 var(--bad); padding-left: 14px; }
+@media (max-width: 560px) {
+  .ad-price { flex-direction: column; }
+  .ad-price-img { width: 96px; }
+}

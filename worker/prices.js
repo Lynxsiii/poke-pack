@@ -277,7 +277,7 @@ export async function handlePrices(request, env, url, setId) {
 /** The newest recorded row of every set: SELECT day, prices, the JSON as stored. */
 async function latestRows(env) {
   await ensurePriceSchema(env);
-  return (
+  const rows = (
     (
       await env.DB.prepare(
         `SELECT p.set_id AS set_id, p.day AS day, p.prices AS prices
@@ -287,7 +287,39 @@ async function latestRows(env) {
       ).all()
     ).results || []
   ).filter((row) => SET_ID.test(row.set_id) && DAY.test(row.day));
+  return applyPriceLocks(env, rows);
 }
+
+/* Prices the owner locked in the admin panel (worker/admin-tools.js): they replace the market price of that card
+   everywhere the newest prices go (the page, selling, the casino), until unlocked. No table yet: nothing locked. */
+export const PRICE_LOCKS_DDL = `CREATE TABLE IF NOT EXISTS price_locks (card_id TEXT PRIMARY KEY, set_id TEXT NOT NULL, market REAL NOT NULL,
+  reason TEXT, by_id TEXT, at INTEGER NOT NULL)`;
+async function applyPriceLocks(env, rows) {
+  let locks = [];
+  try { locks = (await env.DB.prepare("SELECT card_id, set_id, market FROM price_locks").all()).results || []; } catch { return rows; }
+  if (!locks.length) return rows;
+  const bySet = new Map(rows.map((row) => [row.set_id, row]));
+  const today = new Date().toISOString().slice(0, 10);
+  const changed = new Map();
+  for (const lock of locks) {
+    if (!SET_ID.test(lock.set_id) || !(lock.market > 0)) continue;
+    let rec = changed.get(lock.set_id);
+    if (!rec) {
+      const row = bySet.get(lock.set_id);
+      try { rec = row ? JSON.parse(row.prices) : {}; } catch { rec = {}; }
+      rec.cards ||= {};
+      rec.sealed ||= {};
+      changed.set(lock.set_id, rec);
+      if (!row) { const fresh = { set_id: lock.set_id, day: today, prices: "{}" }; rows.push(fresh); bySet.set(lock.set_id, fresh); }
+    }
+    rec.cards[lock.card_id] = lock.market;
+  }
+  for (const [setId, rec] of changed) bySet.get(setId).prices = JSON.stringify(rec);
+  return rows;
+}
+
+/** After a lock changes: this isolate reads the prices again on the next request. */
+export function forgetLatestPrices() { latestCache = { at: 0, sets: latestCache.sets }; }
 
 /**
  * GET /api/prices/latest: the newest recorded price of every card and sealed
@@ -330,8 +362,8 @@ export async function latestPrices(env, now = Date.now()) {
       const rec = JSON.parse(row.prices);
       sets.set(row.set_id, { day: row.day, cards: rec.cards || {}, sealed: rec.sealed || {} });
     }
-    if (sets.size) latestCache = { at: now, sets };
-    else latestCache = { ...latestCache, at: now };
+    // Empty is an answer too (nothing recorded, or the last lock lifted): the cached cards go back to their baked prices.
+    latestCache = { at: now, sets };
   } catch (err) {
     console.error("latest prices failed", err);
     latestCache = { ...latestCache, at: now - LATEST_TTL_MS + 30_000 };
@@ -341,12 +373,16 @@ export async function latestPrices(env, now = Date.now()) {
 
 /** Put a set's newest TCGplayer market prices on its cards (same objects, in place). */
 export function overlayCards(cards, rec) {
-  if (!rec || !Array.isArray(cards)) return 0;
+  if (!Array.isArray(cards)) return 0;
   let n = 0;
   for (const card of cards) {
-    const price = rec.cards[card.id];
-    if (price > 0 && card.market !== price) {
-      card.market = price;
+    // The baked price is kept (hidden) the first time, so a price that stops being recorded, or a lock the owner lifts
+    // (worker/admin-tools.js), goes back to it instead of sticking on the cached card.
+    if (!Object.prototype.hasOwnProperty.call(card, "_baked")) Object.defineProperty(card, "_baked", { value: card.market ?? null, enumerable: false });
+    const price = rec?.cards?.[card.id];
+    const want = price > 0 ? price : card._baked;
+    if (want != null && card.market !== want) {
+      card.market = want;
       n += 1;
     }
   }

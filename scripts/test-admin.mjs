@@ -344,4 +344,68 @@ const ch = await call('/api/admin/discord', 'GET', null, owner.sid);
 ok(ch.body.channels.every((c) => !c.ready), 'no webhooks in tests');
 eq((await call('/api/admin/discord', 'POST', { channel: 'pulls', text: 'Hello' }, owner.sid)).status, 400, 'not set up: refused');
 
+// ---- Drop 3b: price checker and lock, bots, rollbacks ------------------------------------------------------------
+const pc = await call('/api/admin/price?id=me5-87', 'GET', null, owner.sid);
+eq(pc.status, 200, JSON.stringify(pc.body));
+eq(pc.body.lock, null);
+eq((await call('/api/admin/price/lock', 'POST', { id: 'me5-87', coins: 123.45 }, owner.sid)).status, 400, 'a lock needs a reason');
+const lk = await call('/api/admin/price/lock', 'POST', { id: 'me5-87', coins: 123.45, reason: 'price feed glitch' }, owner.sid);
+eq(lk.status, 200, JSON.stringify(lk.body));
+eq(lk.body.lock.coins, 123.45, 'locked');
+eq(lk.body.sell, 123.45, 'selling pays the locked price');
+const latest = await call('/api/prices/latest', 'GET');
+eq(latest.body.sets.me5.cards['me5-87'], 123.45, 'the page gets the locked price too');
+ok(Object.keys(latest.body.sets.me5.cards).length >= 1 && latest.body.sets.me5.sealed, 'a well formed price row');
+eq((await call('/api/admin/locks', 'GET', null, owner.sid)).body.locks[0].id, 'me5-87');
+const ul = await call('/api/admin/price/unlock', 'POST', { id: 'me5-87' }, owner.sid);
+eq(ul.body.lock, null, 'unlocked');
+ok(ul.body.sell !== 123.45, 'back to the market price');
+
+// Bots: pausing the coinflip bot refuses only calling the bot.
+await call('/api/admin/site/paused', 'POST', { key: 'bot-flip', paused: true }, owner.sid);
+const botFlip = await call('/api/casino/coinflips/bot', 'POST', { stake: [] }, other.sid);
+eq(botFlip.status, 503, 'coinflip bot paused');
+ok(/Coinflip bot/.test(botFlip.body.error), 'says which bot');
+ok((await call('/api/casino/coinflips', 'POST', { stake: [] }, other.sid)).status !== 503, 'player flips still go');
+await call('/api/admin/site/paused', 'POST', { key: 'bot-flip', paused: false }, owner.sid);
+
+// Rollback a trade: playerone gave a card to someone for 50 coins.
+await call('/api/trades', 'GET', null, other.sid); // the trades tables
+for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'trades'").all()) db.exec(`DROP TRIGGER "${name}"`);
+db.prepare('UPDATE profiles SET coins = 500 WHERE user_id IN (?, ?)').run(ply.id, other.id);
+db.prepare("INSERT INTO cards (user_id, card_id, qty, reverse_qty) VALUES (?, 'me5-1', 1, 0) ON CONFLICT(user_id, card_id) DO UPDATE SET qty = 1, reverse_qty = 0").run(other.id);
+db.prepare("DELETE FROM cards WHERE user_id = ? AND card_id = 'me5-1'").run(ply.id);
+db.prepare(`INSERT INTO trades (id, from_id, to_id, request_id, status, give_cards, give_coins, take_coins, give_value, take_value, created_at, expires_at, closed_at)
+  VALUES ('aaaaaaaaaaaaaaaaaaaa', ?, ?, 'r', 'accepted', '[{"id":"me5-1","qty":1,"rev":0,"name":"Card"}]', 0, 5000, 100, 5000, ?, ?, ?)`).run(ply.id, other.id, Date.now(), Date.now(), Date.now());
+db.prepare('UPDATE profiles SET coins = coins + 50 WHERE user_id = ?').run(ply.id);
+db.prepare('UPDATE profiles SET coins = coins - 50 WHERE user_id = ?').run(other.id);
+const tp = await call('/api/admin/rollback/trade?id=aaaaaaaaaaaaaaaaaaaa', 'GET', null, owner.sid);
+eq(tp.status, 200, JSON.stringify(tp.body));
+ok(tp.body.possible, 'can be rolled back');
+eq((await call('/api/admin/rollback/trade', 'POST', { id: 'aaaaaaaaaaaaaaaaaaaa' }, owner.sid)).status, 400, 'needs a reason');
+const tr2 = await call('/api/admin/rollback/trade', 'POST', { id: 'aaaaaaaaaaaaaaaaaaaa', reason: 'scam report' }, owner.sid);
+eq(tr2.status, 200, JSON.stringify(tr2.body));
+eq(qtyOf(ply.id, 'me5-1').qty, 1, 'card back to the giver');
+eq(qtyOf(other.id, 'me5-1').qty, 0, 'and gone from the receiver');
+eq([coinsOf(ply.id), coinsOf(other.id)], [500, 500], 'coins back');
+eq((await call('/api/admin/rollback/trade', 'POST', { id: 'aaaaaaaaaaaaaaaaaaaa', reason: 'again' }, owner.sid)).status, 409, 'only once');
+
+// Rollback a pack: refund and take the cards; refused once a card is gone.
+db.prepare(`INSERT INTO pack_log (user_id, set_id, wrapper_id, cost, cards, at) VALUES (?, 'me5', 'w', 4.5, '[{"id":"me5-87","reverse":false},{"id":"me5-87","reverse":false}]', ?)`).run(ply.id, Date.now());
+const packId = db.prepare('SELECT MAX(id) AS id FROM pack_log').get().id;
+db.prepare("UPDATE cards SET qty = 2, reverse_qty = 0 WHERE user_id = ? AND card_id = 'me5-87'").run(ply.id);
+const pp = await call(`/api/admin/rollback/pack?id=${packId}`, 'GET', null, owner.sid);
+ok(pp.body.possible && pp.body.cards.length === 2, 'pack can be rolled back');
+const before2 = coinsOf(ply.id);
+eq((await call('/api/admin/rollback/pack', 'POST', { id: packId, reason: 'charged twice' }, owner.sid)).status, 200);
+eq(coinsOf(ply.id), before2 + 4.5, 'refunded');
+eq(qtyOf(ply.id, 'me5-87').qty, 0, 'cards taken back');
+db.prepare(`INSERT INTO pack_log (user_id, set_id, wrapper_id, cost, cards, at) VALUES (?, 'me5', 'w', 4.5, '[{"id":"me5-87","reverse":false}]', ?)`).run(ply.id, Date.now());
+const pack2 = db.prepare('SELECT MAX(id) AS id FROM pack_log').get().id;
+const sold = await call('/api/admin/rollback/pack', 'POST', { id: pack2, reason: 'test' }, owner.sid);
+eq(sold.status, 409, 'refused when the card is gone');
+eq(coinsOf(ply.id), before2 + 4.5, 'and nothing moved');
+const det = await call('/api/admin/players/playerone', 'GET', null, owner.sid);
+ok(det.body.packs[0].id === pack2, 'pack ids on the player page');
+
 console.log(`admin + promos ok (${checks} checks)`);

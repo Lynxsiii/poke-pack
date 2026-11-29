@@ -46,7 +46,7 @@ export async function playerDetail(env, handle) {
     safe(env.DB.prepare('SELECT coins, granted, packs_opened, pulls, created_at FROM profiles WHERE user_id = ?').bind(id).first()),
     safe(env.DB.prepare('SELECT COUNT(*) AS kinds, COALESCE(SUM(qty), 0) AS total FROM cards WHERE user_id = ? AND qty > 0').bind(id).first()),
     safe(env.DB.prepare("SELECT COUNT(*) AS n FROM graded_cards WHERE user_id = ? AND status = 'slabbed'").bind(id).first()),
-    rowsOf(env.DB.prepare('SELECT set_id, cost, at FROM pack_log WHERE user_id = ? ORDER BY at DESC LIMIT 12').bind(id).all()),
+    rowsOf(env.DB.prepare('SELECT id, set_id, cost, at FROM pack_log WHERE user_id = ? ORDER BY id DESC LIMIT 12').bind(id).all()),
     safe(env.DB.prepare('SELECT COUNT(*) AS n, ROUND(SUM(cost), 2) AS spent FROM pack_log WHERE user_id = ? AND at >= ?').bind(id, now - 7 * DAY).first()),
     rowsOf(env.DB.prepare(`SELECT t.id, t.status, t.give_value, t.take_value, t.give_coins, t.take_coins, t.from_id, t.to_id, t.gift_cents, t.created_at,
       f.handle AS from_handle, o.handle AS to_handle FROM trades t LEFT JOIN users f ON f.id = t.from_id LEFT JOIN users o ON o.id = t.to_id
@@ -67,8 +67,8 @@ export async function playerDetail(env, handle) {
       title: u.title, coins: profile?.coins ?? 0, granted: profile?.granted ?? 0, packsOpened: profile?.packs_opened ?? 0, pulls: profile?.pulls ?? 0,
       cardKinds: cards?.kinds ?? 0, cardTotal: cards?.total ?? 0, slabs: slabs?.n ?? 0, packsWeek: packs7?.n ?? 0, spentWeek: packs7?.spent ?? 0,
     },
-    packs: packs.map((p) => ({ set: p.set_id, cost: p.cost, at: p.at })),
-    trades: trades.map((t) => ({ status: t.status, from: t.from_handle, to: t.to_handle, give: t.give_value, take: t.take_value, giveCoins: t.give_coins,
+    packs: packs.map((p) => ({ id: p.id, set: p.set_id, cost: p.cost, at: p.at })),
+    trades: trades.map((t) => ({ id: t.id, status: t.status, from: t.from_handle, to: t.to_handle, give: t.give_value, take: t.take_value, giveCoins: t.give_coins,
       takeCoins: t.take_coins, gift: t.gift_cents, at: t.created_at })),
     flips: flips.map((f) => {
       const mine = f.host === u.handle ? 'host' : 'guest';
@@ -173,7 +173,7 @@ const putState = (env, key, value) => env.DB.prepare(`INSERT INTO admin_state (k
 export async function siteView(env) {
   forgetSiteState();
   const s = await siteState(env);
-  return { banner: s.banner, maintenance: s.maintenance, features: FEATURES.map((f) => ({ key: f.key, name: f.name, paused: Boolean(s.paused[f.key]) })) };
+  return { banner: s.banner, maintenance: s.maintenance, features: FEATURES.map((f) => ({ key: f.key, name: f.name, bot: Boolean(f.bot), paused: Boolean(s.paused[f.key]) })) };
 }
 
 export async function setBanner(env, body) {
