@@ -11,11 +11,11 @@
    Every game settles in the Worker (worker/casino.js, worker/battles.js). These
    modules present what it returns. */
 import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLine, emptyBox, loadingRows, seatAvatar, stakeStack, tagHTML, timeLeft, countLine } from "./casino-kit.js";
-import { createStakePicker } from "./stake-picker.js?v=12";
+import { createStakePicker } from "./stake-picker.js?v=13";
 import { createCoinflip } from "./coinflip.js?v=18";
-import { createJackpot } from "./jackpot.js?v=10";
-import { createUpgrader } from "./upgrader.js?v=14";
-import { chanceText } from "./upgrader-rules.js?v=3";
+import { createJackpot } from "./jackpot.js?v=11";
+import { createUpgrader } from "./upgrader.js?v=15";
+import { chanceText } from "./upgrader-rules.js?v=4";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";
 import { createBetaPages, BETA_KEYS } from "./beta.js?v=18";
 import { hubCoinflipArt, hubJackpotArt, hubUpgraderArt, hubBattlesArt, HUB_BETA_ART } from "./hub-art.js?v=1";
@@ -67,6 +67,7 @@ export function initCasino(deps = {}) {
   const picker = createStakePicker({
     ownedCards: async () => (owned.cards = await deps.ownedCards()),
     ownedSlabs: async () => (owned.slabs = (await deps.ownedSlabs?.()) ?? []),
+    coins: () => deps.coins?.() ?? 0, // the wallet, for the coin field (Jackpot, Upgrader)
   });
   const ctx = { ...deps, clock, motion, navigate, picker, owned: () => owned };
 

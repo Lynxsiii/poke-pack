@@ -6,6 +6,9 @@
    So the win chance is stake / target x 0.95, capped at 80%, and the expected value of any upgrade is at most 95% of the
    stake whatever the target. The migration's trigger hard-codes the same numbers (950000, 800000, the 10 slabs).
 
+   Coins (migration 0046) may stand in for cards: they count at face value in the stake, but never more than a quarter of the
+   target's worth (maxCoinsFor), so a coins-only upgrade is at most 23.75% to hit. Cards and slabs can make up the rest.
+
    Targets: a card target must have a real market price (`typeof card.market === "number" && card.market > 0`; the Worker refuses a
    card priced only by the rarity fallback SELL_VALUE with 400 "That card has no market price to upgrade to."). A page building its
    list of targets applies the same filter (`hasMarketPrice`, below). Stakes may include fallback-priced cards: they sell at the
@@ -30,7 +33,11 @@ export const UPGRADER_RULES = {
   edgeMillionths: 50000,  // 5% house edge
   maxChance: 800000,      // 80%
   minChance: 1,           // under one in a million is refused
+  maxCoinShare: 0.25,     // coins can cover at most a quarter of the target's worth (Noah); the trigger checks coins * 4 <= target
 };
+
+/** The most coins (whole cents) a stake may hold against a target worth `targetCents`: a quarter of it, rounded down. */
+export const maxCoinsFor = targetCents => Math.max(0, Math.floor(Math.round(Number(targetCents) || 0) / 4));
 
 /** Win chance in millionths for a stake against a target (both whole cents); 0 when the target is not worth more. */
 export function upgradeChance(stakeCents, targetCents) {

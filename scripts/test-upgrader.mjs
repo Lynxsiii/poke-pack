@@ -161,7 +161,7 @@ await check('schema: where 0028 was applied by file (every migration) the Worker
   assert.equal(file.DB.stats.batches, before, 'no DDL batch ran');
   const sql = d => Object.fromEntries(d.prepare("SELECT name, sql FROM sqlite_master WHERE name LIKE 'upgrade%'").all().map(r => [r.name, r.sql.replace(/\s+/g, ' ')]));
   assert.deepEqual(sql(file.db), sql(db), 'the file and the lazily applied DDL are the same objects');
-  assert.equal(Object.keys(sql(db)).length, 6);
+  assert.equal(Object.keys(sql(db)).length, 7); // + upgrade_coins_take (0046)
   resetUpgraderSchemaCache(); resetCasinoSchemaCache(); resetOrdersSchemaCache();
 });
 
@@ -184,7 +184,7 @@ await check('rules: upgradeChance is floor(stake * 950000 / target), capped at 8
     assert.equal(upgradeChance(s, t), expectedChance(s, t));
     assert.ok(upgradeChance(s, t) * t <= s * 950000, 'the expected value never beats 95% of the stake');
   }
-  assert.deepEqual(UPGRADER_RULES, { minCents: 10, maxCards: 100, maxCopies: 100000, maxQty: 9999, maxSlabs: 10, edgeMillionths: 50000, maxChance: 800000, minChance: 1 });
+  assert.deepEqual(UPGRADER_RULES, { minCents: 10, maxCards: 100, maxCopies: 100000, maxQty: 9999, maxSlabs: 10, edgeMillionths: 50000, maxChance: 800000, minChance: 1, maxCoinShare: 0.25 });
 });
 await check('rules: chanceText and multiplierText', () => {
   assert.equal(chanceText(216000), '21.6%'); assert.equal(chanceText(300), '0.03%'); assert.equal(chanceText(800000), '80%');
@@ -646,7 +646,7 @@ await check('slab target schema: 0031 is generated into UPGRADER_V2_DDL, both tr
   resetUpgraderSchemaCache(); resetCasinoSchemaCache(); resetOrdersSchemaCache();
   const before = old.DB.stats.batches;
   await ensureUpgraderSchema({ ...old.env });
-  assert.equal(old.DB.stats.batches, before + 1, 'one atomic batch');
+  assert.equal(old.DB.stats.batches, before + 2, 'one atomic batch for v2, then one for coins-v1 (v2 replaced the coin upgrade_check)');
   for (const trigger of ['upgrade_check', 'upgrade_take']) assert.ok(old.db.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(trigger).sql.includes('upgrader-v2'), trigger);
   const sql = d => Object.fromEntries(d.prepare("SELECT name, sql FROM sqlite_master WHERE name LIKE 'upgrade%'").all().map(r => [r.name, r.sql.replace(/\s+/g, ' ')]));
   assert.deepEqual(sql(old.db), sql(db), 'the replaced triggers are the same objects as the lazily built ones');
@@ -790,7 +790,7 @@ await check('GET: one upgrade is public and carries the whole view; unknown ids 
   const one = await up.get(w.upgrade.id, null); assert.equal(one.status, 200); assert.equal(typeof one.serverNow, 'number');
   assert.deepEqual(one.upgrade, w.upgrade, 'the same view whoever asks');
   const u = one.upgrade;
-  assert.deepEqual(Object.keys(u).sort(), ['chance', 'createdAt', 'id', 'player', 'roll', 'slabs', 'stake', 'stakeValue', 'target', 'targetValue', 'won'].sort());
+  assert.deepEqual(Object.keys(u).sort(), ['chance', 'coins', 'createdAt', 'id', 'player', 'roll', 'slabs', 'stake', 'stakeValue', 'target', 'targetValue', 'won'].sort());
   assert.deepEqual(Object.keys(u.player).sort(), ['avatar', 'avatarStyle', 'color', 'handle', 'name', 'userId']); assert.equal(u.player.userId, 'a'); assert.equal(u.player.name, 'a'); assert.equal(u.player.color, 'gold');
   assert.deepEqual(u.stake.map(s => [s.id, s.qty, s.value]), [['me5-901', 2, 10], ['me5-902', 3, 2]]); assert.ok(u.stake.every(s => s.name && s.image && s.small && s.number != null && 'rev' in s && !('v' in s)));
   assert.deepEqual(u.slabs, []); assert.equal(u.stakeValue, 26); assert.equal(u.targetValue, 1000); assert.equal(u.chance, expectedChance(2600, 100000)); assert.equal(u.roll, 4242); assert.equal(u.won, u.roll < u.chance); assert.equal(u.createdAt, now);
@@ -832,6 +832,48 @@ await check('economy: no stake can beat 95% of itself in expectation (exact, eve
   let ev = 0; let stake = 0;
   for (const r of rows()) { ev += r.chance * r.target_value / 1e6; stake += r.stake_value; }
   assert.ok(ev <= 0.95 * stake, `expected payout ${ev} of stake ${stake}`);
+});
+
+// ---- Coins as a stake (coins-v1, migration 0046) ---------------------------------------------------------------------------------
+await check('coins: a coins-only stake rolls at the usual odds, leaves the wallet win or lose, and is capped at a quarter of the target', async () => {
+  addUser('cn', 100, 1000);
+  const before = coinsOf('cn');
+  // 913 is worth 1000 coins: at most 250 coins may go in.
+  const over = await up.go('cn', { cards: [], coins: 250.01, target: card('me5-913'), roll: null });
+  assert.equal(over.status, 400, JSON.stringify(over)); assert.match(over.error, /quarter of the target: 250 coins/);
+  assert.equal(coinsOf('cn'), before, 'a refused stake moves nothing');
+  const win = await up.go('cn', { cards: [], coins: 250, target: card('me5-913'), roll: 0 });
+  assert.equal(win.status, 200, JSON.stringify(win));
+  assert.equal(win.upgrade.chance, 237500, '250 / 1000 x 0.95 = 23.75%'); assert.equal(win.upgrade.coins, 250); assert.equal(win.upgrade.stakeValue, 250);
+  assert.equal(win.upgrade.won, true); assert.equal(coinsOf('cn'), before - 25000); assert.equal(qtyOf('cn', 'me5-913'), 1);
+  assert.deepEqual(win.upgrade.stake, []);
+  const lose = await up.go('cn', { coins: 100, target: card('me5-913'), roll: 999999 });
+  assert.equal(lose.status, 200, JSON.stringify(lose)); assert.equal(lose.upgrade.won, false); assert.equal(coinsOf('cn'), before - 35000, 'a loss keeps the coins too');
+  assert.equal(lose.upgrade.chance, expectedChance(10000, 100000));
+});
+await check('coins: cards and coins together count as one stake; the quarter cap still holds; no wallet, no stake; bad amounts are refused', async () => {
+  addUser('cm', 100, 300); give('cm', 'me5-901', 2);
+  const start = coinsOf('cm');
+  const mixed = await up.go('cm', { cards: [{ id: 'me5-901', qty: 1 }], coins: 200, target: card('me5-913'), roll: 999999 });
+  assert.equal(mixed.status, 200, JSON.stringify(mixed)); assert.equal(mixed.upgrade.stakeValue, 210); assert.equal(mixed.upgrade.chance, expectedChance(21000, 100000));
+  assert.equal(coinsOf('cm'), start - 20000); assert.equal(qtyOf('cm', 'me5-901'), 1);
+  const capped = await up.go('cm', { cards: [{ id: 'me5-901', qty: 1 }], coins: 250.5, target: card('me5-913'), roll: null });
+  assert.equal(capped.status, 400, 'a card beside the coins does not lift the cap'); assert.equal(coinsOf('cm'), start - 20000);
+  const broke = await up.go('cm', { coins: 150, target: card('me5-913'), roll: null });
+  assert.equal(broke.status, 409, JSON.stringify(broke)); assert.match(broke.error, /only have 100 coins/);
+  for (const coins of [12.345, -5, 'lots', Infinity]) assert.equal((await up.go('cm', { coins, target: card('me5-913'), roll: null })).status, 400, String(coins));
+  assert.equal(coinsOf('cm'), start - 20000);
+  assert.equal((await up.go('cm', { coins: 0.05, target: card('me5-913'), roll: null })).status, 400, 'under the 0.10 minimum');
+});
+await check('coins: the trigger refuses a coin row over a quarter of the target, over the wallet, or with a value that is not cards plus coins', async () => {
+  addUser('ct', 100, 50);
+  const row = (coins, stakeValue, target = 100000) => () => db.prepare(`INSERT INTO upgrades(id, user_id, request_id, stake, slabs, stake_value, target_kind, target_id, target_set, target, target_value, chance, roll, won, created_at, coins)
+    VALUES(?, 'ct', ?, '[]', NULL, ?, 'card', 'me5-913', NULL, '{"name":"x"}', ?, ?, 999999, 0, ?, ?)`).run(rid(), rid(), stakeValue, target, expectedChance(stakeValue, target), now, coins);
+  assert.throws(row(4000, 4000, 10000), /quarter of the target/);
+  assert.throws(row(5001, 5001), /no longer have those coins/);
+  assert.throws(row(1000, 1200), /not valid/);
+  assert.throws(row(0, 1000), /at least one card/);
+  const before = coinsOf('ct'); row(5000, 5000)(); assert.equal(coinsOf('ct'), before - 5000, 'the AFTER trigger takes the coins');
 });
 
 // ---- Final ledger ------------------------------------------------------------------------------------------------------------

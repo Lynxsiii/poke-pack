@@ -1,4 +1,5 @@
-import { CASINO_DDL, JACKPOT_DDL, SLABS_COLUMNS, SLABS_DDL, BOT_SLABS_DDL, BOT_BL_DDL, BOT_V4_DDL } from './casino-ddl.js';
+import { CASINO_DDL, JACKPOT_DDL, SLABS_COLUMNS, SLABS_DDL, BOT_SLABS_DDL, BOT_BL_DDL, BOT_V4_DDL, JACKPOT_COINS_COLUMNS, JACKPOT_COINS_DDL } from './casino-ddl.js';
+import { addCoinColumns, jackpotCoinsCurrent } from './casino-coins.js';
 import { ensureGradingSchema } from './grading.js';
 
 /* Graded slabs in the casino (migration 0022). Applied by the Worker itself, like
@@ -19,7 +20,9 @@ import { ensureGradingSchema } from './grading.js';
    never taken back to v1. slabs-v3 (migration 0030, BOT_BL_DDL) is a fifth part: a third atomic batch replaces the two
    mint triggers so a bot's Black Label (snapshot `bl`) is minted as one, while any trigger lacks the black_label code.
    slabs-v4 (migration 0032, BOT_V4_DDL) is a sixth part: a bot may carry 20 slabs (a human 10), three triggers replaced in one atomic
-   batch while any lacks the v4 code. v4 always runs after v3 (a v2 or v1 database goes through every part in order). */
+   batch while any lacks the v4 code. v4 always runs after v3 (a v2 or v1 database goes through every part in order).
+   coins-v1 (migration 0045, JACKPOT_COINS_DDL, worker/casino-coins.js) is a seventh part: jackpot_entries.coins, then the coin
+   version of jackpot_entry_check and four coin triggers, appended to whichever slab batch runs, else alone while any lacks its coin code. */
 export const SLABS_MARKER = '/* slabs-v1 */';
 // What the current version of each trigger must contain as real SQL (never a comment: a path that strips comments
 // would otherwise re-run the upgrade on every cold isolate), and the triggers that must exist at all.
@@ -116,6 +119,11 @@ export async function ensureSlabsSchema(env) {
         if (!await botSlabTriggersCurrent(env)) batch = [...BOT_SLABS_DDL, ...BOT_BL_DDL, ...BOT_V4_DDL];
         else if (!await botBlackLabelTriggersCurrent(env)) batch = [...BOT_BL_DDL, ...BOT_V4_DDL];
         else if (!await botSlabCapTriggersCurrent(env)) batch = BOT_V4_DDL;
+        // coins-v1 (migration 0045: coins in a jackpot entry) rides on top: every slab version above replaces jackpot_entry_check
+        // without coins, so the coin triggers go in the same atomic batch, or alone when only they are missing. Column first.
+        await addCoinColumns(env, JACKPOT_COINS_COLUMNS);
+        if (batch) batch = [...batch, ...JACKPOT_COINS_DDL];
+        else if (!await jackpotCoinsCurrent(env)) batch = JACKPOT_COINS_DDL;
         if (batch) await env.DB.batch(batch.map(sql => env.DB.prepare(sql)));
         slabsReady = true;
       } catch (err) {

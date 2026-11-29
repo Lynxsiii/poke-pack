@@ -31,13 +31,18 @@ export const playerName = (p) => (p ? (p.bot ? p.name : p.name || "Trainer") : "
 
 /** "3 cards, 1 slab": every count line in the casino. Slabs are counted apart
     from cards (copiesIn is cards only); a stake with no slabs reads as before. */
-export function countLine(stake, slabs) {
+export function countLine(stake, slabs, coinsValue = 0) {
   const cards = copiesIn(stake);
   const n = (slabs || []).length;
-  if (!n) return plural(cards, "card");
-  if (!cards) return plural(n, "slab");
-  return `${plural(cards, "card")}, ${plural(n, "slab")}`;
+  const c = Number(coinsValue) > 0 ? `${coins(coinsValue)} coins` : "";
+  if (c && !cards && !n) return c;
+  const base = !n ? plural(cards, "card") : !cards ? plural(n, "slab") : `${plural(cards, "card")}, ${plural(n, "slab")}`;
+  return c ? (cards || n ? `${base}, ${c}` : c) : base;
 }
+
+/** Coins put up beside (or instead of) cards: the house coin, drawn as one more thing on the pile. */
+const COIN_SRC = "assets/coins/pp-coin-v2.svg";
+export const coinStackHTML = (style = "") => `<span class="cs-coinchip"${style ? ` style="${esc(style)}"` : ""}><img src="${COIN_SRC}" alt="" /></span>`;
 
 const slabsByValue = (slabs) => [...(slabs || [])].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0) || (Number(b.grade) || 0) - (Number(a.grade) || 0));
 
@@ -60,20 +65,22 @@ const slabLabel = (s) => `${s.name || "Card"}, RIP ${Math.round(Number(s.grade) 
 
 /** A stack of overlapping card thumbnails, `max` shown and a "+n" for the rest.
     Slabs come first (they are worth the most); `slabs` is optional. */
-export function stakeStack(stake, max = 5, cls = "", slabs = []) {
-  const slabList = slabsByValue(slabs).slice(0, max);
+export function stakeStack(stake, max = 5, cls = "", slabs = [], coinsValue = 0) {
+  const coin = Number(coinsValue) > 0 ? 1 : 0;
+  const slabList = slabsByValue(slabs).slice(0, Math.max(0, max - coin));
   const list = [...(stake || [])].sort((a, b) => b.value * b.qty - a.value * a.qty);
-  const shown = list.slice(0, Math.max(0, max - slabList.length));
+  const shown = list.slice(0, Math.max(0, max - coin - slabList.length));
   const rest = copiesIn(stake) + (slabs || []).length - shown.reduce((n, c) => n + c.qty, 0) - slabList.length;
   const thumbs = [
-    ...slabList.map((s, i) => slabTileHTML(s, "mini", `--i:${i}`)),
-    ...shown.map((c, i) => `<img src="${esc(c.small || c.image)}" alt="" loading="lazy" decoding="async" style="--i:${slabList.length + i}" />`),
+    ...(coin ? [coinStackHTML("--i:0")] : []),
+    ...slabList.map((s, i) => slabTileHTML(s, "mini", `--i:${coin + i}`)),
+    ...shown.map((c, i) => `<img src="${esc(c.small || c.image)}" alt="" loading="lazy" decoding="async" style="--i:${coin + slabList.length + i}" />`),
   ];
-  return `<span class="cs-stack ${cls}" role="img" aria-label="${esc(countLine(stake, slabs))}">${thumbs.join("")}${rest > 0 ? `<b class="cs-stack-more">+${Number(rest).toLocaleString("en-US")}</b>` : ""}</span>`;
+  return `<span class="cs-stack ${cls}" role="img" aria-label="${esc(countLine(stake, slabs, coinsValue))}">${thumbs.join("")}${rest > 0 ? `<b class="cs-stack-more">+${Number(rest).toLocaleString("en-US")}</b>` : ""}</span>`;
 }
 
 /** The whole pile as tappable tiles (the table view): slabs first, then cards. */
-export function pileTiles(stake, slabs = []) {
+export function pileTiles(stake, slabs = [], coinsValue = 0) {
   const list = [...(stake || [])].sort((a, b) => b.value * b.qty - a.value * a.qty);
   const slabTiles = slabsByValue(slabs).map(
     (s) => `<button class="cs-card cs-slab-btn" type="button" data-inspect="${esc(s.cardId)}" data-rev="${s.reverse ? 1 : 0}" ${s.id != null ? ` data-slab="${esc(s.id)}"` : ""} title="${esc(slabLabel(s))}" aria-label="${esc(slabLabel(s))}">
@@ -88,7 +95,10 @@ export function pileTiles(stake, slabs = []) {
         <span class="cs-card-value">${tagHTML(c.value)}</span>
       </button>`
   );
-  return [...slabTiles, ...cardTiles].join("");
+  const coinTile = Number(coinsValue) > 0
+    ? [`<span class="cs-card cs-coin-tile" role="img" aria-label="${esc(`${coins(coinsValue)} coins`)}"><span class="cs-coin-face"><img src="${COIN_SRC}" alt="" /></span><span class="cs-card-value">${tagHTML(coinsValue)}</span></span>`]
+    : [];
+  return [...coinTile, ...slabTiles, ...cardTiles].join("");
 }
 
 /** A single's price on a white tag (css/theme.css .price-tag), the way the case and the collection print it. */

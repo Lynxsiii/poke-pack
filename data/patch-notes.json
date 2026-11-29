@@ -1,5 +1,18 @@
 [
   {
+    "id": "2026-11-29-coins-in-casino",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Coins in Jackpot and Upgrader",
+    "summary": "You can put coins into a Jackpot or an Upgrader stake now, on their own or beside cards and slabs.",
+    "items": [
+      "Jackpot: coins count at face value, so a coin entry has exactly the odds its coins buy. The winner gets every coin in the pot straight into their wallet; leaving or a cancelled pot gives yours back.",
+      "Upgrader: coins can cover up to a quarter of what the target is worth, so a coins-only upgrade tops out at 23.75%. Add cards or slabs for better odds.",
+      "The stake sheet has a new Coins field, with Max (or Pay in coins when joining a pot)."
+    ]
+  },
+  {
     "id": "2026-11-28-sound-effects",
     "date": "2026-11-28",
     "kind": "new",

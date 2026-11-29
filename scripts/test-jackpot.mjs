@@ -7,7 +7,7 @@ import { seedLevel } from './lib/level-seed.mjs';
 import worker from '../worker/index.js';
 import { maintainCoinflips } from '../worker/casino.js';
 import { weightedWinner, viewJackpot, maintainJackpots } from '../worker/jackpot.js';
-import { JACKPOT_DDL, SLABS_DDL } from '../worker/casino-ddl.js';
+import { JACKPOT_DDL, SLABS_DDL, JACKPOT_COINS_DDL } from '../worker/casino-ddl.js';
 import { splitStatements } from './gen-casino-ddl.mjs';
 import { JACKPOT_RULES, jackpotWindow, botStakeWindow } from '../js/casino-rules.js';
 
@@ -76,7 +76,9 @@ async function api(path, method = 'GET', body, user = 'host', headers = {}) {
 assert.equal((await api('/api/casino/jackpots', 'GET', undefined, null)).status, 200); // the first request creates the schema
 // 0022 (graded slabs) adds jackpot triggers of its own on top of 0016's tables, indexes and triggers.
 const slabTriggers = new Set(SLABS_DDL.map(sql => sql.match(/^CREATE TRIGGER (jackpot_\w+)/)?.[1]).filter(Boolean));
-const jackpotObjects = new Set([...JACKPOT_DDL.map(sql => sql.match(/IF NOT EXISTS (\w+)/)[1]), ...slabTriggers]);
+// 0045 (coins-v1) adds four more jackpot triggers.
+const coinTriggers = new Set(JACKPOT_COINS_DDL.map(sql => sql.match(/^CREATE TRIGGER (jackpot_\w+)/)?.[1]).filter(Boolean));
+const jackpotObjects = new Set([...JACKPOT_DDL.map(sql => sql.match(/IF NOT EXISTS (\w+)/)[1]), ...slabTriggers, ...coinTriggers]);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name LIKE 'jackpot%'").get().n, jackpotObjects.size, 'the Worker applied every table, index and trigger');
 const rid = () => crypto.randomUUID();
 const create = (cards, user = 'host', extra = {}) => api('/api/casino/jackpots', 'POST', { requestId: rid(), cards, ...extra }, user);
@@ -456,6 +458,75 @@ assert.deepEqual(list2.record, { played: dbRecord.played, won: dbRecord.won }); 
 assert.equal((await api('/api/casino/jackpots', 'GET', undefined, 'p5')).record.played, db.prepare("SELECT COUNT(*) n FROM jackpot_entries e JOIN jackpots j ON j.id = e.jackpot_id WHERE e.user_id = 'p5' AND j.status = 'done'").get().n);
 assert.equal((await cancel(open1.jackpot.id, 'p7')).status, 200);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM jackpots WHERE status = 'open'").get().n, 0);
+
+// ---- Coins in an entry (coins-v1, migration 0045) ---------------------------------------------------------------------------------
+{
+  for (const id of ['k1', 'k2', 'k3']) addUser(id, 1000);
+  const wallet = id => Math.round(db.prepare('SELECT coins FROM profiles WHERE user_id = ?').get(id).coins * 100);
+  const wallets = () => wallet('k1') + wallet('k2') + wallet('k3');
+  const coinJoin = (id, body, user) => api(`/api/casino/jackpots/${id}/join`, 'POST', body, user);
+  give('k2', 'me5-98', 2);
+  const cardsBefore = ledger(); let botCardsWon = 0;
+  const start = wallets();
+  // A coins-only host: the entry is its coins, value for value.
+  const made = await api('/api/casino/jackpots', 'POST', { requestId: rid(), cards: [], coins: 50, players: 3 }, 'k1');
+  assert.equal(made.status, 200, JSON.stringify(made));
+  const pot = made.jackpot.id;
+  assert.equal(made.jackpot.entries[0].coins, 50); assert.equal(made.jackpot.entries[0].value, 50); assert.deepEqual(made.jackpot.entries[0].stake, []);
+  assert.equal(made.jackpot.minValue, 50); assert.equal(wallet('k1'), 100000 - 5000);
+  // Cards and coins together; a leave hands both back.
+  const mixed = await coinJoin(pot, { cards: ONE, coins: 45 }, 'k2');
+  assert.equal(mixed.status, 200, JSON.stringify(mixed));
+  const seat = mixed.jackpot.entries.find(e => e.player.userId === 'k2');
+  assert.equal(seat.value, 52.97); assert.equal(seat.coins, 45); assert.equal(wallet('k2'), 100000 - 4500); assert.equal(qtyOf('k2', 'me5-98'), 1);
+  assert.ok(Math.abs(seat.odds - 5297 / 10297) < 0.0001, 'a seat\'s odds are its share of the value, coins and cards alike');
+  assert.equal((await leave(pot, 'k2')).status, 200);
+  assert.equal(wallet('k2'), 100000, 'the leave returned the coins'); assert.equal(qtyOf('k2', 'me5-98'), 2, 'and the card');
+  // Refusals: under the window, more than the wallet, a bad amount.
+  assert.equal((await coinJoin(pot, { coins: 49.99 }, 'k2')).status, 400);
+  const broke = await coinJoin(pot, { coins: 1000.01 }, 'k2'); assert.equal(broke.status, 409, JSON.stringify(broke)); assert.match(broke.error, /only have 1,000 coins/);
+  assert.equal((await coinJoin(pot, { coins: 50.001 }, 'k2')).status, 400);
+  assert.equal(wallet('k2'), 100000);
+  // Two coin seats fill the pot: it is drawn and the winner takes every coin (nobody else gains or loses any).
+  assert.equal((await coinJoin(pot, { coins: 60 }, 'k2')).status, 200);
+  const last = await coinJoin(pot, { coins: 100 }, 'k3');
+  assert.equal(last.status, 200, JSON.stringify(last)); assert.equal(last.jackpot.status, 'done');
+  const winner = last.jackpot.entries.find(e => e.won).player.userId;
+  assert.equal(wallets(), start, 'coins are conserved between humans');
+  const paid = { k1: 5000, k2: 6000, k3: 10000 };
+  for (const id of ['k1', 'k2', 'k3']) assert.equal(wallet(id), 100000 - paid[id] + (id === winner ? 21000 : 0), id);
+  // A cancel hands every seat its coins back.
+  const before = wallets();
+  const c = await api('/api/casino/jackpots', 'POST', { requestId: rid(), cards: [], coins: 20, players: 4 }, 'k1');
+  assert.equal(c.status, 200); assert.equal((await coinJoin(c.jackpot.id, { coins: 25, cards: [{ id: 'me5-98', qty: 1 }] }, 'k2')).status, 200);
+  assert.equal(wallets(), before - 4500);
+  assert.equal((await cancel(c.jackpot.id, 'k1')).status, 200);
+  assert.equal(wallets(), before, 'the cancel returned every coin'); assert.equal(qtyOf('k2', 'me5-98'), 2);
+  // Expiry returns them too.
+  const x = await api('/api/casino/jackpots', 'POST', { requestId: rid(), cards: [], coins: 10, players: 3 }, 'k3');
+  assert.equal(x.status, 200); assert.equal(wallets(), before - 1000);
+  now += 48 * 3600000; await api('/api/casino/jackpots', 'GET', undefined, null); now -= 48 * 3600000;
+  assert.equal(wallets(), before, 'an expired pot returned its coins');
+  // A quick pot of coins against bots: the bots stake cards; a human win pays the coins back, a bot win keeps them out of the game.
+  for (let i = 0; i < 6; i++) {
+    const mine = wallet('k1');
+    const q = await api('/api/casino/jackpots/quick', 'POST', { requestId: rid(), cards: [], coins: 30, players: 3 }, 'k1');
+    assert.equal(q.status, 200, JSON.stringify(q)); assert.equal(q.jackpot.status, 'done');
+    for (const e of q.jackpot.entries.filter(e => e.player.bot)) { assert.equal(e.coins, 0, 'bots never stake coins'); assert.ok(e.value <= 30); }
+    assert.equal(wallet('k1'), q.jackpot.entries[0].won ? mine : mine - 3000);
+    if (q.jackpot.entries[0].won) botCardsWon += q.jackpot.entries.slice(1).reduce((n, e) => n + sumCards(e.stake), 0);
+  }
+  // The trigger is the authority: a bot with coins, coins over the wallet, a value that is not cards + slabs + coins.
+  const raw = (seat, user, coins, value, bot = 0) => () => db.prepare(`INSERT INTO jackpot_entries(jackpot_id, seat, user_id, bot, bot_persona, stake, value, created_at, coins) VALUES(?, ?, ?, ?, ?, '[]', ?, ?, ?)`)
+    .run(pot2, seat, bot ? null : user, bot, bot ? 'ash' : null, value, now, coins);
+  const p2 = await api('/api/casino/jackpots', 'POST', { requestId: rid(), cards: [], coins: 10, players: 4 }, 'k3');
+  const pot2 = p2.jackpot.id;
+  assert.throws(raw(1, null, 500, 500, 1), /not valid/);
+  assert.throws(raw(1, 'k2', 10000000, 10000000), /no longer have those coins|outside/);
+  assert.throws(raw(1, 'k2', 1000, 1200), /not valid/);
+  assert.equal((await cancel(pot2, 'k3')).status, 200);
+  assert.equal(ledger(), cardsBefore + botCardsWon, 'cards are conserved through the coin pots (plus what k1 won from bots)');
+}
 
 console.log(`jackpot tests passed (${quickPots} quick pots, bots won ${botWins}; average bot entry ${(botValue / hostValue * 100).toFixed(1)}% of the host's; whale won ${whaleWins}/${rounds}; heavy side ${heavy}/${draws})`);
 Date.now = realNow;
