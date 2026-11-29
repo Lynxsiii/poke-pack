@@ -6,8 +6,9 @@
      /admin/promos/<id>  one promo: switch, window, codes, who redeemed, how they stuck around
      /admin/players      find a player; /admin/players/<handle>: everything about them, give or take, ban, mute, freeze
      /admin/casino       the house's result per game, biggest winners, coinflip pairs to look at
-     /admin/prices       a card's price and its history; lock a price
-     /admin/shop         pull rates per set with the return they make, and pack sales
+     /admin/prices       a card: its price and history, lock the price; fix its name or rarity, how often it pulls, out of packs
+     /admin/shop         pull rates per set with the return they make, pack sales, boosts (coin jar, grading)
+     /admin/backups      download the players' data
      /admin/site         banner, maintenance mode, paused features and bots
      /admin/mail         message a player or everyone (with a gift), run a giveaway, post to Discord
      /admin/reports      players' reports about other players
@@ -26,7 +27,7 @@ const TABS = [
   ["promos", "Promo codes"],
   ["players", "Players"],
   ["casino", "Casino"],
-  ["prices", "Prices"],
+  ["prices", "Cards"],
   ["shop", "Shop"],
   ["site", "Site"],
   ["mail", "Mail"],
@@ -34,6 +35,7 @@ const TABS = [
   ["beta", "Beta"],
   ["test", "Test mode"],
   ["economy", "Economy"],
+  ["backups", "Backups"],
   ["errors", "Errors"],
   ["log", "Log"],
 ];
@@ -84,6 +86,11 @@ export function initAdmin(deps) {
   let odds = null;
   let oddsTry = null;
   let sales = null;
+  let boosts = null;
+  let cardEdit = null;
+  let fixedCards = null;
+  let backups = null;
+  let backupBusy = "";
   let econ = null;
   let econDays = 60;
   let top = null;
@@ -123,7 +130,7 @@ export function initAdmin(deps) {
     }
     const body = tab === "promos" ? (promoId ? promoPage() : promosPage()) : tab === "players" ? (handle ? playerPage() : playersPage())
       : tab === "mail" ? mailPage() : tab === "reports" ? reportsPage()
-      : tab === "shop" ? shopPage() : tab === "prices" ? pricesPage() : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : tab === "economy" ? economyPage() : tab === "errors" ? errorsPage() : overviewPage();
+      : tab === "shop" ? shopPage() : tab === "prices" ? pricesPage() : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : tab === "economy" ? economyPage() : tab === "backups" ? backupsPage() : tab === "errors" ? errorsPage() : overviewPage();
     root.innerHTML = `<div class="ad-page">
       <header class="ad-head"><h1 class="page-title">Admin</h1>${tabs()}</header>
       ${body}</div>`;
@@ -537,11 +544,88 @@ export function initAdmin(deps) {
             <label class="ad-field"><span>Why (goes in the log)</span><input class="ad-input" name="reason" required minlength="3" maxlength="200" placeholder="Bad price from the feed" /></label>
             <button class="solid" type="submit"${busy ? " disabled" : ""}>${p.lock ? "Change the lock" : "Lock the price"}</button>
             ${p.lock ? `<button class="ghost" type="button" data-ad-unlock="${esc(p.card.id)}">Unlock</button>` : ""}
-            <p class="ad-note ad-wide">A locked price is what the card sells for and shows everywhere, until you unlock it. Pages can take up to 10 minutes to show a change.</p></form>` : ""}</section>
+            <p class="ad-note ad-wide">A locked price is what the card sells for and shows everywhere, until you unlock it. Pages can take up to 10 minutes to show a change.</p></form>` : ""}
+        ${p && cardEdit ? cardForm() : ""}</section>
+      <section class="ad-sec" aria-labelledby="ad-fx-h"><h2 class="ad-h" id="ad-fx-h">Fixed cards</h2>
+        ${!fixedCards ? skel() : fixedCards.length ? `<ul class="ad-rows">${fixedCards.map((c) => `<li class="rt-row"><span class="rt-row-lab">${esc(c.id)}</span>
+          <span class="rt-row-name">${esc(c.name || "")}${c.name ? "" : esc(fixText(c))}<small>${c.name ? `${esc(fixText(c))}, ` : ""}${esc(c.reason || "")}</small></span>
+          <span class="rt-row-val"><button class="ghost sm" type="button" data-ad-pricepick="${esc(c.id)}">Open</button></span></li>`).join("")}</ul>` : `<p class="ad-note">None.</p>`}</section>
       <section class="ad-sec" aria-labelledby="ad-lk-h"><h2 class="ad-h" id="ad-lk-h">Locked prices</h2>
         ${!locks ? skel() : locks.length ? `<ul class="ad-rows">${locks.map((l) => `<li class="rt-row"><span class="rt-row-lab">${num(l.coins)} coins</span>
           <span class="rt-row-name">${esc(l.name)}<small>${esc(l.id)}, ${esc(l.reason)}</small></span>
           <span class="rt-row-val"><button class="ghost sm" type="button" data-ad-pricepick="${esc(l.id)}">Open</button></span></li>`).join("")}</ul>` : `<p class="ad-note">None.</p>`}</section>`;
+  }
+
+  // ---- Card editor (on the Cards page, under the price) -------------------------------------------------------------
+  function fixText(e) {
+    const bits = [];
+    if (e.rarity) bits.push(`rarity ${e.rarity}`);
+    if (e.pullWeight != null) bits.push(`pulls ${e.pullWeight}x as often`);
+    if (e.noPack != null) bits.push(e.noPack ? "out of packs" : "back in packs");
+    if (e.name) bits.unshift("renamed");
+    return bits.join(", ");
+  }
+  function cardForm() {
+    const c = cardEdit;
+    return `<form class="ad-grid ad-cardfix" data-ad-cardfix>
+      <h3 class="ad-h3 ad-wide">Fix this card${c.edit ? ` <b class="ad-flag">Fixed</b>` : ""}</h3>
+      ${c.edit ? `<p class="ad-note ad-wide">${esc(fixText(c.edit))}, ${esc(when(c.edit.at))}: ${esc(c.edit.reason || "")}</p>` : ""}
+      <label class="ad-field"><span>Name <small>its own: ${esc(c.own.name)}</small></span><input class="ad-input" name="name" maxlength="80" value="${esc(c.card.name)}" /></label>
+      <label class="ad-field"><span>Rarity <small>its own: ${esc(c.own.rarity || "none")}</small></span><select class="ad-input" name="rarity">
+        ${c.rarities.map((r) => `<option${r === c.card.rarity ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+      <label class="ad-field"><span>How often it pulls <small>1 is the same as the rest of its rarity</small></span>
+        <input class="ad-input" name="pullWeight" type="number" min="0.05" max="20" step="0.05" value="${c.card.pullWeight ?? 1}" /></label>
+      <label class="ad-check"><input type="checkbox" name="noPack"${c.card.noPack ? " checked" : ""} /> <span>Out of packs (still owned, sold and shown)</span></label>
+      <label class="ad-field ad-wide"><span>Why (goes in the log)</span><input class="ad-input" name="reason" required minlength="3" maxlength="200" placeholder="Wrong rarity in the data" /></label>
+      <button class="solid" type="submit"${busy ? " disabled" : ""}>Save the fix</button>
+      ${c.edit ? `<button class="ghost" type="button" data-ad-cardreset="${esc(c.card.id)}">Undo the fix</button>` : ""}
+      <p class="ad-note ad-wide">Changes packs, odds and the card's name everywhere within a minute. The search box picks up a new name with the next update.</p></form>`;
+  }
+
+  // ---- Backups -----------------------------------------------------------------------------------------------------
+  function backupsPage() {
+    if (!backups) return skel();
+    const total = backups.tables.reduce((n, t) => n + t.rows, 0);
+    return `<section class="ad-sec" aria-labelledby="ad-bk-h"><div class="ad-sec-head"><h2 class="ad-h" id="ad-bk-h">Download a backup</h2>
+        <button class="solid" type="button" data-ad-backup=""${backupBusy ? " disabled" : ""}>${backupBusy === "*" ? "Downloading" : "Download everything"}</button></div>
+        <p class="ad-note">Every player's coins, cards, slabs, binders, trades and games as one JSON file, ${num(total)} rows. Passwords, two-step keys and sign-in sessions are never in it. Keep it somewhere safe: it's everyone's data.</p>
+        ${backupBusy ? `<p class="ad-note" data-ad-backupnote>Working on ${esc(backupBusy === "*" ? "everything" : backupBusy)}.</p>` : ""}
+        ${backups.tables.some((t) => !t.rows) ? `<p class="ad-note">${num(backups.tables.filter((t) => !t.rows).length)} empty tables left out.</p>` : ""}
+        <ul class="ad-rows">${backups.tables.filter((t) => t.rows).map((t) => `<li class="rt-row"><span class="rt-row-lab">${num(t.rows)}</span>
+          <span class="rt-row-name">${esc(t.table)}</span>
+          <span class="rt-row-val"><button class="ghost sm" type="button" data-ad-backup="${esc(t.table)}"${backupBusy || !t.rows ? " disabled" : ""}>Download</button></span></li>`).join("")}</ul></section>
+      <section class="ad-sec" aria-labelledby="ad-tt-h"><h2 class="ad-h" id="ad-tt-h">Going back in time</h2>
+        <p class="ad-note">Cloudflare keeps the whole database's history for the last 30 days (D1 Time Travel). Putting it back to an earlier minute replaces everything since then, for every player, so it is done from Cloudflare, not from here:</p>
+        <pre class="ad-stack">npx wrangler d1 time-travel info poke-pack --timestamp=2026-11-29T08:00:00Z
+npx wrangler d1 time-travel restore poke-pack --timestamp=2026-11-29T08:00:00Z</pre>
+        <p class="ad-note">The first line only looks; the second puts it back. Use the time just before things went wrong, in UTC.</p></section>`;
+  }
+  async function downloadBackup(only) {
+    const tables = only ? [only] : backups.tables.filter((t) => t.rows).map((t) => t.table);
+    const out = { site: "poke-pack.rip", at: new Date().toISOString(), tables: {} };
+    for (const t of tables) {
+      const note = root.querySelector("[data-ad-backupnote]");
+      if (note) note.textContent = `Working on ${t}.`;
+      let after = 0;
+      const rows = [];
+      let cols = [];
+      for (;;) {
+        const page = await api(`/api/admin/backup/${t}${after ? `?after=${after}` : ""}`);
+        cols = page.columns;
+        for (const r of page.rows) { delete r._rowid; rows.push(r); }
+        if (page.next == null) break;
+        after = page.next;
+      }
+      out.tables[t] = { columns: cols, rows };
+    }
+    const blob = new Blob([JSON.stringify(out)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `poke-pack-backup-${only || "all"}-${out.at.slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   }
 
   // ---- Shop: pull rates and pack sales ----------------------------------------------------------------------------
@@ -581,6 +665,7 @@ export function initAdmin(deps) {
         <label class="ad-field"><span>Set</span><select class="ad-input" data-ad-oddsset><option value="">Pick a set</option>
           ${shopSets.map((x) => `<option value="${esc(x.id)}"${x.id === oddsSet ? " selected" : ""}>${esc(x.name)}${x.changed ? " (changed)" : ""}</option>`).join("")}</select></label>
         ${oddsBody}</section>
+      ${boostsSection()}
       <form class="ad-sec ad-grid" data-ad-sale aria-labelledby="ad-sl-h"><h2 class="ad-h ad-wide" id="ad-sl-h">Pack sales</h2>
         <p class="ad-note ad-wide">Takes a share off a set's pack price, everywhere packs are bought. Boxes and other sealed products keep their price.</p>
         <label class="ad-field"><span>Set</span><select class="ad-input" name="set" required><option value="*">Every set</option>
@@ -594,6 +679,23 @@ export function initAdmin(deps) {
           <span class="rt-row-name">${esc(x.name)}<small>${esc(saleState[x.state] || x.state)}, ${x.from ? `${esc(when(x.from))} to ` : "until "}${esc(when(x.until))}</small></span>
           <span class="rt-row-val">${x.state === "ended" ? "" : `<button class="ghost sm" type="button" data-ad-saleend="${esc(x.id)}">End it</button>`}</span></li>`).join("")}</ul>`
           : `<p class="ad-note">No sales yet.</p>`}</section>`;
+  }
+  function boostsSection() {
+    if (!boosts) return "";
+    const k = boosts.kinds;
+    const state = { on: "On now", scheduled: "Starts later", ended: "Ended" };
+    const what = (b) => (b.kind === "jar" ? `Coin jar ${b.value}x` : `Grading ${b.value}% off`);
+    return `<form class="ad-sec ad-grid" data-ad-boost aria-labelledby="ad-bo-h"><h2 class="ad-h ad-wide" id="ad-bo-h">Boosts</h2>
+        <p class="ad-note ad-wide">A stretch of time when the coin jar fills faster or grading costs less. It shows in the strip at the top of the site while it's on. Separate from the weekly events, which stay off.</p>
+        <label class="ad-field"><span>What</span><select class="ad-input" name="kind">${Object.entries(k).map(([key, v]) => `<option value="${key}">${esc(v.name)} (${v.min}${v.unit} to ${v.max}${v.unit})</option>`).join("")}</select></label>
+        <label class="ad-field"><span>How much (x for the jar, % off for grading)</span><input class="ad-input" name="value" type="number" step="0.05" min="1.25" max="75" value="2" required /></label>
+        <label class="ad-field"><span>Starts (empty is now)</span><input class="ad-input" name="from" type="datetime-local" /></label>
+        <label class="ad-field"><span>Ends</span><input class="ad-input" name="until" type="datetime-local" required /></label>
+        <label class="ad-field ad-wide"><span>What the strip says (empty writes it for you)</span><input class="ad-input" name="note" maxlength="140" placeholder="Double coin jar all weekend" /></label>
+        <button class="solid" type="submit"${busy ? " disabled" : ""}>Start the boost</button>
+        ${boosts.boosts.length ? `<ul class="ad-rows ad-wide">${boosts.boosts.map((b) => `<li class="rt-row"><span class="rt-row-lab">${esc(what(b))}</span>
+          <span class="rt-row-name">${esc(b.note)}<small>${esc(state[b.state] || b.state)}, ${b.from ? `${esc(when(b.from))} to ` : "until "}${esc(when(b.until))}</small></span>
+          <span class="rt-row-val">${b.state === "ended" ? "" : `<button class="ghost sm" type="button" data-ad-boostend="${esc(b.id)}">End it</button>`}</span></li>`).join("")}</ul>` : ""}</form>`;
   }
   function oddsTables() {
     const f = root.querySelector("[data-ad-odds]");
@@ -764,11 +866,13 @@ export function initAdmin(deps) {
         channels = ch.channels;
         if (cat) catalog = cat;
       } else if (tab === "shop") {
-        const [o, sl] = await Promise.all([api("/api/admin/odds"), api("/api/admin/sales")]);
+        const [o, sl, bo] = await Promise.all([api("/api/admin/odds"), api("/api/admin/sales"), api("/api/admin/boosts")]);
         shopSets = o.sets;
         sales = sl;
+        boosts = bo;
         if (oddsSet && !odds) odds = await api(`/api/admin/odds?set=${encodeURIComponent(oddsSet)}`);
-      } else if (tab === "prices") locks = (await api("/api/admin/locks")).locks;
+      } else if (tab === "prices") [locks, fixedCards] = await Promise.all([api("/api/admin/locks").then((r) => r.locks), api("/api/admin/cards").then((r) => r.cards)]);
+      else if (tab === "backups") backups = await api("/api/admin/backup");
       else if (tab === "reports") reports = (await api(`/api/admin/reports?status=${reportsStatus}`)).reports;
       else if (tab === "log") log = (await api("/api/admin/audit")).log;
       else if (tab === "economy") [econ, top] = await Promise.all([api(`/api/admin/economy?days=${econDays}`), api("/api/admin/players-top")]);
@@ -963,7 +1067,44 @@ export function initAdmin(deps) {
     }
     const pick = e.target.closest("[data-ad-pricepick]");
     if (pick) {
-      try { price = await api(`/api/admin/price?id=${encodeURIComponent(pick.dataset.adPricepick)}`); priceHits = []; paint(); } catch (err) { fail(err); }
+      try {
+        const id = encodeURIComponent(pick.dataset.adPricepick);
+        [price, cardEdit] = await Promise.all([api(`/api/admin/price?id=${id}`), api(`/api/admin/card?id=${id}`).catch(() => null)]);
+        priceHits = [];
+        paint();
+      } catch (err) { fail(err); }
+      return;
+    }
+    const be = e.target.closest("[data-ad-boostend]");
+    if (be && !busy) {
+      if (be.dataset.sure !== "1") { be.dataset.sure = "1"; be.textContent = "Sure? End it"; return; }
+      busy = true;
+      try { boosts = await post("/api/admin/boosts/end", { id: be.dataset.adBoostend }); deps.toast?.("Boost ended."); deps.refreshSite?.(); } catch (err) { fail(err); }
+      busy = false;
+      paint();
+      return;
+    }
+    const cr = e.target.closest("[data-ad-cardreset]");
+    if (cr && !busy) {
+      if (cr.dataset.sure !== "1") { cr.dataset.sure = "1"; cr.textContent = "Sure? Undo the fix"; return; }
+      busy = true;
+      try {
+        cardEdit = await post("/api/admin/card/reset", { id: cr.dataset.adCardreset });
+        fixedCards = (await api("/api/admin/cards")).cards;
+        deps.toast?.("Back to the card's own details.");
+        deps.refreshSite?.();
+      } catch (err) { fail(err); }
+      busy = false;
+      paint();
+      return;
+    }
+    const bk = e.target.closest("[data-ad-backup]");
+    if (bk && !backupBusy) {
+      backupBusy = bk.dataset.adBackup || "*";
+      paint();
+      try { await downloadBackup(bk.dataset.adBackup || ""); deps.toast?.("Backup downloaded."); } catch (err) { fail(err); }
+      backupBusy = "";
+      paint();
       return;
     }
     const ed = e.target.closest("[data-ad-econdays]");
@@ -1159,6 +1300,17 @@ export function initAdmin(deps) {
         deps.toast?.("Pull rates saved. Live within a minute.");
         deps.refreshSite?.();
         paint();
+      } else if (f.matches("[data-ad-boost]")) {
+        boosts = await post("/api/admin/boosts", { kind: data.get("kind"), value: Number(data.get("value")), from: fromInput(data.get("from")), until: fromInput(data.get("until")), note: data.get("note") });
+        deps.toast?.("Boost saved.");
+        deps.refreshSite?.();
+        paint();
+      } else if (f.matches("[data-ad-cardfix]")) {
+        cardEdit = await post("/api/admin/card", { id: cardEdit.card.id, name: data.get("name"), rarity: data.get("rarity"), pullWeight: data.get("pullWeight"), noPack: data.get("noPack") === "on", reason: data.get("reason") });
+        fixedCards = (await api("/api/admin/cards")).cards;
+        deps.toast?.("Card fixed.");
+        deps.refreshSite?.();
+        paint();
       } else if (f.matches("[data-ad-sale]")) {
         sales = await post("/api/admin/sales", { set: data.get("set"), pct: Number(data.get("pct")), from: fromInput(data.get("from")), until: fromInput(data.get("until")) });
         deps.toast?.("Sale saved.");
@@ -1239,7 +1391,7 @@ export function initAdmin(deps) {
 
   return {
     show(path = "/admin") {
-      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|prices|shop|site|mail|reports|beta|test|economy|errors|log))?(?:\/([a-z0-9_]{1,18}))?$/);
+      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|prices|shop|site|mail|reports|beta|test|economy|backups|errors|log))?(?:\/([a-z0-9_]{1,18}))?$/);
       tab = m?.[1] || "";
       promoId = tab === "promos" && /^[a-f0-9]{18}$/.test(m?.[2] || "") ? m[2] : "";
       const nextHandle = tab === "players" ? m?.[2] || "" : "";

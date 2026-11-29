@@ -508,4 +508,67 @@ const cleared = await call('/api/admin/errors/clear', 'POST', { key: ev.body.err
 eq(cleared.body.errors.length, 1, 'one marked done');
 eq((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0].action, 'errors.clear', 'audited');
 
+// ---- Drop 4b: boosts, card editor, backups ------------------------------------------------------------------------
+{
+  const { jarState } = await import('../js/bank.js');
+  const { gradingFee } = await import('../js/grading-rules.js');
+  const { sellValue: sv } = await import('../js/catalog.js');
+  eq((await call('/api/admin/boosts', 'GET', null, other.sid)).status, 404, 'boosts are owner only');
+  const card87 = (await call('/api/admin/card?id=me5-87', 'GET', null, owner.sid)).body;
+  const feeBefore = gradingFee({ ...card87.card, market: undefined, id: 'me5-87', rarity: card87.card.rarity });
+  const rateBefore = jarState({ level: 1, now: Date.now() }).rate;
+  eq((await call('/api/admin/boosts', 'POST', { kind: 'jar', value: 5, until: Date.now() + 3600e3 }, owner.sid)).status, 400, 'jar boost is 3x at most');
+  eq((await call('/api/admin/boosts', 'POST', { kind: 'xp', value: 2, until: Date.now() + 3600e3 }, owner.sid)).status, 400, 'only the kinds there are');
+  eq((await call('/api/admin/boosts', 'POST', { kind: 'jar', value: 2, until: Date.now() + 40 * 86_400_000 }, owner.sid)).status, 400, 'a month at most');
+  const jb = await call('/api/admin/boosts', 'POST', { kind: 'jar', value: 2, until: Date.now() + 3600e3 }, owner.sid);
+  eq(jb.status, 200, JSON.stringify(jb.body));
+  eq(jarState({ level: 1, now: Date.now() }).rate, rateBefore * 2, 'the jar fills twice as fast');
+  const gb = await call('/api/admin/boosts', 'POST', { kind: 'grading', value: 50, until: Date.now() + 3600e3, note: 'Half price grading' }, owner.sid);
+  eq(gb.body.boosts[0].note, 'Half price grading');
+  eq(jb.body.boosts[0].note, 'Coin jar fills 2x as fast', 'a note written for you');
+  ok(Math.abs(gradingFee({ ...card87.card, market: undefined, id: 'me5-87', rarity: card87.card.rarity }) - Math.round(feeBefore * 50) / 100) <= 0.01, 'grading half price');
+  const siteB = (await call('/api/site', 'GET')).body;
+  eq(siteB.boosts.length, 2, 'the page gets the boosts');
+  for (const b of gb.body.boosts) await call('/api/admin/boosts/end', 'POST', { id: b.id }, owner.sid);
+  eq(jarState({ level: 1, now: Date.now() }).rate, rateBefore, 'jar back to normal');
+  eq((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0].action, 'boost.end', 'audited');
+  void sv;
+
+  // Card editor: rarity and out of packs, laid on the loaded cards; undo puts them back.
+  eq((await call('/api/admin/card?id=me5-87', 'GET', null, other.sid)).status, 404, 'card editor is owner only');
+  ok(card87.rarities.length > 1 && card87.own.name === card87.card.name, 'the card and its set\'s rarities');
+  const other87 = card87.rarities.find((r) => r !== card87.card.rarity);
+  eq((await call('/api/admin/card', 'POST', { id: 'me5-87', name: card87.card.name, rarity: card87.card.rarity, pullWeight: '', reason: 'nothing' }, owner.sid)).status, 400, 'refuses no change');
+  eq((await call('/api/admin/card', 'POST', { id: 'me5-87', rarity: 'Made Up', reason: 'test' }, owner.sid)).status, 400, 'only rarities the set has');
+  eq((await call('/api/admin/card', 'POST', { id: 'me5-87', name: 'Fixed Name', reason: 'x' }, owner.sid)).status, 400, 'needs a reason');
+  const fixed = await call('/api/admin/card', 'POST', { id: 'me5-87', name: 'Fixed Name', rarity: other87, pullWeight: '', noPack: true, reason: 'typo in data' }, owner.sid);
+  eq(fixed.status, 200, JSON.stringify(fixed.body));
+  eq([fixed.body.card.name, fixed.body.card.rarity, fixed.body.card.noPack], ['Fixed Name', other87, true], 'in force');
+  eq(fixed.body.own.name, card87.card.name, 'its own name kept');
+  eq((await call('/api/site', 'GET')).body.cards['me5-87'].name, 'Fixed Name', 'the page gets the fix');
+  eq((await call('/api/admin/cards', 'GET', null, owner.sid)).body.cards[0].id, 'me5-87', 'listed');
+  // Out of packs: 40 rips never pull it.
+  db.prepare('UPDATE profiles SET coins = 5000 WHERE user_id = ?').run(other.id);
+  let pulled87 = 0;
+  for (let i = 0; i < 40; i += 1) {
+    const r = await call('/api/packs/rip', 'POST', { setId: 'me5' }, other.sid);
+    if (r.status === 200) pulled87 += r.body.cards.filter((c) => c.id === 'me5-87').length;
+  }
+  eq(pulled87, 0, 'a card out of packs never pulls');
+  const undone = await call('/api/admin/card/reset', 'POST', { id: 'me5-87' }, owner.sid);
+  eq([undone.body.card.name, undone.body.card.rarity, undone.body.card.noPack], [card87.card.name, card87.card.rarity, false], 'undo puts it back');
+  eq((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0].action, 'card.reset', 'audited');
+
+  // Backups: owner only, no secrets, pages through.
+  eq((await call('/api/admin/backup', 'GET', null, other.sid)).status, 404, 'backups are owner only');
+  const bv = await call('/api/admin/backup', 'GET', null, owner.sid);
+  ok(bv.body.tables.some((t) => t.table === 'users' && t.rows > 0) && !bv.body.tables.some((t) => t.table === 'sessions'), 'tables, without sessions');
+  const bu = await call('/api/admin/backup/users', 'GET', null, owner.sid);
+  ok(bu.body.rows.length > 0 && bu.body.columns.includes('handle') && !bu.body.columns.includes('password_hash'), 'no password hashes');
+  ok(!JSON.stringify(bu.body).includes('password'), 'nothing about passwords at all');
+  eq((await call('/api/admin/backup/sessions', 'GET', null, owner.sid)).status, 404, 'sessions never');
+  eq((await call('/api/admin/backup/user_totp', 'GET', null, owner.sid)).status, 404, 'two-step keys never');
+  eq((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0].action, 'backup.download', 'downloads are logged');
+}
+
 console.log(`admin + promos ok (${checks} checks)`);

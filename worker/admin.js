@@ -31,6 +31,9 @@ import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
 import { sentMail, sendMail, listGiveaways, runGiveaway, listReports, setReport, openReportCount, findAlts, discordChannels, discordPost } from './admin-mail.js';
+import { backupView, backupPage } from './admin-backups.js';
+import { cardView, saveCard, resetCard, cardsList } from './admin-cards.js';
+import { boostsView, addBoost, endBoost } from './admin-boosts.js';
 import { economyView, topPlayers, errorsView, clearErrors, recordEconomy } from './admin-insights.js';
 import { oddsView, oddsPreview, saveOdds, resetOdds, salesView, addSale, endSale } from './admin-shop.js';
 import { priceCheck, lockPrice, unlockPrice, listLocks, tradePreview, rollbackTrade, packPreview, rollbackPack } from './admin-tools.js';
@@ -359,6 +362,43 @@ export async function handleAdmin(path, method, request, env, deps) {
       await clearErrors(env, body.key || null);
       await audit('errors.clear', body.key || 'all');
       return json(await errorsView(env));
+    }
+
+    // Backups (worker/admin-backups.js): reading only; each table download goes in the log once (its first page).
+    if (sub === 'backup' && method === 'GET') return json(await backupView(env));
+    const bk = sub.match(/^backup\/([a-z_]{1,40})$/);
+    if (bk && method === 'GET') {
+      const after = Number(url.searchParams.get('after')) || 0;
+      const page = await backupPage(env, bk[1], after);
+      if (!after) await audit('backup.download', bk[1]);
+      return json(page);
+    }
+
+    // Card editor (worker/admin-cards.js)
+    if (sub === 'card' && method === 'GET') return json(await cardView(env, request, url.searchParams.get('id'), deps));
+    if (sub === 'card' && method === 'POST') {
+      const done = await saveCard(env, request, body, deps);
+      await audit('card.edit', done.id, { name: done.name, edit: done.edit, before: done.before, reason: body.reason });
+      return json(await cardView(env, request, done.id, deps));
+    }
+    if (sub === 'card/reset' && method === 'POST') {
+      const done = await resetCard(env, body);
+      await audit('card.reset', done.id, { before: done.before });
+      return json(await cardView(env, request, done.id, deps));
+    }
+    if (sub === 'cards' && method === 'GET') return json({ cards: await cardsList(env) });
+
+    // Boosts (worker/admin-boosts.js)
+    if (sub === 'boosts' && method === 'GET') return json(await boostsView(env));
+    if (sub === 'boosts' && method === 'POST') {
+      const b = await addBoost(env, body);
+      await audit('boost.add', b.kind, { value: b.value, from: b.from, until: b.until, note: b.note });
+      return json(await boostsView(env));
+    }
+    if (sub === 'boosts/end' && method === 'POST') {
+      const b = await endBoost(env, body);
+      await audit('boost.end', b.kind, { id: b.id, value: b.value });
+      return json(await boostsView(env));
     }
 
     // Pull rates and pack sales (worker/admin-shop.js)

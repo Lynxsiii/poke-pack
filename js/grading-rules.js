@@ -13,6 +13,7 @@
  * odds fails the import rather than skewing a roll.
  */
 import { sellValue, money } from "./catalog.js";
+import { gradingRate } from "./boosts.js";
 
 /** Bump when the odds, fee or multipliers change, so a client can tell a stale copy. */
 export const GRADING_RULES_VERSION = 2;
@@ -246,7 +247,8 @@ export function energySet(cardId) {
 
 /** What sending a card in costs, in coins (2dp). */
 export function gradingFee(card) {
-  return money(GRADING_FEE.flat + GRADING_FEE.rate * sellValue(card));
+  // A grading boost from the admin panel (js/boosts.js) takes a share off while it is on.
+  return money(Math.max(0.01, (GRADING_FEE.flat + GRADING_FEE.rate * sellValue(card)) * gradingRate()));
 }
 
 /** The multiplier a grade earns in a band (a 10 is the band's gem rate). */
