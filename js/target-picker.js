@@ -132,7 +132,9 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
   }
 
   /** Odds for one row against the stake: millionths, 0 when out of reach. */
-  const chanceFor = (w) => (state.stake > 0 ? upgradeChance(state.stake, w.cents) : 0);
+  // Coins in the stake may cover at most a quarter of a target (js/upgrader-rules.js maxCoinsFor): a cheaper target is out of reach.
+  const coinCapped = (w) => state.floor > 0 && w.cents < state.floor;
+  const chanceFor = (w) => (state.stake > 0 && !coinCapped(w) ? upgradeChance(state.stake, w.cents) : 0);
 
   /** The rows to show, in order. One pass over a sorted array, no per-row DOM. */
   const rawIndex = () => state.index[state.kind];
@@ -193,8 +195,9 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
     const slab = state.kind === "card" && r.grade;
     const slabName = slab ? `RIP ${r.grade}${r.blackLabel ? " Black Label" : ""}, ` : "";
     // No stake yet means no odds to show: leave the tag off rather than a bare dash that reads as a button.
-    const odds = live ? chanceText(ch) : state.stake > 0 ? "Out of reach" : "";
-    const label = `${slabName}${r.name}${state.kind === "card" && RARITY_LABEL[r.rarity] ? `, ${RARITY_LABEL[r.rarity]}` : ""}, ${coins(r.value)} coins, ${live ? `${chanceText(ch)} chance` : state.stake > 0 ? "out of reach" : "no stake yet"}`;
+    const capped = !live && w.cents > state.stake && coinCapped(w);
+    const odds = live ? chanceText(ch) : capped ? "Coin cap" : state.stake > 0 ? "Out of reach" : "";
+    const label = `${slabName}${r.name}${state.kind === "card" && RARITY_LABEL[r.rarity] ? `, ${RARITY_LABEL[r.rarity]}` : ""}, ${coins(r.value)} coins, ${live ? `${chanceText(ch)} chance` : capped ? "too cheap for the coins in your stake" : state.stake > 0 ? "out of reach" : "no stake yet"}`;
     const art = slab
       ? slabTileHTML({ grade: r.grade, blackLabel: r.blackLabel, small: r.small || r.image }, "tile")
       : state.kind === "card"
@@ -292,7 +295,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
     const cur = state.current;
     if (!cur) { foot.hidden = true; return; }
     const target = cents(cur.value);
-    const ch = state.stake > 0 ? upgradeChance(state.stake, target) : 0;
+    const ch = state.stake > 0 && !(state.floor > 0 && target < state.floor) ? upgradeChance(state.stake, target) : 0;
     const tail = ch >= 1 ? `, ${chanceText(ch)} for ${multiplierText(state.stake, target)}` : state.stake > 0 ? ", out of reach" : "";
     foot.hidden = false;
     foot.firstElementChild.textContent = `Current: ${cur.grade ? `RIP ${cur.grade}${cur.blackLabel ? " Black Label" : ""} ` : ""}${cur.name}${tail}`;
@@ -343,7 +346,7 @@ export function createTargetPicker({ allCards, sealedTargets, wishlist = () => [
     const current = opts.current || null;
     if (opts.refresh) { lists.card = lists.sealed = loaded.card = loaded.sealed = null; }
     state = {
-      stake, current, onPick: opts.onPick,
+      stake, current, onPick: opts.onPick, floor: Math.max(0, Math.round(Number(opts.floorCents) || 0)),
       kind: current?.kind === "sealed" ? "sealed" : "card",
       // With no stake there is nothing to rank by odds, so lead with the dearest.
       grade: current?.grade ? (current.blackLabel ? "bl" : String(current.grade)) : "raw",
