@@ -2096,7 +2096,9 @@ function sanitizeClaim(raw) {
     coins: Math.min(coinCap, Math.max(floor, money(raw.coins))),
     collection,
     reverses,
-    lastDaily: typeof raw.lastDaily === "number" ? Math.min(now, raw.lastDaily) : null,
+    // The coin jar (js/bank.js) fills from this clock, so an old or forged value would hand a new account a full jar
+    // plus the welcome-back gift on its first collect. A claim starts with at most one hour waiting, like a new account.
+    lastDaily: typeof raw.lastDaily === "number" && Number.isFinite(raw.lastDaily) ? Math.min(now, Math.max(now - 60 * 60 * 1000, raw.lastDaily)) : null,
     packsOpened,
     pulls: clampInt(raw.pulls, 0, packsOpened * CLAIM_CARDS_PER_PACK),
     packsSinceHit: clampInt(raw.packsSinceHit, 0, packsOpened),
