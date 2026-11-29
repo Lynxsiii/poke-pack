@@ -39,6 +39,9 @@
   position: absolute; z-index: 3; top: 2px; right: 2px;
 }
 .cslot .slot-wish .wish-ico { width: 18px; height: 18px; }
+/* On owned cards the top-right corner belongs to the graded label and the bottom-left to the copy count,
+   so the heart takes the bottom-right: no tag on a tile ever sits under another. */
+.cslot:not(.missing) .slot-wish { top: auto; bottom: 4px; right: 2px; }
 /* Over card art the heart sits on a small white disc so it reads on any picture. */
 .cslot:not(.missing) .slot-wish::before {
   content: ""; position: absolute; inset: 5px; border: 2px solid var(--k); border-radius: 50%; background: var(--box);

@@ -46,7 +46,7 @@ assert.equal(fresh.level, 1);
 assert.equal(fresh.total, 0);
 assert.deepEqual(fresh.claimable, []);
 assert.deepEqual(fresh.pending, { coins: 0, gear: [], levels: 0 });
-assert.equal(fresh.parts.length, 13, "every source is listed even at zero");
+assert.equal(fresh.parts.length, 14, "every source is listed even at zero (gift codes are hidden until they pay)");
 assert.equal(xpOf(null).level, 1, "null save reads as a fresh one");
 assert.equal(xpOf(undefined).claimable.length, 0);
 

@@ -62,7 +62,9 @@ import { productGear, rollGear } from "../js/gear.js";
 import { handleCasino, maintainCoinflips } from "./casino.js";
 import { ensureBetaSchema } from "./beta.js";
 import { ensureFairSchema, handleFair, takeRoll } from "./fair.js";
-import { applyTestMode, handleTestMode, isShadowId, pullsValue, rolledValue } from "./test-mode.js";
+import { applyTestMode, handleTestMode, isShadowId, isTestAdmin, pullsValue, rolledValue } from "./test-mode.js";
+import { handleAdmin, retireOldBetaCodes } from "./admin.js";
+import { handleRedeem } from "./promos.js";
 import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks, allPocketCounts } from "./binder-lock.js";
 import { handleBinders, listBinders, clearBindersStmts } from "./binders.js";
 import { ensureGradingSchema, gradedCounts, gradedSlabs, gradedTotal, handleCert, handleGrading, shownSlabs } from "./grading.js";
@@ -78,7 +80,7 @@ import { ensureWishlistSchema, handleWishlist, wishlistFor } from "./wishlist.js
 import { claimFirstRip, firstRipOpen, handleFirstRip } from "./first-rip.js";
 import { DISCORD_URL, ensureFeedSchema, flushFeed, postNewPatchNotes, pullFeedStmts, sharesFeed } from "./discord.js";
 import { claimLevels, clearXpStmts, ensureXpSchema, loadXpCounters, prestigeUp, readXpRow, syncXp } from "./xp.js";
-import { hourlyBonus } from "../js/levels.js";
+import { dayOf, jarState } from "../js/bank.js";
 import {
   achievementById,
   achievementContext,
@@ -95,7 +97,6 @@ const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 const COOKIE = "pp_sid";
 const STARTING_COINS = 25;
 const DAILY_BONUS = 100;
-const DAILY_COOLDOWN_MS = 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 const CLAIM_ATTEMPTS = 4;
 // Quest events only feed the current month; claims also feed the streak.
@@ -193,6 +194,7 @@ export default {
   async scheduled(controller, env, ctx) {
     await ensureTesterSchema(env);
   await ensureBetaSchema(env).catch((err) => console.error("ensureBetaSchema", err));
+    await retireOldBetaCodes(env).catch((err) => console.error("retireOldBetaCodes", err));
     ctx.waitUntil(maintainBattles(env, Date.now(), { settleLimit: 10 }).catch(err => console.error('battle maintenance', err)));
     ctx.waitUntil(maintainCoinflips(env).catch(err => console.error('coinflip maintenance', err)));
     ctx.waitUntil(maintainTcg(env).catch(err => console.error('tcg maintenance', err)));
@@ -264,6 +266,19 @@ export async function handleApi(request, env, url) {
   if (path === '/api/test-mode' || path.startsWith('/api/test-mode/')) {
     return handleTestMode(path, method, request, env, { json, requireRealUser, readJson, wipeAccount });
   }
+
+  // The owner's admin panel (worker/admin.js): every route answers only the owner, anyone else gets a 404.
+  if (path === '/api/admin' || path.startsWith('/api/admin/')) {
+    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards });
+  }
+  // Promo codes (worker/promos.js): poke-pack.rip/redeem.
+  if (path === '/api/redeem') {
+    return handleRedeem(request, env, {
+      json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
+    });
+  }
+  // The beta codes Noah had out on 2026-11-29 are turned off before anyone can join with one (worker/admin.js).
+  if (path === '/api/casino/beta/join') await retireOldBetaCodes(env);
 
   // provably fair seeds (worker/fair.js): your seed pair, rotating it, and any game's own seed
   if (path === '/api/fair' || path.startsWith('/api/fair/')) {
@@ -1098,26 +1113,69 @@ async function openPacks(env, userId, live, packs, cost, promos = [], boxCards =
   return { save, packs: opened, promos: promoCards, boxCards: boxOut };
 }
 
+let jarColumnsReady = false;
+
+/** `profiles.bank_streak` / `bank_day` (the collect streak) arrived with the coin jar: added on demand, like `claimed`. Mirrors migration 0049. */
+async function ensureJarSchema(env) {
+  if (jarColumnsReady) return true;
+  try {
+    const info = await env.DB.prepare("PRAGMA table_info(profiles)").all();
+    const have = new Set((info.results || []).map((row) => row.name));
+    if (!have.has("bank_streak")) await env.DB.exec("ALTER TABLE profiles ADD COLUMN bank_streak INTEGER NOT NULL DEFAULT 0;");
+    if (!have.has("bank_day")) await env.DB.exec("ALTER TABLE profiles ADD COLUMN bank_day INTEGER;");
+    jarColumnsReady = true;
+  } catch (err) {
+    if (String(err?.message || err).toLowerCase().includes("duplicate")) {
+      jarColumnsReady = true;
+      return true;
+    }
+    console.error("ensureJarSchema", err);
+  }
+  return jarColumnsReady;
+}
+
+/**
+ * Collect the coin jar (js/bank.js): every whole hour since the jar started
+ * filling, up to its cap, plus the streak bonus and a welcome-back gift. The
+ * write is conditional on the clock it was worked out from, so two collects
+ * at once pay once. Kept at /api/daily so open tabs on the old page still work.
+ */
 async function daily(request, env) {
   const auth = await requireUser(request, env);
   if (auth.response) return auth.response;
-  const now = Date.now();
-  const cutoff = now - DAILY_COOLDOWN_MS;
-  // Levels and prestige stars raise the claim (js/levels.js hourlyBonus); the stored mark is one row read.
-  const { level, prestige } = await standingOf(env, auth.user.id);
-  const amount = hourlyBonus(level, prestige) || DAILY_BONUS;
-  const updated = await env.DB.prepare(
-    `UPDATE profiles SET coins = coins + ?1, granted = granted + ?1, last_daily = ?2
-     WHERE user_id = ?3 AND (last_daily IS NULL OR last_daily <= ?4)`
-  )
-    .bind(amount, now, auth.user.id, cutoff)
-    .run();
-  if (!updated.meta?.changes) {
-    return json({ error: "Hourly bonus is not ready yet." }, 400);
+  const userId = auth.user.id;
+  if (!(await ensureJarSchema(env))) return json({ error: "The coin jar is busy. Try again in a moment." }, 503);
+  // Levels and prestige stars raise the rate and the cap (js/levels.js hourlyBonus, js/bank.js jarHours).
+  const { level, prestige, peak } = await standingOf(env, userId);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = await env.DB.prepare("SELECT last_daily, bank_streak, bank_day FROM profiles WHERE user_id = ?").bind(userId).first();
+    if (!row) return json({ error: "Missing profile." }, 500);
+    const now = Date.now();
+    const jar = jarState({ lastDaily: row.last_daily, level, prestige, peak, streak: row.bank_streak, streakDay: row.bank_day, now });
+    if (!jar.hours || !jar.total) {
+      return json({ error: `Nothing in the jar yet. The next ${jar.rate} coins land in ${Math.max(1, Math.ceil(jar.msToNext / 60000))}m.` }, 400);
+    }
+    const updated = await env.DB.prepare(
+      `UPDATE profiles SET coins = coins + ?1, granted = granted + ?1, last_daily = ?2, bank_streak = ?3, bank_day = ?4
+       WHERE user_id = ?5 AND last_daily IS ?6`
+    )
+      .bind(jar.total, jar.newStart, jar.streak, dayOf(now), userId, row.last_daily ?? null)
+      .run();
+    if (!updated.meta?.changes) continue;
+    await recordActivity(env, userId, { event: "bonus", counter: "bonus", at: now });
+    const save = await loadSave(env, userId);
+    return json({
+      save,
+      amount: jar.total,
+      hours: jar.hours,
+      base: jar.base,
+      streak: jar.streak,
+      streakCoins: jar.streakCoins,
+      welcome: jar.welcome,
+      full: jar.full,
+    });
   }
-  await recordActivity(env, auth.user.id, { event: "bonus", counter: "bonus", at: now });
-  const save = await loadSave(env, auth.user.id);
-  return json({ save, amount });
+  return json({ error: "The jar was just collected. Try again." }, 409);
 }
 
 /**
@@ -1723,6 +1781,8 @@ async function loadSave(env, userId) {
     collection,
     reverses,
     lastDaily: profile.last_daily,
+    jarStreak: Number(profile.bank_streak) || 0,
+    jarDay: profile.bank_day ?? null,
     packsOpened: profile.packs_opened || 0,
     pulls: profile.pulls || 0,
     packsSinceHit: profile.packs_since_hit || 0,
@@ -2067,7 +2127,10 @@ async function trainerUser(env, row, save, levelHint = null) {
   const base = { ...withLevel(publicUser(row), save), ...(await levelFields(env, row, levelHint ?? fromSave)) };
   // A new account's free first pack, until it is opened (worker/first-rip.js).
   const firstRip = (await firstRipOpen(env, row)) ? { firstRip: true } : {};
-  return { ...base, ...(await trainerLookFields(env, row)), feedShare: sharesFeed(row), ...termsFields(row), ...firstRip };
+  // The site owner sees the Admin link (the panel's routes check again on the server, worker/admin.js).
+  const real = row.testOf ? { id: row.testOf, handle: row.realHandle } : row;
+  const owner = (await isTestAdmin(env, real).catch(() => false)) ? { owner: true } : {};
+  return { ...base, ...(await trainerLookFields(env, row)), feedShare: sharesFeed(row), ...termsFields(row), ...firstRip, ...owner };
 }
 
 function withLevel(user, save) {

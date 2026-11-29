@@ -109,7 +109,7 @@ function count(value) {
 /** The raw tallies XP is made from. Stored as the starting point of a prestige cycle. */
 export const COUNT_KEYS = [
   "packs", "hits", "unique", "sealed", "quests", "chests", "ach1", "ach2", "ach3", "ach4", "crowns", "masteries",
-  "battles", "battleWins", "botBattles", "botBattleWins", "tcgEasy", "tcgNormal", "tcgHard", "casino", "casinoWon", "graded", "gemMint", "friends", "hourly",
+  "battles", "battleWins", "botBattles", "botBattleWins", "tcgEasy", "tcgNormal", "tcgHard", "casino", "casinoWon", "graded", "gemMint", "friends", "hourly", "gifts",
 ];
 
 /**
@@ -141,6 +141,8 @@ export function xpCounts(save) {
     gemMint: count(c.gemMint),
     friends: Math.min(FRIEND_CAP, count(stats.friends)),
     hourly: count(c.bonus),
+    // XP from promo codes (worker/promos.js): the counter holds the XP itself.
+    gifts: count(c.xpGift),
   };
   const claimed = Array.isArray(save?.claimed) ? save.claimed : [];
   for (const id of new Set(claimed)) {
@@ -205,6 +207,7 @@ export function computeXp(save, start = null) {
     { id: "grading", label: "Grading", count: n.graded, xp: n.graded * w.graded + n.gemMint * w.gemMint },
     { id: "friends", label: "Friends", count: n.friends, xp: n.friends * w.friend },
     { id: "hourly", label: "Hourly claims", count: n.hourly, xp: n.hourly * w.hourly },
+    { id: "gifts", label: "Gift codes", count: n.gifts, xp: n.gifts },
   ];
   return { total: parts.reduce((sum, p) => sum + p.xp, 0), parts };
 }

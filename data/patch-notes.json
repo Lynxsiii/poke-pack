@@ -13,10 +13,55 @@
     ]
   },
   {
+    "id": "2026-11-29-redeem-codes",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Redeem codes for coins, packs and more",
+    "summary": "Got a code from a video, a stream or the Discord? Type it at poke-pack.rip/redeem and the prize lands on your account straight away.",
+    "items": [
+      "Codes can hold coins, XP, cards, packs, sealed boxes and tins, sleeves, coins for the coin flip, binder editions or beta access.",
+      "Packs from a code are opened for you on the spot, and you see every card you pulled.",
+      "Each code works once per account. Some only work for a limited time or for the first few people, so be quick.",
+      "Find Redeem a code in the menu under More, or at the bottom of any page."
+    ],
+    "link": "/redeem",
+    "linkLabel": "Redeem a code"
+  },
+  {
+    "id": "2026-11-29-more-sounds",
+    "date": "2026-11-29",
+    "kind": "better",
+    "big": 1,
+    "title": "More sounds",
+    "summary": "Binders, grading, pack battles and achievements have their sounds now.",
+    "items": [
+      "Binders: the cover opening, page turns, and cards going in and out of pockets.",
+      "Grading: the slab shutting on your grade, with its own sound for a 10 and for a black label. Auto and bulk regrading too.",
+      "Pack battles: the start, and a win or a loss at the end.",
+      "Jackpot: each stake landing in the pot climbs a note, and the draw has a starting call.",
+      "Claiming achievements and locking in a master set."
+    ]
+  },
+  {
+    "id": "2026-11-29-coin-jar",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 3,
+    "title": "Hourly coins now pile up in a coin jar",
+    "summary": "You don't have to claim every hour any more. Your hourly coins land in a jar on their own and wait there until you collect them, from the top of the screen or the jar on Home.",
+    "items": [
+      "The jar holds 24 hours of coins. Every 25 levels it holds 3 more, up to 48 hours at level 200 or with a prestige star.",
+      "The hourly amount hasn't changed: still 100 an hour, plus 10 for every 10 levels and 250 for every prestige star.",
+      "Collect on back-to-back days for a streak: 2% extra per day, up to 20% after 11 days in a row.",
+      "Away for 3 days or more? Your next collect comes with a welcome-back gift of 6 hours' worth of coins.",
+      "Quests and achievements that asked you to claim the hourly bonus now count each time you collect the jar."
+    ]
+  },
+  {
     "id": "2026-11-29-ecard-holo-cutouts",
     "date": "2026-11-29",
     "kind": "fix",
-    "big": 1,
     "title": "Aquapolis and Skyridge holos: thin parts stay matte",
     "summary": "On 23 Aquapolis and Skyridge holos, thin parts of the Pokémon, like Magneton's magnets and screws, had foil and glowed into the sparkle around them. They're matte now, like on the real cards.",
     "items": [

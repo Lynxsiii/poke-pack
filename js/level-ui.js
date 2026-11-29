@@ -139,7 +139,7 @@ const NOUNS = {
   casino: ["casino game", "casino games"],
   grading: ["card graded", "cards graded"],
   friends: ["friend", "friends"],
-  hourly: ["hourly claim", "hourly claims"],
+  hourly: ["coin jar collect", "coin jar collects"],
 };
 /** XP that arrives without the count moving: a chest, a win, a Gem Mint 10. */
 const BONUS_NOUN = { quests: "chest", battles: "battle win", casino: "casino win", grading: "Gem Mint 10" };
@@ -197,7 +197,8 @@ export function unlocksBetween(from, to) {
 
 const KIND_NOTE = {
   frame: "Rings your avatar.",
-  hourly: "For every hourly claim.",
+  hourly: "Every hour, into your coin jar.",
+  jar: "Your coin jar holds more.",
   banner: "A new banner motion.",
   title: "Wear it under your name.",
   gear: "Added to your gear on claim.",
@@ -235,6 +236,8 @@ function tileIcon(row, deps) {
       return `<span class="lv-ic"><svg ${common}><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" stroke-dasharray="2 2.4"/></svg></span>`;
     case "hourly":
       return `<span class="lv-ic"><svg ${common}><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></span>`;
+    case "jar":
+      return `<span class="lv-ic"><svg ${common}><path d="M8 3h8M9 3v3.5L6 10v9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-9l-3-3.5V3"/><path d="M6 14h12"/></svg></span>`;
     case "gate":
       return `<span class="lv-ic"><svg ${common}><path d="M5 21V7a7 7 0 0 1 14 0v14M5 21h14M12 12v4"/></svg></span>`;
     default:
@@ -320,7 +323,8 @@ export const SOURCES = {
   casino: { weight: `${w.casino} XP a game, ${w.casinoWin} more for a win`, start: "Play your first game.", noun: ["game", "games"], gate: ["coinflip", "jackpot"] },
   grading: { weight: `${w.graded} XP a card, ${w.gemMint} more for a Gem Mint 10`, start: "Send a card to grading.", noun: ["card", "cards"], gate: ["grading"] },
   friends: { weight: `${w.friend} XP a friend, up to ${FRIEND_CAP}`, start: "Add a friend.", noun: ["friend", "friends"] },
-  hourly: { weight: `${w.hourly} XP a claim`, start: "Claim your hourly coins.", noun: ["claim", "claims"] },
+  hourly: { weight: `${w.hourly} XP a collect`, start: "Collect your coin jar.", noun: ["collect", "collects"] },
+  gifts: { weight: "the XP a code gives", start: "Redeem a code at poke-pack.rip/redeem.", noun: ["XP", "XP"], hidden: true },
 };
 
 /** The level a source opens at, or 0 when it is open from the start. */
@@ -547,7 +551,7 @@ function passHtml(xp, deps) {
         : `<b>${num(xp.into)} of ${num(xp.need)} XP</b><span>${num(left)} to level ${xp.level + 1}</span>`
     }</p>
     <p class="lv-next">${nextLine}</p>
-    <p class="lv-hourly"><span>Hourly claim</span><b>${coinAmount(xp.hourly)}</b></p>
+    <p class="lv-hourly"><span>Hourly coins</span><b>${coinAmount(xp.hourly)}</b></p>
     ${xp.prestige ? `<div class="lv-pass-stars"><span>Prestige ${num(xp.prestige)}</span>${starsHtml(xp.prestige)}</div>` : ""}
     ${xp.original ? `<p class="lv-original"><b>Original 100.</b> You reached level 100 before levels got harder. Everything it opened stays yours.</p>` : ""}
   </section>`;
@@ -560,10 +564,10 @@ function passHtml(xp, deps) {
 function prestigeHtml(xp, deps) {
   const { esc, num } = deps;
   if (xp.prestige >= PRESTIGE_CAP) {
-    return `<section class="lv-prestige is-done" aria-labelledby="lv-pr-h"><h2 id="lv-pr-h">Prestige ${num(xp.prestige)}</h2><p>Every star there is. Your hourly claim stays at its best for good.</p></section>`;
+    return `<section class="lv-prestige is-done" aria-labelledby="lv-pr-h"><h2 id="lv-pr-h">Prestige ${num(xp.prestige)}</h2><p>Every star there is. Your hourly coins stay at their best for good.</p></section>`;
   }
   const next = PRESTIGE_ROAD[xp.prestige];
-  const gains = [`Hourly claim up ${coinAmount(HOURLY_PER_PRESTIGE)} for good`];
+  const gains = [`Hourly coins up ${coinAmount(HOURLY_PER_PRESTIGE)} for good`];
   if (next.title) gains.push(`The ${next.title} title`);
   if (next.frames.length) gains.push(next.frames.length === 1 ? "A prestige frame" : `${next.frames.length} prestige frames`);
   gains.push("Every level pays its coins again");
@@ -634,7 +638,7 @@ export function levelsReadyCount(xp) {
   return (xp?.claimable?.length || 0) + (xp?.canPrestige ? 1 : 0);
 }
 
-/** The toast after a prestige: "Prestige 2. Back to level 1, and your hourly claim is now 325." */
+/** The toast after a prestige: "Prestige 2. Back to level 1, and your hourly coins are now 325." */
 export function prestigedText(xp) {
-  return `Prestige ${xp.prestige}. Back to level 1, and your hourly claim is now ${groupNum(xp.hourly)}.`;
+  return `Prestige ${xp.prestige}. Back to level 1, and your hourly coins are now ${groupNum(xp.hourly)}.`;
 }
