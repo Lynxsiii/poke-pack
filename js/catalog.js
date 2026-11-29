@@ -1397,8 +1397,8 @@ export const CELEBRATION_30TH = {
       name: "Pikachu",
       cardId: "me55-23",
       tag: "30 years",
-      art: "assets/packs/me55/pikachu.avif",
-      artFallback: "assets/packs/me55/pikachu.png",
+      art: "assets/packs/me55/pikachu-v2.avif",
+      artFallback: "assets/packs/me55/pikachu-v2.png",
     },
   ],
 };
@@ -4317,11 +4317,11 @@ export const PRISMATIC_EVOLUTIONS = {
   heroIds: ["sv8pt5-161", "sv8pt5-155", "sv8pt5-167", "sv8pt5-156"],
   wrappers: boosterWrappers("sv8pt5", [
     { id: "jolteon", name: "Jolteon", cardId: "sv8pt5-153", tag: "Kanto trio" },
-    { id: "eevee", name: "Eevee", cardId: "sv8pt5-167", tag: "Sylveon", v: 3 },
+    { id: "eevee", name: "Eevee", cardId: "sv8pt5-167", tag: "Sylveon" },
     // Umbreon ex's Special Illustration Rare is the set's chase card.
     { id: "umbreon", name: "Umbreon", cardId: "sv8pt5-161", tag: "The chase" },
     { id: "glaceon", name: "Glaceon", cardId: "sv8pt5-150", tag: "Leafeon" },
-  ], 2),
+  ], 4),
 };
 
 export const SURGING_SPARKS = {
@@ -5161,7 +5161,7 @@ export const DARKNESS_ABLAZE = {
     { id: "eternatus", name: "Eternatus", cardId: "swsh3-192", tag: "Eternamax" },
     { id: "grimmsnarl", name: "Grimmsnarl", cardId: "swsh3-115", tag: "G-Max" },
     { id: "centiskorch", name: "Centiskorch", cardId: "swsh3-191", tag: "Burning" },
-    { id: "charizard", name: "Charizard", cardId: "swsh3-20", tag: "The chase" },
+    { id: "charizard", name: "Charizard", cardId: "swsh3-20", tag: "The chase", v: 2 },
   ]),
 };
 
@@ -5219,10 +5219,10 @@ export const SWORD_SHIELD = {
   heroIds: ["swsh1-206", "swsh1-142", "swsh1-197", "swsh1-200"],
   wrappers: boosterWrappers("swsh1", [
     { id: "rillaboom", name: "Rillaboom", cardId: "swsh1-15", tag: "Grookey's grown" },
-    { id: "lapras", name: "Lapras", cardId: "swsh1-203", tag: "Gigantamax", v: 2 },
+    { id: "lapras", name: "Lapras", cardId: "swsh1-203", tag: "Gigantamax" },
     { id: "zamazenta", name: "Zamazenta", cardId: "swsh1-212", tag: "The shield" },
     { id: "zacian", name: "Zacian", cardId: "swsh1-211", tag: "The sword" },
-  ]),
+  ], 3),
 };
 
 function printSlots(plain, holo = 1) {
@@ -5573,7 +5573,7 @@ export const GUARDIANS_RISING = {
   slots: smSlots({ holo: 0.1577, gx: 0.1112, ultra: 0.0417, rainbow: 0.0142, secret: 0.0085 }),
   heroIds: ["sm2-153", "sm2-158", "sm2-156", "sm2-146"],
   wrappers: boosterWrappers("sm2", [
-    { id: "alolan-ninetales", name: "Alolan Ninetales", cardId: "sm2-22", tag: "Alolan" },
+    { id: "alolan-ninetales", name: "Alolan Ninetales", cardId: "sm2-22", tag: "Alolan", v: 3 },
     { id: "tapu-koko", name: "Tapu Koko", cardId: "sm2-47", tag: "Guardian" },
     { id: "lycanroc", name: "Lycanroc", cardId: "sm2-74", tag: "Midnight" },
     { id: "kommo-o", name: "Kommo-o", cardId: "sm2-100", tag: "Dragon" },
@@ -5636,7 +5636,7 @@ export const LOST_THUNDER = {
     { id: "celebi", name: "Celebi", cardId: "sm8-19", tag: "Prism Star" },
     { id: "blacephalon", name: "Blacephalon", cardId: "sm8-52", tag: "Ultra Beast" },
     { id: "zeraora", name: "Zeraora", cardId: "sm8-86", tag: "Lightning" },
-    { id: "lugia", name: "Lugia", cardId: "sm8-159", tag: "Psychic" },
+    { id: "lugia", name: "Lugia", cardId: "sm8-159", tag: "Psychic", v: 3 },
   ], 2),
 };
 
@@ -5694,7 +5694,7 @@ export const UNBROKEN_BONDS = {
   heroIds: ["sm10-217", "sm10-205", "sm10-201", "sm10-199"],
   wrappers: boosterWrappers("sm10", [
     { id: "machamp-marshadow", name: "Machamp & Marshadow", cardId: "sm10-82", tag: "Tag Team" },
-    { id: "reshiram-charizard", name: "Reshiram & Charizard", cardId: "sm10-20", tag: "Tag Team" },
+    { id: "reshiram-charizard", name: "Reshiram & Charizard", cardId: "sm10-20", tag: "Tag Team", v: 3 },
     { id: "gardevoir-sylveon", name: "Gardevoir & Sylveon", cardId: "sm10-130", tag: "Tag Team" },
     { id: "lucario-melmetal", name: "Lucario & Melmetal", cardId: "sm10-120", tag: "Tag Team" },
   ], 2),
@@ -5724,7 +5724,7 @@ export const UNIFIED_MINDS = {
   heroIds: ["sm11-242", "sm11-226", "sm11-222", "sm11-221"],
   wrappers: boosterWrappers("sm11", [
     { id: "garchomp-giratina", name: "Garchomp & Giratina", cardId: "sm11-146", tag: "Tag Team" },
-    { id: "umbreon-darkrai", name: "Umbreon & Darkrai", cardId: "sm11-125", tag: "Tag Team" },
+    { id: "umbreon-darkrai", name: "Umbreon & Darkrai", cardId: "sm11-125", tag: "Tag Team", v: 3 },
     { id: "espeon-deoxys", name: "Espeon & Deoxys", cardId: "sm11-72", tag: "Tag Team" },
     { id: "mewtwo-mew", name: "Mewtwo & Mew", cardId: "sm11-71", tag: "Tag Team" },
   ], 2),
@@ -5753,7 +5753,7 @@ export const FORBIDDEN_LIGHT = {
   slots: smSlots({ holo: 0.1937, gx: 0.0794, ultra: 0.039, rainbow: 0.0123, secret: 0.009, reverseSpecial: [["prismStar", 0.0804]] }),
   heroIds: ["sm6-135", "sm6-133", "sm6-138", "sm6-136"],
   wrappers: boosterWrappers("sm6", [
-    { id: "naganadel", name: "Naganadel", cardId: "sm6-56", tag: "Ultra Beast" },
+    { id: "naganadel", name: "Naganadel", cardId: "sm6-56", tag: "Ultra Beast", v: 3 },
     { id: "greninja", name: "Greninja", cardId: "sm6-24", tag: "Ninja" },
     { id: "necrozma", name: "Ultra Necrozma", cardId: "sm6-95", tag: "Ultra" },
     { id: "zygarde", name: "Zygarde", cardId: "sm6-73", tag: "Complete" },
@@ -5814,7 +5814,7 @@ export const DRAGON_MAJESTY = {
   heroIds: ["sm75-78", "sm75-71", "sm75-73", "sm75-67"],
   wrappers: boosterWrappers("sm75", [
     { id: "charizard", name: "Charizard", cardId: "sm75-3", tag: "Flame" },
-    { id: "dragonite", name: "Dragonite", cardId: "sm75-37", tag: "Dragon" },
+    { id: "dragonite", name: "Dragonite", cardId: "sm75-37", tag: "Dragon", v: 3 },
     { id: "reshiram", name: "Reshiram", cardId: "sm75-11", tag: "Vermilion" },
     { id: "salamence", name: "Salamence", cardId: "sm75-44", tag: "Storm" },
   ], 2),
@@ -5845,7 +5845,7 @@ export const HIDDEN_FATES = {
   wrappers: boosterWrappers("sm115", [
     { id: "mew", name: "Mew", cardId: "sm115-32", tag: "Mythical" },
     { id: "legendary-birds", name: "Articuno, Zapdos & Moltres", cardId: "sm115-44", tag: "Legendary" },
-    { id: "shiny-mewtwo", name: "Shiny Mewtwo", cardId: "sm115-SV59", tag: "Shiny" },
+    { id: "shiny-mewtwo", name: "Shiny Mewtwo", cardId: "sm115-SV59", tag: "Shiny", v: 2 },
     { id: "shiny-charizard", name: "Shiny Charizard", cardId: "sm115-SV49", tag: "Shiny chase" },
   ]),
 };
@@ -5940,7 +5940,7 @@ export const ULTRA_PRISM = {
     { id: "giratina", name: "Giratina", cardId: "sm5-58", tag: "Chaotic star", v: 3 },
     { id: "leafeon", name: "Leafeon", cardId: "sm5-13", tag: "Grand Bloom", v: 3 },
     { id: "dawn-wings", name: "Dawn Wings Necrozma", cardId: "sm5-63", tag: "Moon's Eclipse" },
-    { id: "dusk-mane", name: "Dusk Mane Necrozma", cardId: "sm5-90", tag: "Sun's Eclipse" },
+    { id: "dusk-mane", name: "Dusk Mane Necrozma", cardId: "sm5-90", tag: "Sun's Eclipse", v: 3 },
   ], 2),
 };
 
@@ -5968,10 +5968,10 @@ export const CRIMSON_INVASION = {
   heroIds: ["sm4-112", "sm4-110", "sm4-101", "sm4-38"],
   wrappers: boosterWrappers("sm4", [
     { id: "guzzlord", name: "Guzzlord", cardId: "sm4-63", tag: "Glutton" },
-    { id: "kartana", name: "Kartana", cardId: "sm4-70", tag: "Blade", v: 3 },
-    { id: "buzzwole", name: "Buzzwole", cardId: "sm4-57", tag: "Knuckle impact", v: 3 },
-    { id: "silvally", name: "Silvally", cardId: "sm4-90", tag: "Rebel", v: 3 },
-  ], 2),
+    { id: "kartana", name: "Kartana", cardId: "sm4-70", tag: "Blade" },
+    { id: "buzzwole", name: "Buzzwole", cardId: "sm4-57", tag: "Knuckle impact" },
+    { id: "silvally", name: "Silvally", cardId: "sm4-90", tag: "Rebel" },
+  ], 4),
 };
 
 export const SHINING_LEGENDS = {
@@ -6092,7 +6092,7 @@ export const BREAKTHROUGH = {
     { id: "mega-mewtwo-y", name: "Mega Mewtwo Y", cardId: "xy8-64", tag: "Mega EX" },
     { id: "mega-mewtwo-x", name: "Mega Mewtwo X", cardId: "xy8-63", tag: "Mega EX" },
     { id: "mega-houndoom", name: "Mega Houndoom", cardId: "xy8-22", tag: "Mega EX" },
-    { id: "zoroark-break", name: "Zoroark BREAK", cardId: "xy8-92", tag: "BREAK", v: 2 },
+    { id: "zoroark-break", name: "Zoroark BREAK", cardId: "xy8-92", tag: "BREAK", v: 3 },
   ]),
 };
 
@@ -6123,7 +6123,7 @@ export const XY_BASE = {
     { id: "xerneas", name: "Xerneas", cardId: "xy1-97", tag: "EX" },
     { id: "mega-blastoise", name: "Mega Blastoise", cardId: "xy1-30", tag: "Mega" },
     { id: "mega-venusaur", name: "Mega Venusaur", cardId: "xy1-2", tag: "Mega" },
-  ]),
+  ], 2),
 };
 
 export const FLASHFIRE = {
@@ -6151,7 +6151,7 @@ export const FLASHFIRE = {
   wrappers: boosterWrappers("xy2", [
     { id: "pyroar", name: "Pyroar", cardId: "xy2-20" },
     { id: "mega-kangaskhan", name: "Mega Kangaskhan", cardId: "xy2-79", tag: "Mega" },
-    { id: "mega-charizard-y", name: "Mega Charizard Y", cardId: "xy2-13", tag: "Mega" },
+    { id: "mega-charizard-y", name: "Mega Charizard Y", cardId: "xy2-13", tag: "Mega", v: 2 },
     { id: "mega-charizard-x", name: "Mega Charizard X", cardId: "xy2-69", tag: "Mega", v: 2 },
   ]),
 };
@@ -6180,7 +6180,7 @@ export const FURIOUS_FISTS = {
   heroIds: ["xy3-113", "xy3-107", "xy3-108", "xy3-112"],
   wrappers: boosterWrappers("xy3", [
     { id: "tyrantrum", name: "Tyrantrum", cardId: "xy3-62" },
-    { id: "mega-lucario", name: "Mega Lucario", cardId: "xy3-55", tag: "Mega", v: 2 },
+    { id: "mega-lucario", name: "Mega Lucario", cardId: "xy3-55", tag: "Mega", v: 3 },
     { id: "mega-heracross", name: "Mega Heracross", cardId: "xy3-5", tag: "Mega" },
     { id: "hawlucha", name: "Hawlucha", cardId: "xy3-64", tag: "EX" },
   ]),
@@ -6216,9 +6216,9 @@ export const BREAKPOINT = {
   heroIds: ["xy9-123", "xy9-115", "xy9-117", "xy9-41"],
   wrappers: boosterWrappers("xy9", [
     { id: "greninja-break", name: "Greninja BREAK", cardId: "xy9-41", tag: "BREAK" },
-    { id: "luxray-break", name: "Luxray BREAK", cardId: "xy9-47", tag: "BREAK" },
-    { id: "shiny-mega-gyarados", name: "Shiny Mega Gyarados", cardId: "xy9-115", tag: "Mega EX" },
-    { id: "mega-scizor", name: "Mega Scizor", cardId: "xy9-77", tag: "Mega EX" },
+    { id: "luxray-break", name: "Luxray BREAK", cardId: "xy9-47", tag: "BREAK", v: 2 },
+    { id: "shiny-mega-gyarados", name: "Shiny Mega Gyarados", cardId: "xy9-115", tag: "Mega EX", v: 2 },
+    { id: "mega-scizor", name: "Mega Scizor", cardId: "xy9-77", tag: "Mega EX", v: 2 },
   ]),
 };
 
@@ -6264,7 +6264,7 @@ export const GENERATIONS = {
   ],
   heroIds: ["g1-12", "g1-RC28", "g1-RC32", "g1-RC29"],
   wrappers: boosterWrappers("g1", [
-    { id: "pikachu", name: "Pikachu", cardId: "g1-RC29", tag: "Radiant Collection", v: 2 },
+    { id: "pikachu", name: "Pikachu", cardId: "g1-RC29", tag: "Radiant Collection", v: 3 },
     { id: "charizard", name: "Charizard", cardId: "g1-11", tag: "Fire", v: 2 },
     { id: "venusaur", name: "Venusaur", cardId: "g1-1", tag: "Grass" },
     { id: "blastoise", name: "Blastoise", cardId: "g1-17", tag: "Water" },
@@ -6641,7 +6641,7 @@ export const BOUNDARIES_CROSSED = {
     { id: "white-kyurem", name: "White Kyurem", cardId: "bw7-103", tag: "Cold fire" },
     { id: "black-kyurem", name: "Black Kyurem", cardId: "bw7-101", tag: "Ice shock" },
     { id: "landorus", name: "Landorus", cardId: "bw7-89", tag: "Abundance" },
-  ]),
+  ], 2),
 };
 
 export const PLASMA_STORM = {
@@ -7318,7 +7318,7 @@ export const PLATINUM = {
     { id: "giratina", name: "Giratina", cardId: "pl1-9", tag: "Origin Forme" },
     { id: "palkia", name: "Palkia", cardId: "pl1-12", tag: "Spatial" },
     { id: "dialga", name: "Dialga", cardId: "pl1-5", tag: "Temporal" },
-  ]),
+  ], 2),
 };
 
 export const RISING_RIVALS = {
@@ -7406,7 +7406,7 @@ export const ARCEUS = {
   wrappers: boosterWrappers("pl4", [
     { id: "salamence", name: "Salamence", cardId: "pl4-8", tag: "Dragon" },
     { id: "arceus-ice", name: "Arceus", cardId: "pl4-94", tag: "Ice and water" },
-    { id: "arceus-grass", name: "Arceus", cardId: "pl4-96", tag: "Grass" },
+    { id: "arceus-grass", name: "Arceus", cardId: "pl4-96", tag: "Grass", v: 2 },
     { id: "zapdos", name: "Zapdos", cardId: "pl4-12", tag: "Thunder" },
   ]),
 };
@@ -7522,7 +7522,7 @@ export const STORMFRONT = {
   heroIds: ["dp7-103", "dp7-101", "dp7-102", "dp7-98"],
   wrappers: boosterWrappers("dp7", [
     { id: "dusknoir", name: "Dusknoir", cardId: "dp7-1", tag: "Gloom" },
-    { id: "regigigas", name: "Regigigas", cardId: "dp7-9", tag: "Colossus" },
+    { id: "regigigas", name: "Regigigas", cardId: "dp7-9", tag: "Colossus", v: 3 },
     { id: "torterra", name: "Torterra", cardId: "dp7-11", tag: "Continent" },
     { id: "infernape", name: "Infernape", cardId: "dp7-3", tag: "Blaze" },
   ], 2),
@@ -7614,7 +7614,7 @@ export const CRYSTAL_GUARDIANS = {
   wrappers: boosterWrappers("ex14", [
     { id: "jirachi", name: "Jirachi", cardId: "ex14-94", tag: "Wish" },
     { id: "blaziken", name: "Blaziken", cardId: "ex14-90", tag: "Blaze" },
-    { id: "charizard", name: "Charizard", cardId: "ex14-4", tag: "Flame" },
+    { id: "charizard", name: "Charizard", cardId: "ex14-4", tag: "Flame", v: 2 },
     { id: "delcatty", name: "Delcatty", cardId: "ex14-91", tag: "Graceful" },
   ]),
 };
