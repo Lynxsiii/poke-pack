@@ -27,6 +27,9 @@ const number = (card) => {
   return /^H([1-9]|[12][0-9]|3[0-2])$/.test(n) ? n : "";
 };
 
+/** Cards whose map was redrawn with the twin cut (-v3, 2026-11-29: thin printed parts stay matte). */
+const V3 = new Set(["H3", "H8", "H9", "H10", "H11", "H14", "H15", "H25", "H28", "H30", "H32"]);
+
 /** Whether a card face is this family's. */
 export function claims(card) {
   return Boolean(card) && !card.reverse && isWotc(card) && set(card) === "ecard2" && has(wotcPattern(card), "wotc-ecard") && Boolean(number(card));
@@ -35,7 +38,7 @@ export function claims(card) {
 export function famExtras(card, url, base) {
   if (!claims(card)) return null;
   const n = number(card);
-  const map = url(`assets/foil/fam/wotc-aquapolis/${n}-${n === "H16" ? "v2" : "v1"}.webp`);
-  // H16 Magneton uses the redrawn -v2 map (Magnemites matte by hand and ink colour).
+  const map = url(`assets/foil/fam/wotc-aquapolis/${n}-${V3.has(n) ? "v3" : n === "H16" ? "v2" : "v1"}.webp`);
+  // H16 Magneton uses the redrawn -v2 map (Magnemites matte by hand and ink colour); V3 cards the twin-cut -v3 maps.
   return { classes: "fam-wotc-aquapolis", style: `--foil-map:url('${map}');--aq-map:url('${map}')`, cure: false };
 }
