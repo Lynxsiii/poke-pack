@@ -46,7 +46,7 @@ import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from 
 import { createCardPicker } from "./card-picker.js?v=3";
 import { HIT_RARITIES, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
-import { sfx, configureSfx } from "./sfx.js?v=2";
+import { sfx, configureSfx } from "./sfx.js?v=3";
 import { createTear } from "./tear.js?v=2";
 import { initSocial, notifySignedIn, faceHtml, levelTag, sendChat, refreshLounge, currentFriends, paintLounge } from "./social.js?v=7";
 import { hubHeadHtml, socialTabFromPath, showEventsTab } from "./social-hub.js?v=4";
@@ -147,11 +147,11 @@ import { api, ApiError } from "./api.js";
 import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
-import { initBattles } from "./battles.js?v=13";
-import { initCasino } from "./casino.js?v=48";
+import { initBattles } from "./battles.js?v=14";
+import { initCasino } from "./casino.js?v=49";
 import { coinOf } from "./coin.js?v=9";
 // grading
-import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=26";
+import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=27";
 // trades
 import { initTrades, TRADES_ROUTE } from "./trades-page.js?v=10";
 import { coinTag } from "./battle-kit.js";
@@ -2885,6 +2885,7 @@ function binderGo(target) {
   const to = target < 0 ? -1 : binderViewOf(target);
   if (to === before) return;
   binderTurn = to > before ? 1 : -1;
+  sfx(before < 0 ? "binderOpen" : "pageTurn");
   binderOpen = to >= 0;
   if (binderOpen) binderSpread = to;
   binderHolding = null;
@@ -10812,6 +10813,7 @@ els.binderBody?.addEventListener("click", async (e) => {
     const id = pick.dataset.pick;
     if (placeInBinder(state, binderPicking, id, ownedReverse(id))) {
       binderMark = { i: binderPicking, kind: "in" };
+      sfx("cardPlace");
       binderPicking = null;
       await pushBinder();
       renderBinder();
@@ -10832,6 +10834,7 @@ els.binderBody?.addEventListener("click", async (e) => {
   if (out) {
     clearBinderSlot(state, Number(out.dataset.unpocket));
     binderMark = { i: Number(out.dataset.unpocket), kind: "out" };
+    sfx("cardLift");
     await pushBinder();
     // The last card out of a page on show: the profile hides an empty page, so
     // take it off the profile too rather than leave it holding one of the slots.
@@ -10862,6 +10865,7 @@ async function moveBinderCard(from, to) {
   saveState(state);
   binderHolding = null;
   binderMark = { i: to, kind: "in" };
+  sfx("cardPlace");
   await pushBinder();
   // A page on show that just lost its last card comes off the profile, as when a card is taken out.
   const page = Math.floor(from / BINDER_PAGE);

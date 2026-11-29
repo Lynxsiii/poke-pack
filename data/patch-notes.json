@@ -1,5 +1,20 @@
 [
   {
+    "id": "2026-11-29-more-sounds",
+    "date": "2026-11-29",
+    "kind": "better",
+    "big": 1,
+    "title": "More sounds",
+    "summary": "Binders, grading, pack battles and achievements have their sounds now.",
+    "items": [
+      "Binders: the cover opening, page turns, and cards going in and out of pockets.",
+      "Grading: the slab shutting on your grade, with its own sound for a 10 and for a black label. Auto and bulk regrading too.",
+      "Pack battles: the start, and a win or a loss at the end.",
+      "Jackpot: each stake landing in the pot climbs a note, and the draw has a starting call.",
+      "Claiming achievements and locking in a master set."
+    ]
+  },
+  {
     "id": "2026-11-29-coin-jar",
     "date": "2026-11-29",
     "kind": "new",

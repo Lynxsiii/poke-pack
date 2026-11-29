@@ -40,8 +40,8 @@ import { gateLock, gateNoticeHTML, gateRefusal, roomLine } from "./gate-notice.j
 import { esc, coins, coinTag as defaultCoinTag } from "./battle-kit.js";
 import { ALL_SETS, sellValue } from "./catalog.js";
 import { COIN_I as COIN_IMG } from "./money.js?v=4";
-import { initAutoRegrade } from "./grading-auto.js?v=4";
-import { initBulkRegrade } from "./grading-bulk.js?v=1";
+import { initAutoRegrade } from "./grading-auto.js?v=5";
+import { initBulkRegrade } from "./grading-bulk.js?v=2";
 import { initBulkSend } from "./grading-bulk-send.js?v=1";
 import { slabViewerHTML, attachSlabViewers, flipSlab, openSlabFullscreen } from "./slab-viewer.js?v=2";
 
@@ -1089,6 +1089,8 @@ export function initGrading(deps) {
     const fee = card ? gradingFee(card) : 0;
     const short = coinsNow() + 1e-9 < fee;
     const gap = value - raw;
+    // The case shuts, and the grade decides what follows it (js/sfx.js).
+    window.ppSfx?.({ black: "blackLabel", gem: "gradeTen", mint: "gradeMid", mid: "gradeMid", low: "gradeLow" }[tierName(slab.grade, slab.blackLabel)]);
     root.innerHTML = `<div class="gd-page gd-reveal" data-tier="${tierName(slab.grade, slab.blackLabel)}">
       ${stageHTML(`<div class="gd-arrive"><div class="gd-stand rt-drop">${slabMarkup(slab, "hero")}</div></div>`, "is-reveal")}
       <div class="gd-result" aria-live="polite" inert>
