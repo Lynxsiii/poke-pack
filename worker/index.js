@@ -62,7 +62,9 @@ import { productGear, rollGear } from "../js/gear.js";
 import { handleCasino, maintainCoinflips } from "./casino.js";
 import { ensureBetaSchema } from "./beta.js";
 import { ensureFairSchema, handleFair, takeRoll } from "./fair.js";
-import { applyTestMode, handleTestMode, isShadowId, pullsValue, rolledValue } from "./test-mode.js";
+import { applyTestMode, handleTestMode, isShadowId, isTestAdmin, pullsValue, rolledValue } from "./test-mode.js";
+import { handleAdmin, retireOldBetaCodes } from "./admin.js";
+import { handleRedeem } from "./promos.js";
 import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks, allPocketCounts } from "./binder-lock.js";
 import { handleBinders, listBinders, clearBindersStmts } from "./binders.js";
 import { ensureGradingSchema, gradedCounts, gradedSlabs, gradedTotal, handleCert, handleGrading, shownSlabs } from "./grading.js";
@@ -192,6 +194,7 @@ export default {
   async scheduled(controller, env, ctx) {
     await ensureTesterSchema(env);
   await ensureBetaSchema(env).catch((err) => console.error("ensureBetaSchema", err));
+    await retireOldBetaCodes(env).catch((err) => console.error("retireOldBetaCodes", err));
     ctx.waitUntil(maintainBattles(env, Date.now(), { settleLimit: 10 }).catch(err => console.error('battle maintenance', err)));
     ctx.waitUntil(maintainCoinflips(env).catch(err => console.error('coinflip maintenance', err)));
     ctx.waitUntil(maintainTcg(env).catch(err => console.error('tcg maintenance', err)));
@@ -263,6 +266,19 @@ export async function handleApi(request, env, url) {
   if (path === '/api/test-mode' || path.startsWith('/api/test-mode/')) {
     return handleTestMode(path, method, request, env, { json, requireRealUser, readJson, wipeAccount });
   }
+
+  // The owner's admin panel (worker/admin.js): every route answers only the owner, anyone else gets a 404.
+  if (path === '/api/admin' || path.startsWith('/api/admin/')) {
+    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards });
+  }
+  // Promo codes (worker/promos.js): poke-pack.rip/redeem.
+  if (path === '/api/redeem') {
+    return handleRedeem(request, env, {
+      json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
+    });
+  }
+  // The beta codes Noah had out on 2026-11-29 are turned off before anyone can join with one (worker/admin.js).
+  if (path === '/api/casino/beta/join') await retireOldBetaCodes(env);
 
   // provably fair seeds (worker/fair.js): your seed pair, rotating it, and any game's own seed
   if (path === '/api/fair' || path.startsWith('/api/fair/')) {
@@ -2111,7 +2127,10 @@ async function trainerUser(env, row, save, levelHint = null) {
   const base = { ...withLevel(publicUser(row), save), ...(await levelFields(env, row, levelHint ?? fromSave)) };
   // A new account's free first pack, until it is opened (worker/first-rip.js).
   const firstRip = (await firstRipOpen(env, row)) ? { firstRip: true } : {};
-  return { ...base, ...(await trainerLookFields(env, row)), feedShare: sharesFeed(row), ...termsFields(row), ...firstRip };
+  // The site owner sees the Admin link (the panel's routes check again on the server, worker/admin.js).
+  const real = row.testOf ? { id: row.testOf, handle: row.realHandle } : row;
+  const owner = (await isTestAdmin(env, real).catch(() => false)) ? { owner: true } : {};
+  return { ...base, ...(await trainerLookFields(env, row)), feedShare: sharesFeed(row), ...termsFields(row), ...firstRip, ...owner };
 }
 
 function withLevel(user, save) {

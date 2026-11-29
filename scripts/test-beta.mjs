@@ -71,8 +71,9 @@ const misty = await signup('mistyw');
 
 // Codes: only the owner makes them; a code works its number of times; a tester joins once.
 assert.equal((await call('/api/casino/beta', 'GET', null, ash.sid)).body.member, false);
-assert.equal((await call('/api/casino/beta/codes', 'POST', { count: 1 }, ash.sid)).status, 403);
-const made = await call('/api/casino/beta/codes', 'POST', { count: 2, uses: 1, note: 'friends' }, owner.sid);
+assert.equal((await call('/api/admin/beta/codes', 'POST', { count: 1 }, ash.sid)).status, 404, 'only the owner reaches the panel');
+assert.equal((await call('/api/casino/beta/codes', 'POST', { count: 1 }, owner.sid)).status, 404, 'the old route is gone');
+const made = await call('/api/admin/beta/codes', 'POST', { count: 2, uses: 1, note: 'friends' }, owner.sid);
 assert.equal(made.status, 200, JSON.stringify(made.body));
 assert.equal(made.body.made.length, 2);
 assert.match(made.body.made[0], /^BETA-[A-Z2-9]{6}$/);
@@ -85,9 +86,9 @@ assert.equal(db.prepare('SELECT beta FROM users WHERE id = ?').get(ash.id).beta,
 const used = await call('/api/casino/beta/join', 'POST', { code }, misty.sid);
 assert.equal(used.status, 400);
 assert.match(used.body.error, /used up/);
-await call('/api/casino/beta/codes/revoke', 'POST', { code: code2 }, owner.sid);
+await call('/api/admin/beta/codes/off', 'POST', { code: code2 }, owner.sid);
 assert.equal((await call('/api/casino/beta/join', 'POST', { code: code2 }, misty.sid)).status, 400, 'a revoked code');
-assert.equal((await call('/api/casino/beta', 'GET', null, owner.sid)).body.codes.length, 2);
+assert.equal((await call('/api/admin/beta', 'GET', null, owner.sid)).body.codes.filter((c) => c.note === 'friends').length, 2);
 // Locked to code holders.
 // The owner is always in, with the badge, without a code.
 assert.equal((await call('/api/casino/beta', 'GET', null, owner.sid)).body.member, true);

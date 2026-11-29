@@ -324,6 +324,7 @@ export const SOURCES = {
   grading: { weight: `${w.graded} XP a card, ${w.gemMint} more for a Gem Mint 10`, start: "Send a card to grading.", noun: ["card", "cards"], gate: ["grading"] },
   friends: { weight: `${w.friend} XP a friend, up to ${FRIEND_CAP}`, start: "Add a friend.", noun: ["friend", "friends"] },
   hourly: { weight: `${w.hourly} XP a collect`, start: "Collect your coin jar.", noun: ["collect", "collects"] },
+  gifts: { weight: "the XP a code gives", start: "Redeem a code at poke-pack.rip/redeem.", noun: ["XP", "XP"], hidden: true },
 };
 
 /** The level a source opens at, or 0 when it is open from the start. */
