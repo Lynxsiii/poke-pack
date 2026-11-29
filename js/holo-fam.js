@@ -82,6 +82,7 @@ export const FAMILIES = [
   ["swsh-rainbow", 3],
   ["swsh-gallery", 4],
   ["sv-gold", 3],
+  ["me-gold", 1],
   ["sv-shiny", 5],
   ["sv-acespec", 3],
   ["sm-prism", 2],

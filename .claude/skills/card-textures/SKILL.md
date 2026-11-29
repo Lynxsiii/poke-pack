@@ -811,6 +811,12 @@ holo change ships:
   with overlay (screen lifts darks 10-15 L*). An etch with no drawing in it (an even texture) is sand when lit line
   by line: detect it (local line density barely varies) and give it a soft sheen.
 
+- **WebKit draws nothing for a mask stack that mixes a luminance layer with any other layer** (me-gold, 2026-11-29).
+  `mask-mode: luminance, alpha` (or two luminance layers intersected) renders in Chromium and is simply absent in
+  WebKit. To gate a light by the scan's own luminance (dark line art kept dark), give the element `var(--art)` as its
+  only, luminance, mask layer and nest: a child with the same single mask makes L squared; alpha maps go on the
+  children. Always check such a layer in a WebKit render.
+
 ## What has shipped, set by set
 
 Each set thread wrote its research and what it shipped in `reference/`.
