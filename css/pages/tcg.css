@@ -120,6 +120,31 @@ body.rt-enter .tg-block > .tg-row:nth-child(5), body.rt-enter .tg-dk:nth-child(4
 body.rt-enter .tg-block > .tg-row:nth-child(n + 6), body.rt-enter .tg-dk:nth-child(n + 5) { animation-delay: 0.24s; }
 
 .tg-draft { display: grid; gap: 10px; padding: 14px 16px 16px; }
+/* New deck: pick who leads and have it built, upgrade a bought deck, or start empty. */
+.tg-draft-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tg-draft-head .tlink { font: 700 14px var(--font-h); }
+.tg-h4 { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 0; font: italic 800 18px/1.1 var(--font-xc); letter-spacing: -0.02em; }
+.tg-h4 small { color: var(--k-2); font: 700 12.5px var(--font-h); font-style: normal; letter-spacing: 0; }
+.tg-leads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; padding: 6px 4px 2px; }
+.tg-lead { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: var(--k); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tg-lead-face { position: relative; display: block; margin-bottom: 6px; transition: transform 0.16s var(--ease-out); }
+.tg-lead-face img { display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: 4.5%/3.2%; object-fit: cover; transition: opacity 0.2s ease, filter 0.2s ease; }
+.tg-lead:not(.on) .tg-lead-face img { opacity: 0.6; filter: grayscale(0.5); }
+/* The chosen lead wears the cursor's edge, drawn round the card's own corner. */
+.tg-lead.on .tg-lead-face::after { content: ""; position: absolute; inset: -5px; border: 3px solid var(--yel); border-radius: 7%/5%; animation: tg-lead-on 0.22s var(--ease-pop); }
+.tg-lead.on .tg-lead-face { transform: translateY(-3px); }
+@keyframes tg-lead-on { from { opacity: 0; transform: scale(1.08); } }
+.tg-lead b { font: 700 13px/1.15 var(--font-h); overflow-wrap: anywhere; }
+.tg-lead small { color: var(--k-2); font: 500 11.5px/1.25 var(--font); }
+@media (hover: hover) { .tg-lead:hover .tg-lead-face { transform: translateY(-3px); } .tg-lead:hover .tg-lead-face img { opacity: 1; filter: none; } }
+@media (min-width: 640px) { .tg-leads { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.tg-check { display: inline-flex; align-items: center; gap: 9px; padding: 6px 0; border: 0; background: none; color: var(--k); font: 700 14px var(--font-h); cursor: pointer; }
+.tg-check i, .tg-tick { flex: none; display: block; width: 20px; height: 20px; border: var(--line-w) solid var(--k); background: var(--box); }
+.tg-check.on i, .tg-swap.on .tg-tick { background: var(--yel); box-shadow: inset 0 0 0 3px var(--box); }
+.tg-draft-rows { display: grid; gap: 10px; }
+@media (min-width: 760px) { .tg-draft-rows { grid-template-columns: 1fr 1fr; } }
+body.no-motion .tg-lead-face, body.no-motion .tg-lead.on .tg-lead-face::after { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tg-lead-face, .tg-lead.on .tg-lead-face::after { animation: none; transition: none; } }
 .tg-draft h3 { margin: 0; font: italic 800 20px/1.1 var(--font-xc); }
 .tg-draft-note { margin: 0; color: var(--k-2); font-size: 14px; font-weight: 500; }
 .tg-draft-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 4px 6px 2px; }
@@ -178,6 +203,96 @@ body.no-motion .tg-fan img, body.no-motion .tg-dk, body.no-motion .tg-block > .t
 .tg-sum-state.ok { color: var(--ok); }
 .tg-sum-foot .solid { flex: none; }
 
+/* The deck is the page: the count, the coach, then the deck laid out. Your cards sit beside it on a computer
+   and rise as a sheet from "Add cards" on a phone. */
+.tg-page.tg-editor { max-width: 1160px; }
+.tg-cols { display: grid; gap: 0 36px; }
+.tg-main, .tg-mine { min-width: 0; }
+.tg-sum { margin-bottom: 10px; }
+.tg-tipbox { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; margin-bottom: 6px; padding: 10px 12px; animation: tg-tipbox-in 0.26s var(--ease-out); }
+@keyframes tg-tipbox-in { from { opacity: 0; transform: translateY(6px); } }
+.tg-tipbox-what { display: grid; place-items: center; }
+.tg-tipbox-what > .tg-en { font-size: 34px; }
+.tg-tipbox-face { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.tg-tipbox-face img { display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: 4.5%/3.2%; object-fit: cover; }
+.tg-tipbox p { margin: 0; font: 600 15px/1.25 var(--font-h); }
+.tg-tipbox p small { display: block; margin-top: 3px; color: var(--k-2); font: 500 12.5px/1.35 var(--font); }
+.tg-tipbox-more { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; margin-top: 6px; padding-top: 9px; border-top: 1px solid var(--rule); }
+.tg-tipbox-more span { margin-right: auto; color: var(--k-2); font: 500 12.5px var(--font); }
+.tg-tipbox .tlink { font: 700 13.5px var(--font-h); }
+.tg-tipbox-bare { grid-template-columns: minmax(0, 1fr) auto; }
+
+.tg-dh { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 12px; }
+.tg-dh small { color: var(--k-2); font: 700 13px var(--font-n); font-style: normal; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.tg-dh .tlink, .tg-worth { margin-left: auto; font: 700 13.5px var(--font-h); font-style: normal; letter-spacing: 0; }
+.tg-worth { color: var(--k-2); }
+.tg-evos { display: grid; gap: 16px; }
+.tg-evo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 6px; }
+.tg-evo .tg-dc, .tg-slot { flex: none; width: 62px; }
+.tg-to { flex: none; width: 10px; height: 10px; margin: 0 3px 0 -1px; border-top: 3px solid var(--k-3); border-right: 3px solid var(--k-3); transform: rotate(45deg) scale(0.8); }
+.tg-evo-why { flex: 1; min-width: 96px; margin-left: 8px; font: 700 13.5px/1.2 var(--font-h); }
+.tg-evo-why small { display: block; margin-top: 2px; color: var(--k-2); font: 500 12px/1.3 var(--font); }
+.tg-slot { aspect-ratio: 5 / 7; display: grid; place-items: center; padding: 0; border: var(--line-w) dashed var(--rule-2); border-radius: 4.5%/3.2%; background: rgb(var(--box-rgb) / 0.5); color: var(--k-2); font: 700 22px var(--font-h); cursor: pointer; transition: transform 0.14s var(--ease-out); }
+.tg-slot:active { transform: scale(0.95); }
+.tg-set { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 10px; }
+.tg-dc { position: relative; display: block; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; transition: transform 0.14s var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.tg-dc img { display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: 4.5%/3.2%; object-fit: cover; }
+.tg-dc-n { position: absolute; right: -4px; bottom: -6px; min-width: 24px; padding: 2px 6px 3px; background: var(--k); color: var(--on-k); font: 700 14px/1 var(--font-n); font-variant-numeric: tabular-nums; text-align: center; }
+.tg-dc-tag { position: absolute; left: -4px; top: -6px; padding: 1px 6px 2px; background: var(--k); color: var(--on-k); font: 700 11px/1.2 var(--font-n); }
+.tg-dc.is-bump .tg-dc-n { animation: tg-bump 0.3s var(--ease-pop); }
+@media (hover: hover) { .tg-dc:hover { transform: translateY(-3px); } }
+.tg-dc:active { transform: scale(0.97); }
+.tg-none { margin: 0; }
+
+.tg-mine-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.tg-mine-head .tg-h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tg-mine-head small { color: var(--k-2); font: 700 12.5px var(--font-h); font-style: normal; letter-spacing: 0; }
+.tg-mine .tg-find { margin-bottom: 16px; }
+/* Beside the deck your cards keep their colour; only one the deck has no room for (or its format bars) is greyed. */
+.tg-mine .tg-tile:not(.in):not(.full):not(.off) .tg-tile-face img { opacity: 1; filter: none; }
+.tg-editor .tg-mine .tg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 8px; }
+.tg-add { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: flex-end; margin-top: 14px; padding-right: 6px; pointer-events: none; }
+.tg-add .ghost { pointer-events: auto; }
+@media (max-width: 899px) {
+  .tg-mine-bg { position: fixed; inset: 0; z-index: 60; background: rgb(13 15 18 / 0.66); animation: tg-fade 0.2s ease-out; }
+  .tg-mine { display: none; }
+  .tg-mine.open {
+    display: block; position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; height: min(82dvh, 700px); overflow: auto; overscroll-behavior: contain;
+    padding: 16px 16px max(20px, calc(env(safe-area-inset-bottom) + 12px)); border-top: var(--line-w) solid var(--k); background: var(--box);
+    animation: tg-sheet-up 0.3s var(--ease-out);
+  }
+}
+@media (min-width: 900px) {
+  .tg-cols { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+  .tg-mine-bg, .tg-mine-done, .tg-add { display: none; }
+  /* Your cards stay in reach while the deck scrolls. */
+  .tg-mine { position: sticky; top: 76px; max-height: calc(100dvh - 92px); overflow: auto; overscroll-behavior: contain; padding: 0 6px 12px 0; }
+  .tg-evo .tg-dc, .tg-slot { width: 74px; }
+  .tg-set { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* One card's prints, and the list of swaps: sheets over the editor. */
+.tg-ps-note { margin: 4px 0 14px; color: var(--k-2); font: 500 13.5px/1.4 var(--font); }
+.tg-prints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
+.tg-prints[data-n="1"] { grid-template-columns: minmax(0, 150px); }
+.tg-print { display: grid; align-content: start; gap: 3px; min-width: 0; }
+.tg-print-face { display: block; margin-bottom: 6px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tg-print-face img { display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: 4.5%/3.2%; object-fit: cover; transition: opacity 0.2s ease, filter 0.2s ease; }
+.tg-print:not(.in) .tg-print-face img { opacity: 0.55; filter: grayscale(0.8); }
+.tg-print b { font: 700 13px/1.15 var(--font-h); }
+.tg-print small { color: var(--k-2); font: 500 12px var(--font); }
+.tg-print .tg-step { justify-content: space-between; margin-top: 6px; }
+.tg-ps-val { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font: 700 14px var(--font-h); }
+.tg-ps-val b { font: 700 20px var(--font-n); font-variant-numeric: tabular-nums; }
+.tg-swaps { display: grid; }
+.tg-swap { display: grid; grid-template-columns: 20px 40px 12px 40px minmax(0, 1fr); align-items: center; gap: 9px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--k); text-align: left; cursor: pointer; }
+.tg-swap img { display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: 4.5%/3.2%; object-fit: cover; }
+.tg-swap span { font: 700 14px/1.2 var(--font-h); }
+.tg-swap small { display: block; margin-top: 2px; color: var(--k-2); font: 500 12px/1.3 var(--font); }
+.tg-swap:not(.on) img { opacity: 0.6; }
+body.no-motion .tg-tipbox, body.no-motion .tg-mine.open, body.no-motion .tg-dc { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tg-tipbox, .tg-mine.open, .tg-dc { animation: none; transition: none; } }
+
 .tg-tools { display: grid; gap: 10px; margin-bottom: 16px; }
 .tg-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .tg-tabs .rt-word { padding: 3px 13px 4px; font-size: 16px; font-weight: 800; white-space: nowrap; }
@@ -230,12 +345,15 @@ body.no-motion .tg-fan img, body.no-motion .tg-dk, body.no-motion .tg-block > .t
 .tg-step.is-bump b { animation: tg-bump 0.3s var(--ease-pop); }
 .tg-step small { margin: 0 4px 0 -2px; color: inherit; opacity: 0.7; font: 600 12px var(--font-h); white-space: nowrap; }
 
-.tg-energy { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 24px; margin-bottom: 18px; padding: 12px 14px; }
+.tg-energy { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 24px; margin: 4px 0 18px; }
+.tg-energy-more { justify-self: start; margin-top: 8px; font: 700 13.5px var(--font-h); }
+.tg-set + .tg-energy { margin-top: 18px; }
 .tg-energy h3 { grid-column: 1 / -1; margin: 0 0 6px; font: italic 800 19px/1.1 var(--font-xc); }
 .tg-energy h3 small { display: block; margin-top: 3px; color: var(--k-3); font: 500 12.5px var(--font); font-style: normal; }
 .tg-energy-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--rule); font: 600 15px var(--font-h); }
 .tg-energy-row .tg-en { font-size: 18px; }
-.tg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.tg-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 26px; }
+.tg-foot .tlink { font: 700 14px var(--font-h); }
 body.no-motion .tg-meter-track i, body.no-motion .tg-meter-cut, body.no-motion .tg-meter-n, body.no-motion .tg-ct b, body.no-motion .tg-step b { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tg-meter-track i, .tg-meter-cut, .tg-meter-n, .tg-ct b, .tg-step b { animation: none; } }
 
