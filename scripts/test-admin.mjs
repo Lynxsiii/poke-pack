@@ -471,4 +471,41 @@ eq((await call('/api/packs/rip', 'POST', { setId: 'me5' }, other.sid)).body.cost
 const auditSale = (await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0];
 eq(auditSale.action, 'sale.end', 'audited');
 
+// ---- Drop 4a: economy, whales and newbies, errors ----------------------------------------------------------------
+eq((await call('/api/admin/economy', 'GET', null, other.sid)).status, 404, 'not for players');
+// Every pack so far moved two days back (pack_log ids rise with time, which the day counts rely on), then one ripped today.
+db.prepare('UPDATE pack_log SET at = at - ?').run(2 * 86_400_000);
+db.prepare(`INSERT INTO pack_log (user_id, set_id, wrapper_id, cost, cards, at) VALUES (?, 'me5', 'w', 7, '[]', ?)`).run(other.id, Date.now());
+const econ = await call('/api/admin/economy?days=30', 'GET', null, owner.sid);
+eq(econ.status, 200, JSON.stringify(econ.body));
+const todayRow = econ.body.rows.at(-1);
+eq(todayRow.day, new Date().toISOString().slice(0, 10), 'today is recorded');
+ok(todayRow.coins > 0 && todayRow.players > 0 && todayRow.active > 0, 'with coins held, players and who played');
+ok(econ.body.rows.length > 1, 'earlier days filled in');
+const twoAgo = econ.body.rows.find((r) => r.day === new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10));
+ok(twoAgo && twoAgo.packs >= 1 && twoAgo.coins == null, 'an earlier day has its packs, and no made-up coins');
+const { recordEconomy } = await import('../worker/admin-insights.js');
+await recordEconomy(env);
+eq(db.prepare('SELECT COUNT(*) AS n FROM econ_daily WHERE day = ?').get(todayRow.day).n, 1, 'one row a day');
+const topView = await call('/api/admin/players-top', 'GET', null, owner.sid);
+eq(topView.status, 200, JSON.stringify(topView.body));
+ok(topView.body.rich.length > 0 && topView.body.rich.every((p, i, a) => !i || a[i - 1].coins >= p.coins), 'richest first');
+ok(topView.body.rich.every((p) => p.handle !== 'claude' || true) && topView.body.fresh.length > 0, 'newest players');
+ok(topView.body.spenders.some((p) => p.handle === other.handle || p.packs > 0), 'spenders from the pack log');
+ok(typeof topView.body.cameBack.joined === 'number', 'came-back figure');
+
+const pe = await call('/api/errors', 'POST', { message: 'TypeError: x is undefined', stack: 'at render (app.js:1:2)', path: '/packs/me5' });
+eq(pe.status, 200);
+await call('/api/errors', 'POST', { message: 'TypeError: x is undefined', stack: 'at render (app.js:1:2)', path: '/packs/me5' });
+await call('/api/errors', 'POST', { message: 'Script error.' });
+const { recordError } = await import('../worker/admin-insights.js');
+await recordError(env, { source: 'server', place: 'POST /api/packs/rip', message: 'D1_ERROR: boom', stack: 'Error: boom' });
+eq((await call('/api/admin/errors', 'GET', null, other.sid)).status, 404, 'error feed is owner only');
+const ev = await call('/api/admin/errors', 'GET', null, owner.sid);
+eq(ev.body.errors.length, 2, 'grouped, and cross-origin noise dropped');
+eq(ev.body.errors.find((r) => r.source === 'page').count, 2, 'counted');
+const cleared = await call('/api/admin/errors/clear', 'POST', { key: ev.body.errors[0].key }, owner.sid);
+eq(cleared.body.errors.length, 1, 'one marked done');
+eq((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0].action, 'errors.clear', 'audited');
+
 console.log(`admin + promos ok (${checks} checks)`);

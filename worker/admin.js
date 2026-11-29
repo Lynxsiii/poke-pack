@@ -31,6 +31,7 @@ import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
 import { sentMail, sendMail, listGiveaways, runGiveaway, listReports, setReport, openReportCount, findAlts, discordChannels, discordPost } from './admin-mail.js';
+import { economyView, topPlayers, errorsView, clearErrors, recordEconomy } from './admin-insights.js';
 import { oddsView, oddsPreview, saveOdds, resetOdds, salesView, addSale, endSale } from './admin-shop.js';
 import { priceCheck, lockPrice, unlockPrice, listLocks, tradePreview, rollbackTrade, packPreview, rollbackPack } from './admin-tools.js';
 import { searchPlayers, playerDetail, adjustPlayer, setSanction, liftSanction, siteView, setBanner, setMaintenance, setPaused, casinoWatch } from './admin-players.js';
@@ -343,6 +344,21 @@ export async function handleAdmin(path, method, request, env, deps) {
       const done = await rollbackPack(env, user, body);
       await audit('rollback.pack', `@${done.handle}`, { pack: done.id, set: done.set, refund: done.refund, reason: done.reason });
       return json(await packPreview(env, done.id));
+    }
+
+    // Economy, whales and newbies, errors (worker/admin-insights.js)
+    if (sub === 'economy' && method === 'GET') {
+      // The cron fills this in every 10 minutes; the first look after a deploy fills it in now.
+      const view = await economyView(env, url.searchParams.get('days'));
+      if (!view.rows.length) { await recordEconomy(env, Date.now(), { backfill: 14 }); return json(await economyView(env, url.searchParams.get('days'))); }
+      return json(view);
+    }
+    if (sub === 'players-top' && method === 'GET') return json(await topPlayers(env));
+    if (sub === 'errors' && method === 'GET') return json(await errorsView(env));
+    if (sub === 'errors/clear' && method === 'POST') {
+      await clearErrors(env, body.key || null);
+      await audit('errors.clear', body.key || 'all');
+      return json(await errorsView(env));
     }
 
     // Pull rates and pack sales (worker/admin-shop.js)
