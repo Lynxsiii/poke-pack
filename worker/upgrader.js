@@ -52,7 +52,7 @@ export async function ensureUpgraderSchema(env) {
         // upgrader-v2 (migration 0031, slab targets): replace the two triggers, in one atomic batch, while either lacks its marker.
         const triggers = (await env.DB.prepare(`SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('upgrade_check', 'upgrade_take')`).all()).results || [];
         if (triggers.length < 2 || triggers.some(row => !String(row.sql).includes('upgrader-v2'))) await env.DB.batch(UPGRADER_V2_DDL.map(sql => env.DB.prepare(sql)));
-        await ensureUpgraderCoins(env); // coins-v1 (migration 0046): coins in a stake, always after upgrader-v2
+        await ensureUpgraderCoins(env); // coins-v1 (migration 0048): coins in a stake, always after upgrader-v2
         upgraderSchemaReady = true;
       } catch (err) {
         console.error('ensureUpgraderSchema', err);

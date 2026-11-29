@@ -34,7 +34,7 @@ export async function ensureJackpotSchema(env) {
   const rows = (await env.DB.prepare(`SELECT name FROM sqlite_master WHERE name IN (${JACKPOT_OBJECTS.map(() => '?').join(',')})`)
     .bind(...JACKPOT_OBJECTS).all()).results || [];
   if (rows.length < JACKPOT_OBJECTS.length) await env.DB.batch(JACKPOT_DDL.map(sql => env.DB.prepare(sql)));
-  await ensureSlabsSchema(env); // the slab columns and triggers (migration 0022) and coins-v1 (0045), also applied lazily
+  await ensureSlabsSchema(env); // the slab columns and triggers (migration 0022) and coins-v1 (0047), also applied lazily
   jackpotSchemaReady = true;
 }
 

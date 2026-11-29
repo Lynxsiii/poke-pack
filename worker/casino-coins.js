@@ -1,7 +1,7 @@
 import { JACKPOT_COINS_DDL, UPGRADER_COINS_COLUMNS, UPGRADER_COINS_DDL } from './casino-ddl.js';
 import { money } from '../js/catalog.js';
 
-/* Coins as a stake (coins-v1, migrations 0045 and 0046): a Jackpot entry or an Upgrader stake may hold coins beside, or
+/* Coins as a stake (coins-v1, migrations 0047 and 0048): a Jackpot entry or an Upgrader stake may hold coins beside, or
    instead of, cards and slabs. Coins count at face value (whole cents) in the same value the odds already use, so a
    coin seat in a pot has exactly the share its coins buy, and an upgrade's odds are the usual formula. The triggers move
    the coins (profiles.coins) in the same transaction as the row; this file adds the columns and triggers lazily (nobody

@@ -139,7 +139,7 @@ const TABLES = ['users', 'profiles', 'cards', 'coinflips', 'jackpots', 'jackpot_
 const oldColumns = (db, t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name).filter(n => !['locked', 'host_slabs', 'guest_slabs', 'slabs', 'binder_look', 'profile_look'].includes(n));
 const snapshot = db => Object.fromEntries(TABLES.filter(t => db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t)).map(t =>
   [t, db.prepare(`SELECT ${oldColumns(db, t).join(', ')} FROM ${t} ORDER BY rowid`).all().map(r => ({ ...r }))]));
-// The four coin-only jackpot triggers (coins-v1, migration 0045) ride on every slab batch; the slab checks below compare the rest.
+// The four coin-only jackpot triggers (coins-v1, migration 0047) ride on every slab batch; the slab checks below compare the rest.
 // jackpot_entry_check stays in: its coin version carries every slab version's code (scripts/test-jackpot.mjs covers the coins).
 const COIN_ONLY = new Set(JACKPOT_COINS_DDL.map(sql => sql.match(/^CREATE TRIGGER (\w+)/)?.[1]).filter(name => name && name !== 'jackpot_entry_check'));
 const triggerSql = db => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().filter(r => !COIN_ONLY.has(r.name)).map(r => [r.name, r.sql]));
@@ -324,7 +324,7 @@ await check('slabs-v4: a live v3 database gets only the bot cap triggers (three,
 // ---- Other ways to arrive at the new schema -----------------------------------------------------------------------------
 await check('the migration file applied by hand (wrangler path) leaves the Worker nothing to do; replaying its trigger half is harmless', async () => {
   const w = oldWorld(); const e = { DB: w.DB, ASSETS }; const a = apiFor(e); populate(w.db);
-  w.db.exec(migrationSql('0022_casino_slabs.sql')); w.db.exec(migrationSql('0027_casino_bot_slabs.sql')); w.db.exec(migrationSql('0029_grading_black_label.sql')); w.db.exec(migrationSql('0030_casino_bot_black_label.sql')); w.db.exec(migrationSql('0032_casino_bot_slabs_20.sql')); w.db.exec(migrationSql('0038_graded_lineage.sql')); w.db.exec(migrationSql('0045_casino_jackpot_coins.sql')); assert.ok(hasMarker(w.db) && v2Current(w.db));
+  w.db.exec(migrationSql('0022_casino_slabs.sql')); w.db.exec(migrationSql('0027_casino_bot_slabs.sql')); w.db.exec(migrationSql('0029_grading_black_label.sql')); w.db.exec(migrationSql('0030_casino_bot_black_label.sql')); w.db.exec(migrationSql('0032_casino_bot_slabs_20.sql')); w.db.exec(migrationSql('0038_graded_lineage.sql')); w.db.exec(migrationSql('0047_casino_jackpot_coins.sql')); assert.ok(hasMarker(w.db) && v2Current(w.db));
   resetCaches(); const mark = w.log.length; const batches = w.DB.batches;
   assert.equal((await a('/api/casino/coinflips', 'GET', undefined, null)).status, 200);
   assert.deepEqual(w.log.slice(mark).filter(sql => !/^\s*CREATE (TABLE|INDEX) IF NOT EXISTS/i.test(sql) && /^\s*(ALTER|DROP|CREATE)/i.test(sql)), []); assert.equal(w.DB.batches, batches);

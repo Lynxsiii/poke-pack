@@ -6,7 +6,7 @@
    So the win chance is stake / target x 0.95, capped at 80%, and the expected value of any upgrade is at most 95% of the
    stake whatever the target. The migration's trigger hard-codes the same numbers (950000, 800000, the 10 slabs).
 
-   Coins (migration 0046) may stand in for cards: they count at face value in the stake, but never more than a quarter of the
+   Coins (migration 0048) may stand in for cards: they count at face value in the stake, but never more than a quarter of the
    target's worth (maxCoinsFor), so a coins-only upgrade is at most 23.75% to hit. Cards and slabs can make up the rest.
 
    Targets: a card target must have a real market price (`typeof card.market === "number" && card.market > 0`; the Worker refuses a

@@ -63,9 +63,10 @@ import { handleCasino, maintainCoinflips } from "./casino.js";
 import { ensureBetaSchema } from "./beta.js";
 import { ensureFairSchema, handleFair, takeRoll } from "./fair.js";
 import { applyTestMode, handleTestMode, isShadowId, pullsValue, rolledValue } from "./test-mode.js";
-import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks } from "./binder-lock.js";
+import { ensureBinderLock, isBinderLocked, LOCKED_MESSAGE, binderLocks, allPocketCounts } from "./binder-lock.js";
+import { handleBinders, listBinders, clearBindersStmts } from "./binders.js";
 import { ensureGradingSchema, gradedCounts, gradedSlabs, gradedTotal, handleCert, handleGrading, shownSlabs } from "./grading.js";
-import { handleBinderLook, lookColumns, resetEditionStmts, trainerLookFields } from "./binder-look.js";
+import { handleBinderLook, lookColumns, ownedEditionIds, resetEditionStmts, trainerLookFields } from "./binder-look.js";
 import { bestHistory, rollSealedProduct, tallyOpened } from "./sealed-roll.js";
 import { ensureOrdersSchema, handleOrders, vaultKept } from "./orders.js";
 import { applyRestores } from "./restores.js";
@@ -432,6 +433,10 @@ export async function handleApi(request, env, url) {
   if (path === "/api/binder" && method === "PUT") {
     return putBinder(request, env);
   }
+  // more binders and master set binders (worker/binders.js)
+  if (path === "/api/binders" || path.startsWith("/api/binders/")) {
+    return handleBinders(path, method, request, env, { json, requireUser, readJson, loadSave, loadSetCards, ownedWithSlabs, inventoryMap, ownedEditionIds });
+  }
 
   const gear = await handleGear(path, method, request, env, { json, requireUser, readJson, loadSave });
   if (gear) return gear;
@@ -615,6 +620,7 @@ async function wipeAccount(env, id) {
     env.DB.prepare("DELETE FROM pack_log WHERE user_id = ?").bind(id),
     ...clearRankStmts(env, id),
     ...(await clearEventStmts(env, id)),
+    ...clearBindersStmts(env, id),
     env.DB.prepare("DELETE FROM cards WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM profiles WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
@@ -877,6 +883,7 @@ async function resetMe(request, env) {
     env.DB.prepare("DELETE FROM gear_purchases WHERE user_id = ?").bind(auth.user.id),
     // Binder editions were bought with the coins that just went back to the start.
     ...editionResetStmts,
+    ...clearBindersStmts(env, auth.user.id),
     // Kept sealed product and past orders go too (an order's chunk markers with it).
     env.DB.prepare("DELETE FROM sealed_vault WHERE user_id = ?").bind(auth.user.id),
     env.DB.prepare("DELETE FROM sealed_order_chunks WHERE order_id IN (SELECT id FROM sealed_orders WHERE user_id = ?)").bind(auth.user.id),
@@ -1562,7 +1569,7 @@ async function putBinder(request, env) {
 
   const collection = await ownedWithSlabs(env, auth.user.id, (await inventoryMap(env, auth.user.id)).collection);
   const binder = normalizeBinder(body.binder);
-  const held = {};
+  const held = await allPocketCounts(env, auth.user.id, "main"); // pockets in the player's other binders hold copies too
   for (const slot of binder) {
     if (!slot) continue;
     held[slot.id] = (held[slot.id] || 0) + 1;
@@ -1742,6 +1749,8 @@ async function loadSave(env, userId) {
     activeSetId: profile.active_set_id || DEFAULT_SET_ID,
     createdAt: profile.created_at,
     binder: normalizeBinder(parseJson(profile.binder, emptyBinder())),
+    // Every other binder, master set binders included (worker/binders.js). The first one stays in `binder`.
+    binders: await listBinders(env, userId),
     // Hearted cards, newest first (worker/wishlist.js). Kept through a progress reset.
     wishlist,
     worthLog: Array.isArray(parseJson(profile.worth_log, [])) ? parseJson(profile.worth_log, []).slice(-200) : [],

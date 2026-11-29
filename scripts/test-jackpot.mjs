@@ -76,7 +76,7 @@ async function api(path, method = 'GET', body, user = 'host', headers = {}) {
 assert.equal((await api('/api/casino/jackpots', 'GET', undefined, null)).status, 200); // the first request creates the schema
 // 0022 (graded slabs) adds jackpot triggers of its own on top of 0016's tables, indexes and triggers.
 const slabTriggers = new Set(SLABS_DDL.map(sql => sql.match(/^CREATE TRIGGER (jackpot_\w+)/)?.[1]).filter(Boolean));
-// 0045 (coins-v1) adds four more jackpot triggers.
+// 0047 (coins-v1) adds four more jackpot triggers.
 const coinTriggers = new Set(JACKPOT_COINS_DDL.map(sql => sql.match(/^CREATE TRIGGER (jackpot_\w+)/)?.[1]).filter(Boolean));
 const jackpotObjects = new Set([...JACKPOT_DDL.map(sql => sql.match(/IF NOT EXISTS (\w+)/)[1]), ...slabTriggers, ...coinTriggers]);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name LIKE 'jackpot%'").get().n, jackpotObjects.size, 'the Worker applied every table, index and trigger');
@@ -459,7 +459,7 @@ assert.equal((await api('/api/casino/jackpots', 'GET', undefined, 'p5')).record.
 assert.equal((await cancel(open1.jackpot.id, 'p7')).status, 200);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM jackpots WHERE status = 'open'").get().n, 0);
 
-// ---- Coins in an entry (coins-v1, migration 0045) ---------------------------------------------------------------------------------
+// ---- Coins in an entry (coins-v1, migration 0047) ---------------------------------------------------------------------------------
 {
   for (const id of ['k1', 'k2', 'k3']) addUser(id, 1000);
   const wallet = id => Math.round(db.prepare('SELECT coins FROM profiles WHERE user_id = ?').get(id).coins * 100);

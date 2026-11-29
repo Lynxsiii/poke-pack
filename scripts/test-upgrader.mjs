@@ -161,7 +161,7 @@ await check('schema: where 0028 was applied by file (every migration) the Worker
   assert.equal(file.DB.stats.batches, before, 'no DDL batch ran');
   const sql = d => Object.fromEntries(d.prepare("SELECT name, sql FROM sqlite_master WHERE name LIKE 'upgrade%'").all().map(r => [r.name, r.sql.replace(/\s+/g, ' ')]));
   assert.deepEqual(sql(file.db), sql(db), 'the file and the lazily applied DDL are the same objects');
-  assert.equal(Object.keys(sql(db)).length, 7); // + upgrade_coins_take (0046)
+  assert.equal(Object.keys(sql(db)).length, 7); // + upgrade_coins_take (0048)
   resetUpgraderSchemaCache(); resetCasinoSchemaCache(); resetOrdersSchemaCache();
 });
 
@@ -834,7 +834,7 @@ await check('economy: no stake can beat 95% of itself in expectation (exact, eve
   assert.ok(ev <= 0.95 * stake, `expected payout ${ev} of stake ${stake}`);
 });
 
-// ---- Coins as a stake (coins-v1, migration 0046) ---------------------------------------------------------------------------------
+// ---- Coins as a stake (coins-v1, migration 0048) ---------------------------------------------------------------------------------
 await check('coins: a coins-only stake rolls at the usual odds, leaves the wallet win or lose, and is capped at a quarter of the target', async () => {
   addUser('cn', 100, 1000);
   const before = coinsOf('cn');

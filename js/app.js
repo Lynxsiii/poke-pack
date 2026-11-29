@@ -125,6 +125,9 @@ import {
   logWorth,
   BINDER_PAGE,
   binderHeld,
+  binderSlots,
+  setOpenBinder,
+  openBinder,
   spareFor,
   placeInBinder,
   clearBinderSlot,
@@ -148,7 +151,7 @@ import { initBattles } from "./battles.js?v=13";
 import { initCasino } from "./casino.js?v=48";
 import { coinOf } from "./coin.js?v=9";
 // grading
-import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=25";
+import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=26";
 // trades
 import { initTrades, TRADES_ROUTE } from "./trades-page.js?v=10";
 import { coinTag } from "./battle-kit.js";
@@ -159,7 +162,7 @@ import { cartStore, cartControlHtml, cartControlClick, cartControlChange, refres
 import { initCart } from "./cart-page.js?v=12";
 import { firstRipOk, FIRST_RIP_MAX_COST } from "./first-rip-rules.js?v=1";
 import { keptPack, keepPack, markPackSeen, dropPack } from "./first-rip.js?v=1";
-import { initVault } from "./vault-page.js?v=11";
+import { initVault } from "./vault-page.js?v=12";
 import { initBatchOpen } from "./batch-open.js?v=8";
 import { cartEligible } from "./orders-rules.js?v=1";
 import { initSearch } from "./search.js?v=9";
@@ -249,6 +252,7 @@ function applyCloudSave(save) {
   state.stats = save.stats || null;
   state.xp = save.xp || null;
   state.binder = Array.isArray(save.binder) ? save.binder : [];
+  state.binders = Array.isArray(save.binders) ? save.binders : []; // every other binder (worker/binders.js)
   state.worthLog = Array.isArray(save.worthLog) ? save.worthLog : [];
   state.gear = normalizeGear(save.gear);
   state.graded = Array.isArray(save.graded) ? save.graded : []; // grading: slabs ride along with the save
@@ -280,6 +284,7 @@ function wipeProgressMemory() {
   xpFeed.reset();
   state.worthLog = [];
   state.binder = [];
+  state.binders = [];
   state.gear = normalizeGear(null);
   state.graded = []; // grading
   state.vaultKept = 0;
@@ -355,10 +360,10 @@ function afterEconomy(save) {
 async function pushBinder() {
   if (!cloudUser) return false;
   try {
-    const data = await api("/api/binder", {
-      method: "PUT",
-      body: JSON.stringify({ binder: state.binder }),
-    });
+    const extra = openBinder(state); // an extra binder saves to its own row; the first one where it always did
+    const data = extra
+      ? await api(`/api/binders/${extra.id}`, { method: "PUT", body: JSON.stringify({ slots: extra.slots }) })
+      : await api("/api/binder", { method: "PUT", body: JSON.stringify({ binder: state.binder }) });
     applyCloudSave(data.save);
     return true;
   } catch (err) {
@@ -2871,23 +2876,37 @@ let binderMark = null;  // { i, kind: "in" | "out" }: the pocket a card just wen
 /** Open the binder on the page holding `cardId`, in Arrange, with its pocket marked (the inspector's "Take it out" link). */
 function openBinderAt(cardId) {
   const ids = new Set(dexIds(cardId));
-  const at = (state.binder || []).findIndex((slot) => slot && ids.has(slot.id));
-  if (at < 0) return;
+  const holds = (slots) => (slots || []).findIndex((slot) => slot && ids.has(slot.id));
+  // The first binder, then the player's own binders, then a locked master set (nothing comes out of that one alone).
+  const home = [{ id: "main", slots: state.binder }, ...(state.binders || []).filter((row) => row.kind !== "set"), ...(state.binders || []).filter((row) => row.kind === "set")]
+    .find((row) => holds(row.slots) >= 0);
+  if (!home) return;
+  const at = holds(home.slots);
+  binderPlace = "book";
+  binderAt = home.id;
+  binderJump = true;
+  setOpenBinder(binderAt);
   binderOpen = true;
   binderSpread = binderViewOf(Math.floor(at / BINDER_PAGE));
-  binderArranging = true;
+  binderArranging = home.kind !== "set";
   binderHolding = null;
   binderMark = { i: at, kind: "in", reveal: true };
   try { sessionStorage.setItem("pp-binder-open", "1"); } catch { /* not kept */ }
 }
 let binderPicking = null; // slot index awaiting a card, or null
+/* Which part of the binder page is showing: the shelf of binders (/binder), one binder open
+   (/binder/b/<id>, "main" for the first), or the Master sets tab (/binder/sets). */
+let binderPlace = "shelf";
+let binderAt = "main";
+let binderJump = false; // openBinderAt chose a binder: the next /binder link opens it instead of the shelf
 
 function binderPageCount() {
-  return Math.max(2, Math.ceil((state.binder?.length || 0) / BINDER_PAGE));
+  return Math.max(2, Math.ceil((binderSlots(state).length || 0) / BINDER_PAGE));
 }
 
 function binderPocket(index) {
-  const slot = state.binder?.[index] || null;
+  const slot = binderSlots(state)[index] || null;
+  if (openBinder(state)?.kind === "set" && !(slot && findCard(slot.id))) return `<i class="pocket empty is-inert" aria-hidden="true"></i>`; // a master set's pockets are fixed
   if (!slot) {
     return `<button type="button" class="pocket empty" data-pocket="${index}"
       aria-label="Empty pocket ${index + 1}"><i class="pocket-ball" aria-hidden="true"></i></button>`;
@@ -2914,12 +2933,12 @@ function binderPocket(index) {
 let binderDraft = null; // the look being tried in the customiser, or null
 let binderEditor = null; // wired up with the click handlers below
 
-const savedBinderLook = () => normalizeBinderLook(activeTrainer()?.binderLook);
+const savedBinderLook = () => normalizeBinderLook(openBinder(state)?.look ?? activeTrainer()?.binderLook);
 const binderLookNow = () => binderDraft || savedBinderLook();
 
 /** Cards on show, in pocket order (the whole binder, or the slots start..end). */
 function binderCardsOf(start = 0, end = Infinity) {
-  return (state.binder || [])
+  return binderSlots(state)
     .slice(start, end)
     .map((slot) => (slot ? findCard(slot.id) : null))
     .filter(Boolean);
@@ -2996,6 +3015,12 @@ function makeRequestId() {
 }
 
 async function saveBinderLook(look) {
+  const extra = openBinder(state);
+  if (extra) {
+    const res = await api(`/api/binders/${extra.id}`, { method: "PUT", body: JSON.stringify({ look }) });
+    if (res?.save) applyCloudSave(res.save);
+    return;
+  }
   const data = await api("/api/me", { method: "PATCH", body: JSON.stringify({ binderLook: look }) });
   if (data?.user) cloudUser = data.user;
   if (cloudUser && !("binderLook" in cloudUser)) cloudUser.binderLook = look;
@@ -3035,15 +3060,16 @@ async function buyBinderEdition(editionId) {
 function binderPageHtml(page) {
   const start = page * BINDER_PAGE;
   const pockets = Array.from({ length: BINDER_PAGE }, (_, i) => binderPocket(start + i)).join("");
-  const shared = (activeTrainer()?.binderPages || []).includes(page);
-  const empty = !(state.binder || []).slice(start, start + BINDER_PAGE).some(Boolean);
+  const shared = !openBinder(state) && (activeTrainer()?.binderPages || []).includes(page);
+  const empty = !binderSlots(state).slice(start, start + BINDER_PAGE).some(Boolean);
+  const first = !openBinder(state); // only the first binder's pages can go on the profile
   const own = pageLookVars(binderLookNow(), binderCardsOf(start, start + BINDER_PAGE), binderCardsOf());
   return `<div class="binder-page" data-page-index="${page}"${pageStyleAttr(own)}>
     <div class="binder-page-toolbar"><span>Page ${page + 1}</span>
-      ${shared ? `<em class="bd-onprofile">On your profile</em>` : ""}
-      <button type="button" class="ghost page-share" data-share-page="${page}" aria-pressed="${shared}" ${empty && !shared ? "disabled" : ""}>
+      ${first && shared ? `<em class="bd-onprofile">On your profile</em>` : ""}
+      ${first ? `<button type="button" class="ghost page-share" data-share-page="${page}" aria-pressed="${shared}" ${empty && !shared ? "disabled" : ""}>
         ${shared ? "Remove from profile" : "Display on profile"}
-      </button></div>
+      </button>` : ""}</div>
     <div class="binder-pockets">${pockets}</div>
   </div>`;
 }
@@ -3089,7 +3115,7 @@ function binderPickerHtml(options) {
 const binderSetsAsked = new Set();
 function loadBinderSets() {
   const sets = new Set();
-  for (const slot of state.binder || []) {
+  for (const slot of [...(state.binder || []), ...(state.binders || []).flatMap((row) => row.slots || [])]) {
     if (!slot || findCard(slot.id)) continue;
     const set = setForCardId(slot.id);
     if (set?.dataFile && !binderSetsAsked.has(set.id)) sets.add(set);
@@ -3147,12 +3173,191 @@ function stageBinderTurn(spread, leaving, turn) {
   }, 900);
 }
 
+/** Every binder the player keeps, the first one first: { id, kind, setId, look, slots, createdAt }. */
+function binderRows() {
+  return [{ id: "main", kind: "free", setId: "", look: normalizeBinderLook(activeTrainer()?.binderLook), slots: state.binder || [] }, ...(state.binders || [])];
+}
+const cardsIn = (slots) => (slots || []).map((slot) => (slot ? findCard(slot.id) : null)).filter(Boolean);
+const worthOf = (slots) => money(cardsIn(slots).reduce((sum, card) => sum + sellValue(card), 0));
+/** What a binder is called: its own name, the set's for a master set, else "My binder" / "Binder 3". */
+function binderNameOf(row, index = binderRows().findIndex((item) => item.id === row.id)) {
+  if (row.kind === "set") return getSet(row.setId)?.name || row.look?.name || "Master set";
+  return row.look?.name || (row.id === "main" ? activeTrainer()?.name || "My binder" : `Binder ${index + 1}`);
+}
+const shortDate = (at) => (at ? new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+const MAX_FREE_BINDERS = 12; // worker/binders.js
+
+/** The shelf: every binder standing cover out, then the empty place a new one goes. */
+function renderBinderShelf() {
+  const rows = binderRows();
+  const free = rows.filter((row) => row.kind !== "set").length;
+  const held = rows.reduce((n, row) => n + (row.slots || []).filter(Boolean).length, 0);
+  const worth = money(rows.reduce((sum, row) => sum + Number(worthOf(row.slots)), 0));
+  document.getElementById("binder-name").textContent = "Binders";
+  els.binderCount.innerHTML = `<b>${num(rows.length)}</b> binder${rows.length === 1 ? "" : "s"}, <b>${num(held)}</b> card${held === 1 ? "" : "s"} locked in, worth <b class="binder-worth">${coinAmount(worth)}</b>`;
+  const book = (row, index) => {
+    const cards = cardsIn(row.slots);
+    const { attrs, vars } = binderResolved(row.look, cards);
+    const style = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";");
+    const attr = Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(" ");
+    const name = binderNameOf(row, index);
+    const n = (row.slots || []).filter(Boolean).length;
+    const set = row.kind === "set" ? getSet(row.setId) : null;
+    const face = set
+      ? `<span class="bs-logo"><img src="${esc(setIdentity(set).logo)}" alt="" loading="lazy" decoding="async" /></span><span class="bs-seal">${LOCK_GLYPH}Master set</span>`
+      : `<span class="bs-plate"><em>Binder</em><b>${esc(name)}</b></span>`;
+    return `<li><a class="bs-item" href="/binder/b/${esc(row.id)}" aria-label="Open ${esc(name)}">
+      <span class="bs-book binder-object" ${attr} style="${esc(style)}"><span class="binder-cover" aria-hidden="true"></span><i class="bs-spine"></i><i class="bs-band"></i>${face}</span>
+      <span class="bs-name">${esc(name)}</span>
+      <span class="bs-meta">${num(n)} card${n === 1 ? "" : "s"}, ${coinAmount(worthOf(row.slots))}</span>
+    </a></li>`;
+  };
+  const room = free < MAX_FREE_BINDERS;
+  els.binderBody.innerHTML = `<ul class="bs-shelf">${rows.map(book).join("")}
+    ${room ? `<li><button class="bs-item bs-new" type="button" data-new-binder><span class="bs-book"><span>New binder</span></span><span class="bs-name">${free} of ${MAX_FREE_BINDERS} used</span><span class="bs-meta">&nbsp;</span></button></li>` : ""}
+  </ul>`;
+}
+
+/** Sets by how close they are: { set, owned, total, binder } with binder the locked master set binder, if any. */
+function masterSetRows() {
+  const locked = new Map((state.binders || []).filter((row) => row.kind === "set").map((row) => [row.setId, row]));
+  return setCompletionRows().map((row) => ({ ...row, binder: locked.get(row.set.id) || null }));
+}
+
+/** The Master sets tab: sets ready to lock, sets locked in, then the ones closest to done. */
+function renderMasterSets() {
+  const rows = masterSetRows();
+  const lockedRows = rows.filter((row) => row.binder);
+  const ready = rows.filter((row) => !row.binder && row.owned >= row.total);
+  const close = rows.filter((row) => !row.binder && row.owned > 0 && row.owned < row.total).sort((a, b) => a.total - a.owned - (b.total - b.owned) || b.pct - a.pct).slice(0, 10);
+  document.getElementById("binder-name").textContent = "Master sets";
+  els.binderCount.innerHTML = `<b>${num(lockedRows.length)}</b> locked in, <b>${num(ready.length)}</b> ready to lock, out of <b>${num(rows.length)}</b> sets`;
+  const logo = (set) => `<span class="ms-logo"><img src="${esc(setIdentity(set).logo)}" alt="" loading="lazy" decoding="async" /></span>`;
+  const readyHtml = ready.map((row) => `<div class="ms-row">${logo(row.set)}<div class="ms-what"><b>${esc(row.set.name)}</b><small>${num(row.owned)} of ${num(row.total)}. You own every card.</small></div><button class="solid sm" type="button" data-ms-lock="${esc(row.set.id)}">Lock it in</button></div>`).join("");
+  const lockedHtml = lockedRows.map((row) => {
+    const n = (row.binder.slots || []).length;
+    return `<div class="ms-row">${logo(row.set)}<div class="ms-what"><b>${esc(row.set.name)}</b><small>${num(n)} cards, worth ${coinText(worthOf(row.binder.slots))}${row.binder.createdAt ? `, locked ${esc(shortDate(row.binder.createdAt))}` : ""}</small></div><a class="ghost sm" href="/binder/b/${esc(row.binder.id)}">Open binder</a></div>`;
+  }).join("");
+  const closeHtml = close.map((row) => `<button type="button" class="ms-row ms-go" data-ms-set="${esc(row.set.id)}" aria-label="${esc(row.set.name)}, ${row.total - row.owned} to go. Open in your collection.">${logo(row.set)}<span class="ms-what"><b>${esc(row.set.name)}</b><span class="rt-hp"><em>Found</em><span class="rt-track"><i style="--fill:${(row.owned / row.total).toFixed(4)}"></i></span></span></span><span class="ms-togo">${num(row.total - row.owned)}<small>to go</small></span></button>`).join("");
+  els.binderBody.innerHTML = `<div class="ms-cols">
+    ${ready.length ? `<section class="ms-sec"><h2>Ready to lock</h2>${readyHtml}</section>` : ""}
+    <section class="ms-sec"><h2>Locked in <small>safe from selling, staking and trades</small></h2>
+      ${lockedHtml || `<div class="ms-row ms-none"><span class="ms-logo ms-logo-none" aria-hidden="true"></span><div class="ms-what"><small>${ready.length ? "Nothing locked in yet." : "Own every card of a set and you can lock it in here."}</small></div></div>`}
+    </section>
+    ${close.length ? `<section class="ms-sec wide"><h2>Closest <small>fewest cards missing first</small></h2>${closeHtml}</section>` : ""}
+  </div>`;
+}
+
+/* The sheet over the Master sets tab and a binder: lock a set in, unlock one, remove a binder. */
+let msSheet = null; // { kind: "lock" | "unlock" | "remove", ... }
+function closeMsSheet() {
+  msSheet = null;
+  const el = document.getElementById("ms-dialog");
+  if (el && !el.classList.contains("hidden")) closeDialog(el);
+}
+function openMsSheet(sheet) {
+  msSheet = sheet;
+  const el = document.getElementById("ms-dialog");
+  const box = document.getElementById("ms-sheet");
+  if (!el || !box) return;
+  const set = sheet.setId ? getSet(sheet.setId) : null;
+  if (sheet.kind === "lock" && set) {
+    // Copies of the set in hand (raw and slabs), to say how many stay free.
+    let copies = 0;
+    let slabOnly = 0;
+    const seen = new Set();
+    const count = (id, n) => { if (n > 0 && !isBoxPromoId(id) && homeSetId(id) === set.id) { copies += n; seen.add(dexId(id)); } };
+    for (const [id, n] of Object.entries(state.collection || {})) count(id, n);
+    for (const [id, slabs] of gradedIndex()) { count(id, slabs.length); if (slabs.length && !(state.collection?.[id] > 0) && homeSetId(id) === set.id) slabOnly += 1; }
+    const spare = Math.max(0, copies - seen.size);
+    const fan = (set.heroIds || []).map((id) => findCard(id)).filter(Boolean).slice(0, 5);
+    box.innerHTML = `<h2 id="ms-title">Lock in ${esc(set.name)}?</h2>
+      <div class="ms-fan${fan.length ? "" : " is-logo"}">${fan.length ? fan.map((card) => `<img src="${esc(card.imageSmall || card.image)}" alt="" />`).join("") : `<img src="${esc(setIdentity(set).logo)}" alt="" />`}</div>
+      <ul class="ms-facts">
+        <li><span>One of each card goes into a ${esc(set.name)} binder</span><b>${num(set.totalCount)}</b></li>
+        ${slabOnly ? `<li><span>Graded copies go in as slabs</span><b>${num(slabOnly)}</b></li>` : ""}
+        <li><span>Spare copies stay free to sell or trade</span><b>${num(spare)}</b></li>
+      </ul>
+      <p class="ms-lockline">${LOCK_GLYPH}<span>Locked cards can't be sold, staked or traded, and bulk selling skips them.</span></p>
+      <p class="ms-error" role="alert" hidden></p>
+      <div class="ms-keys"><button class="solid rt-go" type="button" data-ms-do>Lock it in</button><button class="ghost sm" type="button" data-ms-close>Not now</button></div>
+      <p class="ms-note">You can unlock the whole set later from its binder. It asks you to type the set's name first.</p>`;
+  } else if (sheet.kind === "unlock") {
+    const name = binderNameOf(sheet.row);
+    box.innerHTML = `<h2 id="ms-title">Unlock ${esc(name)}?</h2>
+      <p class="ms-lockline"><span>All ${num((sheet.row.slots || []).length)} cards come out together and can be sold, staked and traded again. The binder goes away; you can lock the set in again while you still own every card.</span></p>
+      <label class="ms-field"><span>Type <b>${esc(name)}</b> to unlock it</span><input type="text" id="ms-confirm" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+      <p class="ms-error" role="alert" hidden></p>
+      <div class="ms-keys"><button class="ghost" type="button" data-ms-do disabled>Unlock the set</button><button class="solid sm" type="button" data-ms-close>Keep it locked</button></div>`;
+  } else {
+    const name = binderNameOf(sheet.row);
+    const n = (sheet.row.slots || []).filter(Boolean).length;
+    box.innerHTML = `<h2 id="ms-title">Remove ${esc(name)}?</h2>
+      <p class="ms-lockline"><span>${n ? `Its ${num(n)} card${n === 1 ? " goes" : "s go"} back to your collection, unlocked.` : "It is empty."} Your cards are not sold.</span></p>
+      <p class="ms-error" role="alert" hidden></p>
+      <div class="ms-keys"><button class="ghost" type="button" data-ms-do>Remove binder</button><button class="solid sm" type="button" data-ms-close>Keep it</button></div>`;
+  }
+  openDialog(el, box.querySelector(sheet.kind === "lock" ? "[data-ms-do]" : sheet.kind === "unlock" ? "#ms-confirm" : "[data-ms-close]"));
+  if (sheet.kind === "lock" && set?.dataFile && !(set.heroIds || []).some((id) => findCard(id))) {
+    loadSetData(set).then(() => { if (msSheet === sheet) openMsSheetAgain(sheet); }).catch(() => {});
+  }
+}
+function openMsSheetAgain(sheet) {
+  const el = document.getElementById("ms-dialog");
+  if (el) closeDialog(el);
+  openMsSheet(sheet);
+}
+async function runMsSheet() {
+  const sheet = msSheet;
+  const box = document.getElementById("ms-sheet");
+  if (!sheet || !box) return;
+  const key = box.querySelector("[data-ms-do]");
+  const error = box.querySelector(".ms-error");
+  key.disabled = true;
+  try {
+    if (sheet.kind === "lock") {
+      const data = await api("/api/binders/lock-set", { method: "POST", body: JSON.stringify({ setId: sheet.setId }) });
+      applyCloudSave(data.save);
+      closeMsSheet();
+      toast(`${getSet(sheet.setId)?.name || "The set"} is locked in.`);
+      binderPlace = "book"; binderAt = data.binderId; binderOpen = false; binderSpread = 0;
+    } else {
+      const confirm = sheet.kind === "unlock" ? box.querySelector("#ms-confirm")?.value || "" : "";
+      const data = await api(`/api/binders/${sheet.row.id}`, { method: "DELETE", body: JSON.stringify({ confirm }) });
+      applyCloudSave(data.save);
+      closeMsSheet();
+      toast(sheet.kind === "unlock" ? "Unlocked. Those cards are free again." : "Binder removed.");
+      binderPlace = sheet.kind === "unlock" ? "sets" : "shelf"; binderAt = "main";
+    }
+    setView("binder");
+    renderBinder();
+  } catch (err) {
+    key.disabled = false;
+    if (error) { error.hidden = false; error.textContent = err.message || "That didn't go through. Try again."; }
+  }
+}
+
 function renderBinder() {
   if (!els.binderBody) return;
+  // A binder that is gone (removed, or a link from another account): back to the shelf.
+  if (binderPlace === "book" && binderAt !== "main" && activeTrainer() && !(state.binders || []).some((row) => row.id === binderAt)) {
+    binderPlace = "shelf";
+    binderAt = "main";
+  }
+  const place = activeTrainer() ? binderPlace : "gate"; // signed out: the sign-in gate, with none of a binder's keys
+  setOpenBinder(place === "book" ? binderAt : "");
+  const extra = openBinder(state);
+  const isSet = extra?.kind === "set";
+  if (els.viewBinder) {
+    els.viewBinder.dataset.place = place;
+    els.viewBinder.dataset.kind = isSet ? "set" : extra ? "extra" : "main";
+  }
   const binderTabs = document.getElementById("binder-tabs");
-  if (binderTabs) binderTabs.innerHTML = vaultPage.tabsHtml("binder"); // Cards | Sealed | Binder
+  if (binderTabs) binderTabs.innerHTML = vaultPage.tabsHtml(binderPlace === "sets" ? "sets" : "binder"); // Cards | Sealed | Binders | Master sets
   if (!activeTrainer()) {
-    if (els.binderCount) els.binderCount.textContent = "Sign in to keep a binder";
+    const nameEl = document.getElementById("binder-name");
+    if (nameEl) nameEl.textContent = binderPlace === "sets" ? "Master sets" : "Binders";
+    if (els.binderCount) els.binderCount.textContent = binderPlace === "sets" ? "Sign in to lock your finished sets in" : "Sign in to keep a binder";
     els.binderBody.innerHTML = accountGateHtml("binder");
     if (els.binderCustomise) els.binderCustomise.hidden = true;
     const key = document.getElementById("binder-arrange");
@@ -3162,6 +3367,18 @@ function renderBinder() {
     binderEditor?.close();
     return;
   }
+  if (place !== "book") {
+    binderArranging = false;
+    binderPicking = null;
+    els.viewBinder?.classList.remove("is-arranging");
+    binderEditor?.close();
+    if (reconcileBinder(state)) saveState(state);
+    loadBinderSets();
+    if (place === "sets") renderMasterSets();
+    else renderBinderShelf();
+    return;
+  }
+  if (isSet) binderArranging = false; // a master set's pockets are fixed
   if (els.binderCustomise) els.binderCustomise.hidden = false;
   if (reconcileBinder(state)) saveState(state);
   loadBinderSets();
@@ -3173,17 +3390,19 @@ function renderBinder() {
   const closed = !binderOpen;
   const left = binderSpread;
   const right = wide ? binderSpread + 1 : -1;
-  const shown = (state.binder || []).filter(Boolean).length;
+  const shown = binderSlots(state).filter(Boolean).length;
   const worth = money(
-    (state.binder || []).reduce((sum, slot) => {
+    binderSlots(state).reduce((sum, slot) => {
       const card = slot && findCard(slot.id);
       return card ? sum + sellValue(card) : sum;
     }, 0)
   );
   const lookName = binderLookNow().name || "";
   const nameEl = document.getElementById("binder-name");
-  if (nameEl) nameEl.textContent = lookName || "Binder";
-  if (els.binderCount) {
+  if (nameEl) nameEl.textContent = extra ? binderNameOf(extra) : lookName || "Binder";
+  if (els.binderCount && isSet) {
+    els.binderCount.innerHTML = `<span class="sb-tag">${LOCK_GLYPH}Master set</span> <b>${num(shown)}</b> cards in set order, worth <b class="binder-worth">${coinAmount(worth)}</b>.${extra.createdAt ? ` Locked since ${esc(shortDate(extra.createdAt))}.` : ""}`;
+  } else if (els.binderCount) {
     els.binderCount.innerHTML = shown
       ? `<b>${num(shown)}</b> card${shown === 1 ? "" : "s"} on show, worth <b class="binder-worth">${coinAmount(worth)}</b><span class="binder-lock-line">${LOCK_GLYPH}<span>Cards in here can't be sold, staked or traded.</span></span>`
       : "Tap an empty pocket to put a card on show. Cards in the binder are locked until you take them out.";
@@ -3191,7 +3410,7 @@ function renderBinder() {
   els.viewBinder?.classList.toggle("is-arranging", binderArranging);
   const arrangeKey = document.getElementById("binder-arrange");
   if (arrangeKey) {
-    arrangeKey.hidden = false;
+    arrangeKey.hidden = isSet;
     arrangeKey.textContent = binderArranging ? "Done" : "Arrange";
     arrangeKey.setAttribute("aria-pressed", String(binderArranging));
     arrangeKey.classList.toggle("solid", binderArranging);
@@ -3204,7 +3423,7 @@ function renderBinder() {
   const room = roomLine("pages", activeTrainer() ? unlockOf(activeTrainer()) : undefined, onProfile, PROFILE_PAGE_LIMIT);
   // Under the binder: Back, a pip for the cover and a Poke Ball pip for every page
   // (an empty page is a hollow pip), Next. A pip turns straight to its page.
-  const pageHasCards = (p) => (state.binder || []).slice(p * BINDER_PAGE, (p + 1) * BINDER_PAGE).some(Boolean);
+  const pageHasCards = (p) => binderSlots(state).slice(p * BINDER_PAGE, (p + 1) * BINDER_PAGE).some(Boolean);
   const onScreen = (p) => !closed && (p === left || p === right);
   const pips = pages <= 12
     ? `<button type="button" class="bd-pip" data-goto="-1" aria-label="Cover"${closed ? ' aria-current="true"' : ""}><i class="bd-cover-pip"></i></button>` +
@@ -3225,7 +3444,7 @@ function renderBinder() {
       <span class="binder-cover bf-skin" aria-hidden="true"><span class="binder-fx">${binderFxHtml(binderLookNow().edition)}</span></span>
       <span class="bf-size" aria-hidden="true"><span class="binder-page-toolbar"><span>&nbsp;</span></span><span class="binder-pockets">${'<i class="pocket"></i>'.repeat(BINDER_PAGE)}</span></span>
       <span class="bf-band" aria-hidden="true"></span>
-      <span class="bf-plate"><em>Binder</em><b>${esc(lookName || trainerName || "My binder")}</b></span>
+      <span class="bf-plate${isSet ? " is-set" : ""}"><em>${isSet ? "Master set" : "Binder"}</em>${isSet && getSet(extra.setId) ? `<img class="bf-logo" src="${esc(setIdentity(getSet(extra.setId)).logo)}" alt="" />` : ""}<b>${esc(extra ? binderNameOf(extra) : lookName || trainerName || "My binder")}</b></span>
       <span class="bf-stats"><span><b>${num(shown)}</b> card${shown === 1 ? "" : "s"} on show</span><span><b>${coinAmount(worth)}</b> worth</span><span><b>${num(pages)}</b> pages</span></span>
       <span class="bf-open">Tap to open</span>
     </button>`;
@@ -3237,7 +3456,7 @@ function renderBinder() {
   const leaving = turn && !reduceMotion() ? [...els.binderBody.querySelectorAll(".binder-spread > .binder-page:not(.bd-ghost)")] : [];
   for (const el of leaving) el._bd = { l: el.offsetLeft, t: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
   els.binderBody.innerHTML = `
-    <p class="binder-sharing-note bd-edit-only">${onProfile} of ${room.cap} pages on your profile.${room.more}</p>
+    ${extra ? "" : `<p class="binder-sharing-note bd-edit-only">${onProfile} of ${room.cap} pages on your profile.${room.more}</p>`}
     ${binderObjectHtml({
       innerHtml: `<div class="binder-spread${closed ? " is-closed" : ""}">
         ${closed ? front : binderPageHtml(left)}
@@ -6110,6 +6329,18 @@ function viewFromPath(pathname) {
     legalDoc = legal[1];
     return "legal";
   }
+  const binderPath = path.match(/^\/binder(?:\/(sets)|\/b\/([a-z0-9_]{2,24}))?$/i);
+  if (binderPath) {
+    if (binderJump && !binderPath[1] && !binderPath[2]) binderJump = false; // a "Take it out" link: the binder is already chosen
+    else {
+      binderPlace = binderPath[1] ? "sets" : binderPath[2] ? "book" : "shelf";
+      if (binderPath[2]) { binderAt = binderPath[2]; binderOpen = true; binderSpread = 0; }
+      binderArranging = false;
+      binderHolding = null;
+      binderPicking = null;
+    }
+    return "binder";
+  }
   if (PATH_VIEWS[path]) {
     if (PATH_VIEWS[path] === "social") {
       dmHandle = "";
@@ -6176,6 +6407,7 @@ function pathForView(name) {
   if (name === "shop") return `/packs/${liveSet.id}`;
   if (name === "social") return socialTab === "rankings" ? "/rankings" : socialTab === "lounge" ? "/lounge" : socialTab === "events" ? "/events" : dmHandle ? `/social/${dmHandle}` : "/social";
   if (name === "legal") return `/${legalDoc}`;
+  if (name === "binder") return binderPlace === "sets" ? "/binder/sets" : binderPlace === "book" ? `/binder/b/${binderAt || "main"}` : "/binder";
   return VIEW_PATHS[name] || "/home";
 }
 
@@ -7217,6 +7449,8 @@ function markBulkSold() {
 async function putHitInBinder() {
   const card = binderHitCard();
   if (!card) return;
+  setOpenBinder(""); // a hit goes into the first binder
+  binderAt = "main";
   const slots = state.binder || [];
   let pocket = slots.findIndex((slot) => !slot);
   if (pocket < 0) pocket = slots.length;
@@ -10489,6 +10723,32 @@ els.spread.addEventListener("click", (e) => {
 });
 
 els.binderBody?.addEventListener("click", async (e) => {
+  // the shelf and the Master sets tab
+  const fresh = e.target.closest("[data-new-binder]");
+  if (fresh) {
+    fresh.disabled = true;
+    try {
+      const data = await api("/api/binders", { method: "POST", body: JSON.stringify({}) });
+      applyCloudSave(data.save);
+      binderPlace = "book"; binderAt = data.binderId; binderOpen = true; binderSpread = 0; binderArranging = true;
+      setView("binder");
+      renderBinder();
+      toast("New binder. Tap a pocket to put a card in, or Customise to name it.");
+    } catch (err) {
+      fresh.disabled = false;
+      toast(err.message || "Couldn't start a binder.");
+    }
+    return;
+  }
+  const lockKey = e.target.closest("[data-ms-lock]");
+  if (lockKey) { openMsSheet({ kind: "lock", setId: lockKey.dataset.msLock }); return; }
+  const chase = e.target.closest("[data-ms-set]");
+  if (chase) {
+    await activateSet(chase.dataset.msSet);
+    setView("collection");
+    return;
+  }
+  if (binderPlace !== "book") return;
   const sharedPage = e.target.closest("[data-share-page]");
   if (sharedPage) { await toggleProfilePage(Number(sharedPage.dataset.sharePage)); return; }
   if (binderSwiped) return; // the click that ends a swipe
@@ -10536,8 +10796,8 @@ els.binderBody?.addEventListener("click", async (e) => {
     // The last card out of a page on show: the profile hides an empty page, so
     // take it off the profile too rather than leave it holding one of the slots.
     const page = Math.floor(Number(out.dataset.unpocket) / BINDER_PAGE);
-    const left = (state.binder || []).slice(page * BINDER_PAGE, (page + 1) * BINDER_PAGE).some(Boolean);
-    if (!left && (activeTrainer()?.binderPages || []).includes(page)) await toggleProfilePage(page);
+    const left = binderSlots(state).slice(page * BINDER_PAGE, (page + 1) * BINDER_PAGE).some(Boolean);
+    if (!left && !openBinder(state) && (activeTrainer()?.binderPages || []).includes(page)) await toggleProfilePage(page);
     renderBinder();
     return;
   }
@@ -10556,7 +10816,7 @@ els.binderBody?.addEventListener("click", async (e) => {
 
 /** Move the card in pocket `from` to pocket `to`; a card already there takes its place. */
 async function moveBinderCard(from, to) {
-  const slots = state.binder || (state.binder = []);
+  const slots = binderSlots(state);
   while (slots.length <= Math.max(from, to)) slots.push(null);
   [slots[from], slots[to]] = [slots[to], slots[from]];
   saveState(state);
@@ -10565,8 +10825,8 @@ async function moveBinderCard(from, to) {
   await pushBinder();
   // A page on show that just lost its last card comes off the profile, as when a card is taken out.
   const page = Math.floor(from / BINDER_PAGE);
-  const left = (state.binder || []).slice(page * BINDER_PAGE, (page + 1) * BINDER_PAGE).some(Boolean);
-  if (!left && (activeTrainer()?.binderPages || []).includes(page)) await toggleProfilePage(page);
+  const left = binderSlots(state).slice(page * BINDER_PAGE, (page + 1) * BINDER_PAGE).some(Boolean);
+  if (!left && !openBinder(state) && (activeTrainer()?.binderPages || []).includes(page)) await toggleProfilePage(page);
   renderBinder();
 }
 
@@ -10605,6 +10865,24 @@ document.getElementById("binder-arrange")?.addEventListener("click", () => {
 matchMedia("(min-width: 860px)").addEventListener?.("change", () => { if (view === "binder") renderBinder(); });
 
 if (els.binderBody) cardPicker.attach(els.binderBody);
+
+document.getElementById("ms-dialog")?.addEventListener("click", (e) => {
+  if (e.target.closest("[data-ms-close]") || e.target === e.currentTarget) { closeMsSheet(); return; }
+  if (e.target.closest("[data-ms-do]")) runMsSheet();
+});
+document.getElementById("ms-dialog")?.addEventListener("input", (e) => {
+  if (e.target.id !== "ms-confirm" || msSheet?.kind !== "unlock") return;
+  const key = document.querySelector("#ms-sheet [data-ms-do]");
+  if (key) key.disabled = e.target.value.trim().toLowerCase() !== binderNameOf(msSheet.row).trim().toLowerCase();
+});
+document.getElementById("binder-unlock")?.addEventListener("click", () => {
+  const row = openBinder(state);
+  if (row?.kind === "set") openMsSheet({ kind: "unlock", row });
+});
+document.getElementById("binder-remove")?.addEventListener("click", () => {
+  const row = openBinder(state);
+  if (row && row.kind !== "set") openMsSheet({ kind: "remove", row });
+});
 
 els.binderAddPage?.addEventListener("click", async () => {
   if (!activeTrainer()) {
@@ -10666,6 +10944,7 @@ binderEditor = initBinderEditor({
   buy: buyBinderEdition,
   toast,
 });
+document.getElementById("binder-set-look")?.addEventListener("click", () => els.binderCustomise?.click());
 els.binderCustomise?.addEventListener("click", () => {
   if (!activeTrainer()) {
     openAuth("signin");
@@ -10909,6 +11188,7 @@ function setsThePlayerHas() {
   for (const [id, n] of Object.entries(state.reverses || {})) if (n > 0) add(id);
   for (const slab of state.graded || []) add(slab?.cardId);
   for (const slot of state.binder || []) add(slot?.id);
+  for (const row of state.binders || []) for (const slot of row.slots || []) add(slot?.id);
   for (const entry of (state.history || []).slice(0, 200)) add(entry?.id);
   return PLAYABLE_SETS.filter((set) => ids.has(set.id));
 }
