@@ -7,6 +7,7 @@
      /admin/players      find a player; /admin/players/<handle>: everything about them, give or take, ban, mute, freeze
      /admin/casino       the house's result per game, biggest winners, coinflip pairs to look at
      /admin/prices       a card's price and its history; lock a price
+     /admin/shop         pull rates per set with the return they make, and pack sales
      /admin/site         banner, maintenance mode, paused features and bots
      /admin/mail         message a player or everyone (with a gift), run a giveaway, post to Discord
      /admin/reports      players' reports about other players
@@ -24,6 +25,7 @@ const TABS = [
   ["players", "Players"],
   ["casino", "Casino"],
   ["prices", "Prices"],
+  ["shop", "Shop"],
   ["site", "Site"],
   ["mail", "Mail"],
   ["reports", "Reports"],
@@ -73,6 +75,11 @@ export function initAdmin(deps) {
   let locks = null;
   let priceHits = [];
   let undo = null;
+  let shopSets = null;
+  let oddsSet = "";
+  let odds = null;
+  let oddsTry = null;
+  let sales = null;
   const adjust = { cards: [] };
   let made = null;
   let busy = false;
@@ -107,7 +114,7 @@ export function initAdmin(deps) {
     }
     const body = tab === "promos" ? (promoId ? promoPage() : promosPage()) : tab === "players" ? (handle ? playerPage() : playersPage())
       : tab === "mail" ? mailPage() : tab === "reports" ? reportsPage()
-      : tab === "prices" ? pricesPage() : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : overviewPage();
+      : tab === "shop" ? shopPage() : tab === "prices" ? pricesPage() : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : overviewPage();
     root.innerHTML = `<div class="ad-page">
       <header class="ad-head"><h1 class="page-title">Admin</h1>${tabs()}</header>
       ${body}</div>`;
@@ -455,6 +462,75 @@ export function initAdmin(deps) {
           <span class="rt-row-val"><button class="ghost sm" type="button" data-ad-pricepick="${esc(l.id)}">Open</button></span></li>`).join("")}</ul>` : `<p class="ad-note">None.</p>`}</section>`;
   }
 
+  // ---- Shop: pull rates and pack sales ----------------------------------------------------------------------------
+  const poolName = (key) => deps.oddsLabels?.[key] || String(key).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
+  const slotName = (pool) => ({ "rare-slot": "Rare slot", "art-slot": "Art slot" }[pool] || `${poolName(String(pool).replace(/-slot$/, ""))} slot`);
+  const pctText = (p) => `${Number(p).toFixed(p < 1 ? 3 : 2).replace(/\.?0+$/, "")}%`;
+  function returnFig(label, r, sub = "") {
+    if (!r) return "";
+    return `<div class="ad-fig"><dt>${esc(label)}</dt><dd>${r.returnPct}%<small>${num(r.avg)} coins back per ${num(r.cost)} coin pack${sub ? `, ${sub}` : ""}</small></dd></div>`;
+  }
+  function shopPage() {
+    if (!shopSets || !sales) return skel();
+    const o = odds;
+    const changed = o?.slots?.some((sl) => sl.changed);
+    const oddsBody = !oddsSet ? `<p class="ad-note">Pick a set to see its pull rates.</p>` : !o ? skel() : `
+      <dl class="ad-figs">
+        ${returnFig("Return now", o.now, changed ? "with your rates" : "")}
+        ${changed ? returnFig("Normal rates", o.original) : ""}
+        ${oddsTry ? returnFig("With what's typed", oddsTry) : ""}
+      </dl>
+      <form class="ad-grid ad-odds-form" data-ad-odds>
+        ${o.slots.map((sl) => `<fieldset class="ad-odds ad-wide"><legend>${esc(slotName(sl.pool))}${sl.changed ? ' <b class="ad-flag">Changed</b>' : ""}</legend>
+          <div class="ad-odds-head" aria-hidden="true"><span>Pulls</span><span>Normal</span><span>Chance (%)</span></div>
+          ${sl.now.map(([pool, p]) => {
+            const base = sl.base.find(([k]) => k === pool)?.[1] ?? 0;
+            return `<label class="ad-odds-row"><span>${esc(poolName(pool))}</span><span class="ad-odds-base">${pctText(base)}</span>
+              <input class="ad-input" name="t${sl.i}:${esc(pool)}" type="number" min="0" max="100" step="any" value="${p}" inputmode="decimal" aria-label="${esc(poolName(pool))} chance in the ${esc(slotName(sl.pool).toLowerCase())}" /></label>`;
+          }).join("")}</fieldset>`).join("")}
+        <p class="ad-note ad-wide">Each slot is scaled to add up to 100% when you save. The return is the average sell value of what a pack pulls, against its normal price.</p>
+        <button class="ghost" type="button" data-ad-oddstry${busy ? " disabled" : ""}>Preview the return</button>
+        <button class="solid" type="submit"${busy ? " disabled" : ""}>Save these rates</button>
+        ${changed ? `<button class="ghost" type="button" data-ad-oddsreset${busy ? " disabled" : ""}>Back to normal rates</button>` : ""}
+      </form>`;
+    const saleState = { on: "On now", scheduled: "Starts later", ended: "Ended" };
+    return `<section class="ad-sec" aria-labelledby="ad-od-h"><h2 class="ad-h" id="ad-od-h">Pull rates</h2>
+        <p class="ad-note">Changes what packs, boxes and battles pull, and what the odds pages show. Mystery tins keep their own shelves and the 95% cap.</p>
+        <label class="ad-field"><span>Set</span><select class="ad-input" data-ad-oddsset><option value="">Pick a set</option>
+          ${shopSets.map((x) => `<option value="${esc(x.id)}"${x.id === oddsSet ? " selected" : ""}>${esc(x.name)}${x.changed ? " (changed)" : ""}</option>`).join("")}</select></label>
+        ${oddsBody}</section>
+      <form class="ad-sec ad-grid" data-ad-sale aria-labelledby="ad-sl-h"><h2 class="ad-h ad-wide" id="ad-sl-h">Pack sales</h2>
+        <p class="ad-note ad-wide">Takes a share off a set's pack price, everywhere packs are bought. Boxes and other sealed products keep their price.</p>
+        <label class="ad-field"><span>Set</span><select class="ad-input" name="set" required><option value="*">Every set</option>
+          ${sales.sets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
+        <label class="ad-field"><span>Off (%)</span><input class="ad-input" name="pct" type="number" min="5" max="90" step="1" value="20" required /></label>
+        <label class="ad-field"><span>Starts (empty is now)</span><input class="ad-input" name="from" type="datetime-local" /></label>
+        <label class="ad-field"><span>Ends</span><input class="ad-input" name="until" type="datetime-local" required /></label>
+        <button class="solid" type="submit"${busy ? " disabled" : ""}>Start the sale</button></form>
+      <section class="ad-sec" aria-labelledby="ad-sls-h"><h2 class="ad-h" id="ad-sls-h">Sales</h2>
+        ${sales.sales.length ? `<ul class="ad-rows">${sales.sales.map((x) => `<li class="rt-row"><span class="rt-row-lab">${num(x.pct)}% off</span>
+          <span class="rt-row-name">${esc(x.name)}<small>${esc(saleState[x.state] || x.state)}, ${x.from ? `${esc(when(x.from))} to ` : "until "}${esc(when(x.until))}</small></span>
+          <span class="rt-row-val">${x.state === "ended" ? "" : `<button class="ghost sm" type="button" data-ad-saleend="${esc(x.id)}">End it</button>`}</span></li>`).join("")}</ul>`
+          : `<p class="ad-note">No sales yet.</p>`}</section>`;
+  }
+  function oddsTables() {
+    const f = root.querySelector("[data-ad-odds]");
+    const tables = {};
+    for (const el of f?.elements || []) {
+      const m = el.name?.match(/^t(\d+):(.+)$/);
+      if (m) (tables[m[1]] ||= []).push([m[2], Number(el.value) || 0]);
+    }
+    return tables;
+  }
+  async function loadOdds() {
+    odds = null;
+    oddsTry = null;
+    paint();
+    if (!oddsSet) return;
+    try { odds = await api(`/api/admin/odds?set=${encodeURIComponent(oddsSet)}`); } catch (err) { fail(err); }
+    paint();
+  }
+
   // ---- Mail, giveaways, Discord -----------------------------------------------------------------------------------
   function mailPage() {
     if (!mailBox || !catalog) return skel();
@@ -605,6 +681,11 @@ export function initAdmin(deps) {
         giveaways = gv.giveaways;
         channels = ch.channels;
         if (cat) catalog = cat;
+      } else if (tab === "shop") {
+        const [o, sl] = await Promise.all([api("/api/admin/odds"), api("/api/admin/sales")]);
+        shopSets = o.sets;
+        sales = sl;
+        if (oddsSet && !odds) odds = await api(`/api/admin/odds?set=${encodeURIComponent(oddsSet)}`);
       } else if (tab === "prices") locks = (await api("/api/admin/locks")).locks;
       else if (tab === "reports") reports = (await api(`/api/admin/reports?status=${reportsStatus}`)).reports;
       else if (tab === "log") log = (await api("/api/admin/audit")).log;
@@ -614,6 +695,17 @@ export function initAdmin(deps) {
       else fail(err);
     }
     paint();
+  }
+
+  // Keep the typed chances across the repaint a preview makes.
+  function keepOdds() {
+    const f = root.querySelector("[data-ad-odds]");
+    return f ? Object.fromEntries([...f.elements].filter((el) => el.name).map((el) => [el.name, el.value])) : null;
+  }
+  function restoreOdds(vals) {
+    const f = root.querySelector("[data-ad-odds]");
+    if (!f || !vals) return;
+    for (const el of f.elements) if (el.name in vals) el.value = vals[el.name];
   }
 
   // Keep what's typed in the new-promo form when a picker repaints it.
@@ -716,6 +808,7 @@ export function initAdmin(deps) {
     }
     const arev = e.target.closest("[data-ad-adjrev]");
     if (arev) adjust.cards[Number(arev.dataset.adAdjrev)].reverse = arev.checked;
+    if (e.target.matches("[data-ad-oddsset]")) { oddsSet = e.target.value; return loadOdds(); }
     if (e.target.matches("[data-ad-days]")) { casinoDays = Number(e.target.value) || 1; casino = null; paint(); return load(); }
     const rev = e.target.closest("[data-ad-rev]");
     if (rev) draft.cards[Number(rev.dataset.adRev)].reverse = rev.checked;
@@ -787,6 +880,41 @@ export function initAdmin(deps) {
     const pick = e.target.closest("[data-ad-pricepick]");
     if (pick) {
       try { price = await api(`/api/admin/price?id=${encodeURIComponent(pick.dataset.adPricepick)}`); priceHits = []; paint(); } catch (err) { fail(err); }
+      return;
+    }
+    if (e.target.closest("[data-ad-oddstry]") && !busy) {
+      busy = true;
+      const key = e.target.closest("[data-ad-oddstry]");
+      key.disabled = true;
+      key.textContent = "Working it out";
+      try { oddsTry = await post("/api/admin/odds/preview", { set: oddsSet, tables: oddsTables() }); } catch (err) { fail(err); }
+      busy = false;
+      const vals = keepOdds();
+      paint();
+      restoreOdds(vals);
+      return;
+    }
+    if (e.target.closest("[data-ad-oddsreset]") && !busy) {
+      const key = e.target.closest("[data-ad-oddsreset]");
+      if (key.dataset.sure !== "1") { key.dataset.sure = "1"; key.textContent = "Sure? Back to normal"; return; }
+      busy = true;
+      try {
+        odds = await post("/api/admin/odds/reset", { set: oddsSet });
+        oddsTry = null;
+        shopSets = (await api("/api/admin/odds")).sets;
+        deps.toast?.("Back to normal rates.");
+      } catch (err) { fail(err); }
+      busy = false;
+      paint();
+      return;
+    }
+    const send = e.target.closest("[data-ad-saleend]");
+    if (send && !busy) {
+      if (send.dataset.sure !== "1") { send.dataset.sure = "1"; send.textContent = "Sure? End it"; return; }
+      busy = true;
+      try { sales = await post("/api/admin/sales/end", { id: send.dataset.adSaleend }); deps.toast?.("Sale ended."); deps.refreshSite?.(); } catch (err) { fail(err); }
+      busy = false;
+      paint();
       return;
     }
     const unl = e.target.closest("[data-ad-unlock]");
@@ -915,6 +1043,24 @@ export function initAdmin(deps) {
         deps.toast?.(on ? "Maintenance on." : "Maintenance off.");
         deps.refreshSite?.();
         paint();
+      } else if (f.matches("[data-ad-odds]")) {
+        if (f.dataset.sure !== "1") {
+          f.dataset.sure = "1";
+          const key = f.querySelector('[type="submit"]');
+          if (key) key.textContent = "Sure? Save for everyone";
+          return;
+        }
+        odds = await post("/api/admin/odds", { set: oddsSet, tables: oddsTables() });
+        oddsTry = null;
+        shopSets = (await api("/api/admin/odds")).sets;
+        deps.toast?.("Pull rates saved. Live within a minute.");
+        deps.refreshSite?.();
+        paint();
+      } else if (f.matches("[data-ad-sale]")) {
+        sales = await post("/api/admin/sales", { set: data.get("set"), pct: Number(data.get("pct")), from: fromInput(data.get("from")), until: fromInput(data.get("until")) });
+        deps.toast?.("Sale saved.");
+        deps.refreshSite?.();
+        paint();
       } else if (f.matches("[data-ad-lock]")) {
         price = await post("/api/admin/price/lock", { id: price.card.id, coins: Number(data.get("coins")), reason: data.get("reason") });
         locks = (await api("/api/admin/locks")).locks;
@@ -990,7 +1136,7 @@ export function initAdmin(deps) {
 
   return {
     show(path = "/admin") {
-      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|prices|site|mail|reports|beta|test|log))?(?:\/([a-z0-9_]{1,18}))?$/);
+      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|prices|shop|site|mail|reports|beta|test|log))?(?:\/([a-z0-9_]{1,18}))?$/);
       tab = m?.[1] || "";
       promoId = tab === "promos" && /^[a-f0-9]{18}$/.test(m?.[2] || "") ? m[2] : "";
       const nextHandle = tab === "players" ? m?.[2] || "" : "";

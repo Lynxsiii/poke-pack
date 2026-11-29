@@ -41,10 +41,12 @@ import {
   foldKits,
   setCategory,
   SET_CATEGORIES,
+  saleRate,
+  setShopSales,
 } from "./catalog.js";
 import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from "./card-home.js";
 import { createCardPicker } from "./card-picker.js?v=3";
-import { HIT_RARITIES, canPullReverse, isHit, tallyRarity } from "./engine.js";
+import { HIT_RARITIES, applyOdds, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
 import { sfx, configureSfx } from "./sfx.js?v=3";
 import { createTear } from "./tear.js?v=2";
@@ -1691,6 +1693,13 @@ function paintWrapperChoice() {
     const was = rip.dataset.cost ? Number(rip.dataset.cost) : NaN;
     rip.dataset.cost = String(cost);
     rollShopFigure(fig, was, cost);
+    // A pack sale from the admin panel (worker/admin-shop.js): the price is already the sale price, this says so.
+    const off = Math.round((1 - saleRate(liveSet.id, "packs")) * 100);
+    let tag = rip.querySelector(".rip-off");
+    if (off > 0 && !freeHere) {
+      if (!tag) { tag = document.createElement("span"); tag.className = "rip-off"; rip.querySelector(".rip-p")?.prepend(tag); }
+      tag.textContent = `${off}% off`;
+    } else tag?.remove();
     rip.disabled = signed && !affordable && !freeHere;
     rip.classList.toggle("is-free", freeHere || visitorKind === "free" || visitorKind === "keep");
   }
@@ -11445,6 +11454,24 @@ function showTcg() {
    A closed banner stays closed on this device until a new one goes up; the maintenance notice can't be closed. */
 const SITE_NOTICE_SEEN = "pp-site-notice-closed";
 let siteNoticeAt = 0;
+/* Pull rates and pack sales the owner set in the admin panel (worker/admin-shop.js) come with /api/site: the same
+   tables and sale list the Worker rips and charges with, so the odds pages and the prices shown match. */
+let shopSig = "";
+function applyShop(site) {
+  const sig = JSON.stringify([site.odds || {}, site.sales || []]);
+  if (sig === shopSig) return;
+  const first = !shopSig;
+  shopSig = sig;
+  applyOdds(PLAYABLE_SETS, site.odds || {});
+  setShopSales(site.sales || []);
+  if (first && sig === "[{},[]]") return;
+  try {
+    renderHeader();
+    if (packPhase !== "idle") return;
+    if (view === "home") renderHome();
+    if (view === "shop") renderShop();
+  } catch { /* the next paint picks it up */ }
+}
 async function loadSiteNotice(force = false) {
   const box = document.getElementById("site-notice");
   if (!box || (!force && Date.now() - siteNoticeAt < 60_000)) return;
@@ -11454,6 +11481,7 @@ async function loadSiteNotice(force = false) {
     const res = await fetch("/api/site", { credentials: "same-origin" });
     if (res.ok) site = await res.json();
   } catch { site = null; }
+  if (site) applyShop(site);
   let closed = "";
   try { closed = localStorage.getItem(SITE_NOTICE_SEEN) || ""; } catch { closed = ""; }
   const maint = site?.maintenance?.on;
@@ -11488,14 +11516,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 
 /* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
    the server answers only the owner anyway (worker/admin.js). */
-const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|site|mail|reports|beta|test|log))?$/;
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|shop|site|mail|reports|beta|test|log))?$/;
 let adminPath = "/admin";
 let adminPage = null;
 let adminLoading = null;
 function showAdmin() {
   if (adminPage) return adminPage.show(adminPath);
   els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
-  adminLoading ||= Promise.all([import("./admin-page.js?v=4"), import("./search-rules.js?v=1")])
+  adminLoading ||= Promise.all([import("./admin-page.js?v=5"), import("./search-rules.js?v=1")])
     .then(([{ initAdmin }, rules]) => {
       adminPage = initAdmin({
         root: els.viewAdmin,
@@ -11505,6 +11533,7 @@ function showAdmin() {
         isOwner: () => Boolean(cloudUser?.owner),
         reload: () => location.reload(),
         refreshSite: () => loadSiteNotice(true),
+        oddsLabels: ODDS_LABELS,
         navigate: (path) => {
           if (!ADMIN_ROUTE.test(path)) return navigateTo(path);
           adminPath = path;

@@ -50,3 +50,7 @@
 .rp-msg { margin: 0; min-height: 1em; color: var(--bad); font: 600 14px var(--font); }
 .rp-msg:empty { display: none; }
 .rp-keys { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* A pack sale from the admin panel on the Rip button (js/app.js): the price beside it is already the sale price. */
+.rip-off { display: inline-block; margin-right: 2px; padding: 2px 5px; background: var(--gold, #ffd21f); color: #141414;
+  font: 800 11px/1.1 var(--font-h, inherit); letter-spacing: 0.02em; text-transform: uppercase; border-radius: 2px; align-self: center; }

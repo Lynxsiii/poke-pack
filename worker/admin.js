@@ -31,6 +31,7 @@ import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
 import { sentMail, sendMail, listGiveaways, runGiveaway, listReports, setReport, openReportCount, findAlts, discordChannels, discordPost } from './admin-mail.js';
+import { oddsView, oddsPreview, saveOdds, resetOdds, salesView, addSale, endSale } from './admin-shop.js';
 import { priceCheck, lockPrice, unlockPrice, listLocks, tradePreview, rollbackTrade, packPreview, rollbackPack } from './admin-tools.js';
 import { searchPlayers, playerDetail, adjustPlayer, setSanction, liftSanction, siteView, setBanner, setMaintenance, setPaused, casinoWatch } from './admin-players.js';
 import { ensureBetaSchema, cleanCode, randInt } from './beta.js';
@@ -342,6 +343,31 @@ export async function handleAdmin(path, method, request, env, deps) {
       const done = await rollbackPack(env, user, body);
       await audit('rollback.pack', `@${done.handle}`, { pack: done.id, set: done.set, refund: done.refund, reason: done.reason });
       return json(await packPreview(env, done.id));
+    }
+
+    // Pull rates and pack sales (worker/admin-shop.js)
+    if (sub === 'odds' && method === 'GET') return json(await oddsView(env, request, url.searchParams.get('set'), deps));
+    if (sub === 'odds/preview' && method === 'POST') return json(await oddsPreview(env, request, body, deps));
+    if (sub === 'odds' && method === 'POST') {
+      const done = await saveOdds(env, request, body, deps);
+      await audit('odds.set', done.set, { name: done.name, tables: body.tables, returnPct: done.preview.returnPct });
+      return json(await oddsView(env, request, done.set, deps));
+    }
+    if (sub === 'odds/reset' && method === 'POST') {
+      const done = await resetOdds(env, body);
+      await audit('odds.reset', done.set, { name: done.name });
+      return json(await oddsView(env, request, done.set, deps));
+    }
+    if (sub === 'sales' && method === 'GET') return json(await salesView(env));
+    if (sub === 'sales' && method === 'POST') {
+      const sale = await addSale(env, body);
+      await audit('sale.add', sale.set, { pct: sale.pct, from: sale.from, until: sale.until });
+      return json(await salesView(env));
+    }
+    if (sub === 'sales/end' && method === 'POST') {
+      const sale = await endSale(env, body);
+      await audit('sale.end', sale.set, { id: sale.id, pct: sale.pct });
+      return json(await salesView(env));
     }
 
     // Casino watch

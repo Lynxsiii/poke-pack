@@ -322,6 +322,25 @@ const PRODUCT_KINDS = {
  * `products` is the set's list from data/products.json: an entry with a
  * standard product's id (the ETB) adds its promo cards to that product.
  */
+/*
+ * Shop sales the owner runs from the admin panel (worker/admin-shop.js): [{ set: id | "*", what: "packs" | "sealed" |
+ * "both", pct, from, until }]. The server and the page both load the same list (GET /api/site), so a price shown is the
+ * price charged. saleRate is the multiplier on a set's price right now (1 when nothing is on).
+ */
+let SHOP_SALES = [];
+export function setShopSales(list) { SHOP_SALES = Array.isArray(list) ? list : []; }
+export function saleRate(setId, kind, now = Date.now()) {
+  let best = 0;
+  for (const s of SHOP_SALES) {
+    if (s.set !== "*" && s.set !== setId) continue;
+    if (s.what !== "both" && s.what !== kind) continue;
+    if ((s.from && now < s.from) || (s.until && now >= s.until)) continue;
+    best = Math.max(best, Number(s.pct) || 0);
+  }
+  return 1 - Math.min(90, best) / 100;
+}
+export const salePrice = (setId, kind, price) => money(Math.max(0.01, price * saleRate(setId, kind)));
+
 export function sealedOffers(prices, products = []) {
   const extra = Object.fromEntries((products || []).map((item) => [item.id, item]));
   return SEALED_PRODUCTS.flatMap((product) => {
@@ -8728,6 +8747,17 @@ export const RETIRED_SETS = [
 
 export const ALL_SETS = [...PLAYABLE_SETS, ...RETIRED_SETS];
 export const SET_BY_ID = Object.fromEntries(ALL_SETS.map((set) => [set.id, set]));
+// A pack's price is its list price (set.listCost, what the loaders write through set.cost) less any pack sale on now
+// (saleRate above), so every place that reads set.cost, here and on the page, shows and charges the sale price.
+for (const set of PLAYABLE_SETS) {
+  let list = set.cost;
+  Object.defineProperty(set, "listCost", { get: () => list, enumerable: false, configurable: true });
+  Object.defineProperty(set, "cost", {
+    get: () => (typeof list === "number" && list > 0 ? salePrice(set.id, "packs", list) : list),
+    set: (v) => { list = v; },
+    enumerable: true, configurable: true,
+  });
+}
 // The newest main set greets new players (move this when a newer set ships).
 export const DEFAULT_SET_ID = DELTA_REIGN.id;
 export const LIVE_SET = DELTA_REIGN;

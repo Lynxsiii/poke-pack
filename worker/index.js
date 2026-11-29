@@ -15,6 +15,7 @@ import {
   findOffer,
   money,
   offerPackSets,
+  salePrice,
   sellValue,
   DEFAULT_SET_ID,
 } from "../js/catalog.js";
@@ -92,6 +93,7 @@ import { handleEvents, maintainEvents, clearEventStmts } from "./events.js";
 import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js";
 import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
 import { publicSite, siteGate } from "./site-state.js";
+import { shopState } from "./admin-shop.js";
 import { handleMail } from "./admin-mail.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
 
@@ -260,7 +262,9 @@ export async function handleApi(request, env, url) {
   // Cards in a binder pocket can't leave the account (worker/binder-lock.js): the triggers go in before any write.
   if (method !== "GET" && method !== "HEAD") await ensureBinderLock(env, ensureGradingSchema);
   // The banner, maintenance mode and paused features the owner sets in the admin panel (worker/site-state.js).
-  if (path === "/api/site" && method === "GET") return json(await publicSite(env));
+  // Pull rates and pack sales from the admin panel (worker/admin-shop.js) go on the sets before anything rips or prices.
+  const shop = await shopState(env);
+  if (path === "/api/site" && method === "GET") return json({ ...(await publicSite(env)), odds: shop.odds, sales: shop.sales });
   const ownerAsking = async () => {
     const auth = await requireRealUser(request, env);
     return !auth.response && (await isTestAdmin(env, auth.user));
@@ -287,7 +291,7 @@ export async function handleApi(request, env, url) {
 
   // The owner's admin panel (worker/admin.js): every route answers only the owner, anyone else gets a 404.
   if (path === '/api/admin' || path.startsWith('/api/admin/')) {
-    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards });
+    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards, packCost, sellValue });
   }
   // Promo codes (worker/promos.js): poke-pack.rip/redeem.
   if (path === '/api/redeem') {
@@ -1984,10 +1988,13 @@ async function loadBoxContents(env, request) {
   return boxContentsCache || {};
 }
 
-async function packCost(env, request, set) {
+// A pack's price with any pack sale on (js/catalog.js saleRate); { list: true } is the price before the sale, which the
+// free first rip and the pull rate editor's return preview go by.
+async function packCost(env, request, set, { list = false } = {}) {
+  await shopState(env);
   const pack = (await loadSealed(env, request))?.[set.id]?.boosterPack;
-  if (typeof pack === "number" && pack > 0) return money(pack);
-  return money(set.cost);
+  const base = typeof pack === "number" && pack > 0 ? pack : set.listCost ?? set.cost;
+  return list ? money(base) : salePrice(set.id, "packs", base);
 }
 
 async function findCatalogCard(env, request, cardId) {
