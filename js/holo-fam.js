@@ -68,6 +68,7 @@ export const FAMILIES = [
   ["swsh-fullart", 4],
   ["sv-reverse", 3],
   ["swsh-reverse", 2],
+  ["sm-reverse", 1],
   ["swsh-gold", 2],
   ["sm-fullart", 4],
   ["sm-shiny", 2],
