@@ -306,7 +306,7 @@ const kindsAt = (list) => list;
 
 /**
  * The road: every unlock in level order, for the screen that shows what is
- * ahead. kind is one of coins, frame, banner, title, hourly, slots, gate.
+ * ahead. kind is one of coins, frame, banner, title, hourly, jar, slots, gate.
  * Levels with only the plain coin payout are not listed here; use levelCoins.
  */
 export const MILESTONES = (() => {
@@ -316,7 +316,11 @@ export const MILESTONES = (() => {
     rows.push({ level: frame.level, kind: "frame", id: frame.id, name: `${frame.name} frame`, note: "A frame around your avatar on your profile and in lists." });
   }
   for (let level = 10; level <= LEVEL_CAP; level += 10) {
-    rows.push({ level, kind: "hourly", id: `hourly-${level}`, name: `Hourly claim +${HOURLY_PER_TEN}`, note: `Your hourly claim pays ${HOURLY_PER_TEN} more coins.` });
+    rows.push({ level, kind: "hourly", id: `hourly-${level}`, name: `Hourly coins +${HOURLY_PER_TEN}`, note: `${HOURLY_PER_TEN} more coins land in your coin jar every hour.` });
+  }
+  // The coin jar holds 3 more hours every 25 levels (js/bank.js jarHours; numbers kept here to avoid an import cycle).
+  for (let level = 25; level <= LEVEL_CAP; level += 25) {
+    rows.push({ level, kind: "jar", id: `jar-${level}`, name: "Coin jar +3 hours", note: `Your coin jar holds ${24 + 3 * (level / 25)} hours of coins.` });
   }
   for (const [id, level] of Object.entries(BANNER_MOTION_LEVELS)) {
     rows.push({ level, kind: "banner", id, name: `${BANNER_MOTION_NAMES[id]} banner`, note: "A new banner motion for your profile." });

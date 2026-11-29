@@ -104,6 +104,8 @@ import { bannerBlockHtml } from "./mastery-banner.js";
 import { masteryShelfProfileHtml } from "./mastery-shelf.js";
 import * as questArea from "./quest-area.js?v=12";
 import * as levelUi from "./level-ui.js";
+import { jarState } from "./bank.js?v=1";
+import { jarHtml } from "./coin-jar.js?v=1";
 import { rollFigures, growBars, flyCoins, markPicks, landPreview } from "./acct-motion.js";
 import { avatarPickerHtml, initAvatarPicker, resetAvatarPicker } from "./avatar-picker.js";
 import { createXpFeed } from "./level-feed.js";
@@ -121,7 +123,6 @@ import {
   saveState,
   setPersistProgress,
   cloneSave,
-  msUntilDaily,
   logWorth,
   BINDER_PAGE,
   binderHeld,
@@ -134,7 +135,6 @@ import {
   addBinderPage,
   reconcileBinder,
   DAILY_BONUS,
-  DAILY_COOLDOWN_MS,
   STARTING_COINS,
   DEFAULT_SETTINGS,
 } from "./state.js";
@@ -241,6 +241,8 @@ function applyCloudSave(save) {
   state.collection = save.collection || {};
   state.reverses = save.reverses || {};
   state.lastDaily = save.lastDaily ?? null;
+  state.jarStreak = Number(save.jarStreak) || 0; // the coin jar's collect streak (js/bank.js)
+  state.jarDay = save.jarDay ?? null;
   state.packsOpened = save.packsOpened || 0;
   state.pulls = save.pulls || 0;
   state.packsSinceHit = save.packsSinceHit || 0;
@@ -271,6 +273,8 @@ function wipeProgressMemory() {
   state.collection = {};
   state.reverses = {};
   state.lastDaily = null;
+  state.jarStreak = 0;
+  state.jarDay = null;
   state.packsOpened = 0;
   state.pulls = 0;
   state.packsSinceHit = 0;
@@ -1131,25 +1135,46 @@ function paintHud(trainer) {
   );
 }
 
+/** The coin jar right now (js/bank.js), from the save and the player's level. */
+function jarNow(now = Date.now()) {
+  const xp = state.xp ? levelUi.xpOf(state) : null;
+  return jarState({
+    lastDaily: state.lastDaily,
+    level: xp?.level || 1,
+    prestige: xp?.prestige || 0,
+    peak: xp?.peak || 0,
+    streak: state.jarStreak,
+    streakDay: state.jarDay,
+    now,
+  });
+}
+
+/** Redraw only the jar on Home (it ticks with the hours; the rest of Home stays put). */
+function paintJar() {
+  const slot = els.homeBody?.querySelector(".home-jar-slot");
+  if (slot && activeTrainer()) slot.innerHTML = jarHtml(jarNow(), { waitLabel });
+}
+
 function renderHeader() {
   syncTerms();
   const trainer = activeTrainer();
   if (!trainer) {
     els.coinCount.textContent = "0";
     els.dailyBtn.disabled = false;
-    els.dailyBtn.innerHTML = claimTile("Claim", String(DAILY_BONUS));
-    els.dailyBtn.setAttribute("aria-label", `Claim ${DAILY_BONUS} daily coins`);
+    els.dailyBtn.classList.remove("is-full");
+    els.dailyBtn.innerHTML = claimTile("Collect", String(DAILY_BONUS));
+    els.dailyBtn.setAttribute("aria-label", `Collect ${DAILY_BONUS} coins`);
   } else {
-    const wait = msUntilDaily(state);
-    // Levels and prestige stars raise the hourly claim (js/levels.js hourlyBonus); a guest save has none.
-    const hourly = state.xp ? levelUi.xpOf(state).hourly : DAILY_BONUS;
+    // The coin jar (js/bank.js): coins pile up every hour until collected.
+    const jar = jarNow();
     els.coinCount.textContent = coin(state.coins);
-    els.dailyBtn.disabled = wait > 0;
-    els.dailyBtn.innerHTML = wait > 0
-      ? claimTile("Ready in", waitLabel(wait), wait / DAILY_COOLDOWN_MS)
-      : claimTile("Claim", String(hourly));
-    // The name keeps the visible words ("Claim 100", "Ready in 2h 14m") for voice control.
-    els.dailyBtn.setAttribute("aria-label", wait > 0 ? `Daily coins ready in ${waitLabel(wait)}` : `Claim ${hourly} daily coins`);
+    els.dailyBtn.disabled = !jar.hours;
+    els.dailyBtn.classList.toggle("is-full", jar.full);
+    els.dailyBtn.innerHTML = jar.hours
+      ? claimTile(jar.full ? "Jar full" : "Collect", num(jar.total), 1 - jar.hours / jar.capHours)
+      : claimTile("Next in", waitLabel(jar.msToNext), 1);
+    // The name keeps the visible words ("Collect 1,200", "Next in 14m") for voice control.
+    els.dailyBtn.setAttribute("aria-label", jar.hours ? `Collect ${num(jar.total)} coins from your jar` : `Next coins land in ${waitLabel(jar.msToNext)}`);
   }
   // A long purse ("49,947.74") leaves no room for the word beside Lite on a phone.
   els.coinCount.closest(".site-header")?.classList.toggle("long-purse", els.coinCount.textContent.length > 7);
@@ -4281,7 +4306,7 @@ function renderHome() {
   // Kept short on purpose (Noah, 2026-11-23: too much going on for new players):
   // the set on show and its chase cards, then the player's binder. Odds live on
   // the set page, older sets in All sets, pulls on the account page, chat on Social.
-  els.homeBody.innerHTML = trainer ? `<div class="home-grid">${binder}</div>` : "";
+  els.homeBody.innerHTML = trainer ? `<div class="home-grid"><div class="home-jar-slot">${jarHtml(jarNow(), { waitLabel })}</div>${binder}</div>` : "";
   liveRips.render();
   thisWeek.render();
 }
@@ -4542,8 +4567,9 @@ function welcomeHtml(trainer) {
   const cost = Number(liveSet?.cost) || 0;
   const free = freeRipHere();
   const canRip = !liveSet?.promoSet && cost > 0 && (free || state.coins >= cost);
-  const claimReady = msUntilDaily(state) <= 0;
-  const hourly = state.xp ? levelUi.xpOf(state).hourly : DAILY_BONUS;
+  const jar = jarNow();
+  const claimReady = jar.hours > 0;
+  const hourly = jar.rate;
   // The pack ripped before signing up is on the account now.
   const kept = welcomeKept;
   const packLine = kept
@@ -4565,12 +4591,12 @@ function welcomeHtml(trainer) {
           canRip
             ? `<button class="solid rt-go welcome-rip" type="button" data-welcome-rip>${kept ? "Rip another" : free ? "Rip it free" : "Rip your first pack"}</button>`
             : claimReady
-              ? `<button class="solid rt-go" type="button" data-welcome-claim>Claim ${num(hourly)} coins</button>`
+              ? `<button class="solid rt-go" type="button" data-welcome-claim>Collect ${num(jar.total)} coins</button>`
               : `<button class="solid rt-go" type="button" data-goto="shop">See the packs</button>`
         }
         <dl class="welcome-facts">
           ${kept ? `<div class="rt-row"><dt class="rt-row-lab">Your cards</dt><dd class="rt-row-name"><button class="text-btn" type="button" data-goto="collection">See them in your collection</button></dd></div>` : ""}
-          <div class="rt-row"><dt class="rt-row-lab">Claim</dt><dd class="rt-row-name">${num(hourly)} coins every hour, from the top of the screen</dd></div>
+          <div class="rt-row"><dt class="rt-row-lab">Coin jar</dt><dd class="rt-row-name">${num(hourly)} coins land in your jar every hour and wait there, up to ${num(jar.capHours)} hours of them. Collect from the top of the screen.</dd></div>
           <div class="rt-row"><dt class="rt-row-lab">Your link</dt><dd class="rt-row-name">poke-pack.rip/u/${esc(trainer.handle)}</dd></div>
           <div class="rt-row"><dt class="rt-row-lab">Password</dt><dd class="rt-row-name"><button class="text-btn" type="button" data-welcome-recovery>Make a recovery code</button> in Account, Security, in case you forget it. You can turn on two-step sign-in there too.</dd></div>
         </dl>
@@ -4706,7 +4732,7 @@ function renderAuth() {
             ? "Sign in with your handle to pick up your cards, coins and binder."
             : kept
               ? `Make a trainer and the ${num(kept.cards.length)} cards${keptSet ? ` from ${esc(keptSet.name)}` : ""} go in your collection, with ${coin(STARTING_COINS)} coins to rip more. No email needed.`
-              : `Your first pack is free, then you've got ${coin(STARTING_COINS)} coins and ${DAILY_BONUS} more every hour. No email needed.`
+              : `Your first pack is free, then you've got ${coin(STARTING_COINS)} coins and ${DAILY_BONUS} more pile up every hour. No email needed.`
         }</p>
       </div>
       <div class="auth-card rt-box">
@@ -8841,7 +8867,7 @@ async function prestigeNow(button) {
   if (prestiging) return;
   const xp = levelUi.xpOf(state);
   if (!xp.canPrestige) return;
-  if (!confirm(`Prestige to star ${xp.prestige + 1}? You go back to level 1 and climb again. Your hourly claim goes up for good, and every frame, title and profile slot you've opened stays yours.`)) return;
+  if (!confirm(`Prestige to star ${xp.prestige + 1}? You go back to level 1 and climb again. Your hourly coins go up for good, and every frame, title and profile slot you've opened stays yours.`)) return;
   prestiging = true;
   button?.setAttribute("aria-disabled", "true");
   const focused = focusKey();
@@ -10327,11 +10353,25 @@ els.authBody?.addEventListener("submit", async (e) => {
   }
 });
 
+/** What a collect paid, in one line: the hours, then the streak and the welcome-back gift when there are any. */
+function jarToast(data) {
+  const parts = [`+${coin(data.amount)} coins`];
+  if (data.hours) parts[0] += ` (${num(data.hours)} ${data.hours === 1 ? "hour" : "hours"})`;
+  if (data.streakCoins) parts.push(`${coin(data.streakCoins)} of it for a ${num(data.streak)}-day streak`);
+  if (data.welcome) parts.push(`${coin(data.welcome)} welcome-back gift`);
+  return parts.join(", ") + ".";
+}
+
+// The jar on Home collects the same way the top-bar button does.
+els.homeBody?.addEventListener("click", (e) => {
+  if (e.target.closest("[data-jar-collect]")) els.dailyBtn.click();
+});
+
 els.dailyBtn.addEventListener("click", async () => {
   if (!activeTrainer()) {
     // Already on the sign-in or sign-up form: leave what is typed there alone.
     if (view === "auth" && els.authBody.querySelector("form")) {
-      toast("Sign in or create an account to claim coins.");
+      toast("Sign in or create an account to collect coins.");
       return;
     }
     openAuth("signin");
@@ -10360,7 +10400,7 @@ els.dailyBtn.addEventListener("click", async () => {
       if (form) syncSignupSteps(form);
       if (focused?.[0]) els.authBody.querySelector(`#${focused[0]} [name="${focused[1]}"]`)?.focus({ preventScroll: true });
     }
-    toast(`Hourly stack: +${coin(data.amount)} coins`);
+    toast(jarToast(data));
   } catch (err) {
     toast(err.message || "Wait a second, then claim again.");
     renderHeader();
@@ -12108,12 +12148,16 @@ initSocial({
 let dailyTimer = 0;
 function scheduleDailyTick() {
   clearTimeout(dailyTimer);
-  const wait = msUntilDaily(state);
-  if (wait <= 0) return;
-  // Tick every second in the last minute, otherwise on the next whole minute.
-  const next = wait <= 60_000 ? Math.min(wait, 1000) : Math.min(wait - 60_000, 60_000);
+  if (!activeTrainer()) return;
+  const jar = jarNow();
+  const wait = jar.msToNext;
+  if (wait <= 0) return; // a full jar doesn't change until it is collected
+  // An empty jar counts down ("Next in 14m"): every second in the last minute, else
+  // on the next whole minute. A jar with coins in it only changes when the next hour lands.
+  const next = jar.hours ? wait + 250 : wait <= 60_000 ? Math.min(wait, 1000) : Math.min(wait - 60_000, 60_000);
   dailyTimer = setTimeout(() => {
     renderHeader();
+    if (view === "home") paintJar();
     scheduleDailyTick();
   }, Math.max(next, 250));
 }
@@ -12143,6 +12187,7 @@ window.addEventListener("pp:signed-out", async () => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     renderHeader();
+    if (view === "home") paintJar();
     scheduleDailyTick();
     checkForNewDeploy();
   } else {

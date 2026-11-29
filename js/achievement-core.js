@@ -110,12 +110,12 @@ export const WEALTH = [
   ach("wealth", 4, "coins-100k", "Six figures", "Hold 100,000 coins at once.", 100000, (c) => c.coins, 4000, { title: "Six Figures" }),
   ach("wealth", 4, "coins-250k", "Dragon hoard", "Hold 250,000 coins at once.", 250000, (c) => c.coins, 5000),
 
-  ach("wealth", 1, "bonus-5", "Regular", "Claim the hourly stack 5 times.", 5, (c) => c.stat("bonus"), 50),
-  ach("wealth", 1, "bonus-25", "Clockwork", "Claim the hourly stack 25 times.", 25, (c) => c.stat("bonus"), 150),
-  ach("wealth", 2, "bonus-100", "Shift worker", "Claim the hourly stack 100 times.", 100, (c) => c.stat("bonus"), 400),
-  ach("wealth", 3, "bonus-250", "Company person", "Claim the hourly stack 250 times.", 250, (c) => c.stat("bonus"), 900),
-  ach("wealth", 3, "bonus-500", "Lifer", "Claim the hourly stack 500 times.", 500, (c) => c.stat("bonus"), 1500),
-  ach("wealth", 4, "bonus-1000", "Never miss", "Claim the hourly stack 1,000 times.", 1000, (c) => c.stat("bonus"), 2500, { title: "Never Miss" }),
+  ach("wealth", 1, "bonus-5", "Regular", "Collect your coin jar 5 times.", 5, (c) => c.stat("bonus"), 50),
+  ach("wealth", 1, "bonus-25", "Clockwork", "Collect your coin jar 25 times.", 25, (c) => c.stat("bonus"), 150),
+  ach("wealth", 2, "bonus-100", "Shift worker", "Collect your coin jar 100 times.", 100, (c) => c.stat("bonus"), 400),
+  ach("wealth", 3, "bonus-250", "Company person", "Collect your coin jar 250 times.", 250, (c) => c.stat("bonus"), 900),
+  ach("wealth", 3, "bonus-500", "Lifer", "Collect your coin jar 500 times.", 500, (c) => c.stat("bonus"), 1500),
+  ach("wealth", 4, "bonus-1000", "Never miss", "Collect your coin jar 1,000 times.", 1000, (c) => c.stat("bonus"), 2500, { title: "Never Miss" }),
 ];
 
 export const TRAINER = [
