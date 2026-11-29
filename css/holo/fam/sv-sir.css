@@ -237,3 +237,97 @@ body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-
 body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:is(.lit, .settling) .foil {
   opacity: calc((0.6 + var(--card-opacity) * 0.4) * var(--foil-strength, 1));
 }
+
+/* ---- The engraving (2026-11-29) -------------------------------------------------------------------------------------
+   Noah, 2026-11-28: "the sparkles or dots on the holo take away from the texture as i dont see the texture too much";
+   earlier "a lot of cards lost their etched art"; and when a quieter pass shipped, "where is the holo". The family
+   drew the engraving only through Live's 400 px etch maps, whose 3.6 px fingerprint lines resample into grey
+   blotches, so nothing lit through them read as lines and the glitter was all that showed. --svsir-ridge
+   (js/fam/sv-sir.js) is each card's ridge map drawn from Live's native 733 px etch (scripts/fam/sv-sir/
+   make_sir_ridges.py): the engraved lines only, Live's solid shapes (faces, hands, lettering) and the black ink cut.
+   This only adds to the look above (the me-sir route, #545): every layer, colour and strength above is kept. */
+
+/* At rest the glare (hidden on a resting card everywhere else) is the engraving catching the room light: a soft white
+   overlaid through the ridge map, edge to edge, Pokémon included. Overlay scales with the ink under it, so black ink
+   stays black; the solid shapes are not in the map, so no face is bleached. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .glare {
+  display: block;
+  background-color: transparent;
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.75) 55%, rgba(255, 255, 255, 0.6) 100%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  mix-blend-mode: overlay;
+  filter: none;
+  /* art x ridges x (1 - the frame layer's mask, the map to the sixth): where the multiplied silver grey of .cure
+     sits, the lines take a fainter light (::before), or they lift the resting grey back toward the plain print */
+  -webkit-mask-image: var(--art), var(--svsir-ridge, var(--etch-map)), var(--svsir-mask), var(--svsir-mask),
+    var(--svsir-mask), var(--svsir-mask), var(--svsir-mask), var(--svsir-mask);
+  -webkit-mask-composite: source-in, source-out, source-in, source-in, source-in, source-in, source-in, source-over;
+  mask-image: var(--art), var(--svsir-ridge, var(--etch-map)), var(--svsir-mask), var(--svsir-mask),
+    var(--svsir-mask), var(--svsir-mask), var(--svsir-mask), var(--svsir-mask);
+  mask-composite: intersect, subtract, intersect, intersect, intersect, intersect, intersect, add;
+  mask-mode: alpha;
+  -webkit-mask-size: contain, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  mask-size: contain, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  opacity: calc(var(--svsir-rest-etch, 0.55) * var(--foil-strength, 1));
+}
+/* The lines over the silver frame layer: the same light, fainter. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .glare::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  background-color: transparent;
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.75) 55%, rgba(255, 255, 255, 0.6) 100%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: overlay;
+  filter: none;
+  -webkit-mask-image: var(--svsir-ridge, var(--etch-map)), var(--svsir-mask), var(--svsir-mask),
+    var(--svsir-mask), var(--svsir-mask), var(--svsir-mask), var(--svsir-mask);
+  -webkit-mask-composite: source-in, source-in, source-in, source-in, source-in, source-in, source-over;
+  mask-image: var(--svsir-ridge, var(--etch-map)), var(--svsir-mask), var(--svsir-mask),
+    var(--svsir-mask), var(--svsir-mask), var(--svsir-mask), var(--svsir-mask);
+  mask-composite: intersect, intersect, intersect, intersect, intersect, intersect, add;
+  mask-mode: alpha;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  opacity: 0.45;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .glare::after {
+  display: none;
+}
+/* hidden wherever the site hides the foil (shine off, an unowned card in the bulk grid, a failed scan) */
+body.fx-holo.fx-holo.fx-holo.no-shine .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .glare,
+body.fx-holo.fx-holo.fx-holo .bulk-card.missing .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .glare,
+body.fx-holo.fx-holo.fx-holo .tcg.art-missing.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map:not(.lit):not(.settling) .glare {
+  display: none;
+}
+
+/* Under the lamp the engraving leads and the glitter comes second (Noah, 2026-11-28). The dodged etch sheen on .foil::after
+   draws the ridge map (once: squared, dark suits lost lit shine, Giovanni sv10-238) instead of the 400 px etch cubed: the same light, on lines instead of blotches; the
+   shared etch shine (the spectrum on the lines over the foil) and relief (white on the lines over the ink) light the
+   ridge map too, the spectrum stronger. Only on the faces whose ridge map comes from Live's native
+   etch (`svsir-ridge-hd`): a ridge map drawn from a 400 px map (the Japanese prints) is too soft to carry the lit light
+   and dimmed them (shine_gate), so those take the engraving at rest only. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map.has-etch-map.svsir-ridge-hd {
+  --shine-etch: var(--svsir-ridge, var(--etch-map));
+  --shine-line: 0.7;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-sir.fam-sv-sir.fam-sv-sir.foil-sir.has-foil-map.has-etch-map.svsir-ridge-hd:is(.lit, .settling) .foil::after {
+  -webkit-mask-image: var(--svsir-ridge, var(--etch-map));
+  mask-image: var(--svsir-ridge, var(--etch-map));
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+}

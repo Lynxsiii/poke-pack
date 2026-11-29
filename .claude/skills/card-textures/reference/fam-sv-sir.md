@@ -86,3 +86,47 @@ ink, dark grainy frame like Milotic's in daylight) but was too quiet and wrong i
 - The band is a guess at where the flare sits: the photos show one, near the light, but not how it moves.
 - Okidogi 90 and other cards whose painting is mostly the Pokémon show little glitter: Live's map holds the Pokémon
   near 0, as the photos of other SIRs do; no photo of Okidogi itself under a lamp.
+
+## Third pass, 2026-11-29: the engraving from Live's native etch (overnight round, group svfa)
+
+Noah, 2026-11-28: "the sparkles or dots on the holo take away from the texture as i dont see the texture too much"
+(earlier "a lot of cards lost their etched art"; when a quieter pass shipped, "where is the holo").
+
+- **Cause.** Every layer that drew the engraving read the shipped etch maps, which are 400 x 559. Live's fingerprint
+  lines are about 3.6 px apart at Live's own 733 x 1024, so at 400 px they are under 2 px apart and resample into
+  grey blotches: nothing lit through them can read as lines, and the glitter was all a phone showed. Two attempts on
+  2026-11-28 to swap glitter for "the etch" made the cards less holo for that reason. The native maps were never
+  out of reach: `cdn.malie.io/.../png/en/<key>/<key>_en_<nnn>_std.etch.png` answers for every English SV SIR (the
+  numbered sets' key is their own id, `sv3pt5` -> `sv3-5`; `fetch_foil_maps.py` now knows them).
+- **Ridge maps.** `scripts/fam/sv-sir/make_sir_ridges.py` (after `scripts/fam/me-sir/make_sir_ridges.py`) draws each
+  face's `<set>/<n>-ridge-v1.webp`: the native etch minus its own blur, Live's solid shapes (faces, hands, lettering)
+  and their rims cut, the scan's black ink cut, gain set so the field averages 0.28. 171 English faces from the native
+  file (Moltres 229-stamp, on a moved `-a1` map, and the 169 Japanese faces, on their twin's cleaned 400 px map, from
+  the shipped map). WebP alpha_quality 30 (8 levels): ~120 KB a native map, 47 MB for the family.
+- **Recipe, additive (the me-sir route, #545).** Master's look is kept layer for layer, and:
+  - at rest `.glare` (hidden at rest elsewhere) overlays a soft white (0.9 to 0.6) through art x ridge map at 0.55:
+    the fingerprint reads edge to edge, the Pokémon and a trainer's clothes included, black ink stays black. Where
+    `.cure`'s multiplied grey sits (map to the sixth) the lines take 0.45 on `.glare::before` instead: at full they
+    lifted that resting grey back toward the plain print (Chi-Yu ex sv2-259, rest shine -26%);
+  - on the native-etch faces (`svsir-ridge-hd`, from the module: an English print on Live's own etch), under the lamp
+    the shared `.shine` and `.relief` take the ridge map as `--shine-etch`, `--shine-line` 0.7 (was the shared 0.45),
+    and the dodged sheen on `.foil::after` is masked by the ridge map (once; squared, Giovanni sv10-238 lost lit
+    shine) instead of the 400 px etch cubed, under the lamp only (at rest that sheen keeps master's mask).
+  - `svsir-photo` marks the Japanese photo scans (no look of its own yet).
+- **What did not pass.** Veiling the glare's glitter (40%) or the shared flecks (`--shine-glit` 0.5-0.6) cost dark
+  cards 15-25% of their lit shine (Penny 239, Giacomo, Munkidori, N's Zoroark): on a dark SIR the glitter is most of
+  the holo. Lighting the soft 400 px ridges of the Japanese prints lit dimmed them 20-45%, hence rest only for them.
+- **Stamps.** Live's etch runs straight under a stamp, so the ridge map has to cut it or the resting lines are drawn
+  on the logo. `stamp_cuts()` in make_sir_ridges.py (also used by sv-ultra's) finds it as stamp_knockout.py did: the
+  hole in the print's `<n>-stamp.webp` against `<n>.webp`; where the stamp sits on unfoiled art there is no hole
+  (Moltres 229-stamp), so the set's other stamps (208-stamp, 31-stamp) are matched on the scan, two weak matches that
+  agree on the place counting as a find.
+- **Measuring rest.** A resting holo_check render of a set's page is not stable on master: the same master card scored
+  rest shine 1.3 alone and 5.8-6.2 among other sv10 cards (Cynthia's Garchomp sv10-232, Giovanni sv10-238). Check a
+  rest flag by rendering the card alone on both sides before believing it.
+- **Gate.** Sample of 80 (40 SIR, 40 UR), Chromium, vs master: 0 lost; the native-etch SIRs gained lit texture 1.1-1.65x
+  and rest shine 1.2-15x (pale cards most). `speck` rises with the engraving (the lines are fine detail); judge it by eye.
+
+Open: the glitter still leads on dark SIRs under the lamp (Penny 239, Munkidori): the next step is a lit ridge layer
+strong enough on dark ink to let the glitter step back without losing shine. The Japanese prints need their own
+native etch (no Live map exists; the twin's carries English text).

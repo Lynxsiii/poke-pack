@@ -804,6 +804,11 @@ holo change ships:
   rests at the centre, so a lit pool would draw a bright middle). The shared `.shine` / `.relief` also need turning
   down per family (`--shine-glit`, `--relief`) or they re-add the wash. A hard-light field under 30 % grey is a
   multiply by half: it turned Evolutions' light backgrounds dark; keep a metal field within 10 % of mid grey.
+- **A 400 px etch cannot carry fine lines; Live's native one can (2026-11-29).** Every shipped SV etch map is 400 x 559,
+  and Live's fingerprint lines are 3.6 px apart at its native 733 x 1024: resampled, they are grey blotches, so no
+  recipe lit through them reads as engraving (two glitter-for-etch swaps on the SIRs lost shine for that reason).
+  Fetch the native PNGs (`fetch_foil_maps.py` into the lab cache) and draw ridge maps at 733 px. `site_cards.mjs`'s
+  "rest" row was drawn lit until 2026-11-29 (the inspector's card carries `.lit`); a rest-only rule shows only since.
 - **Lighting Live's etch map lights its solid shapes too.** The etch map is fine lines plus solid white areas (faces,
   hands, lettering). A pool through it bleaches a face, so families turned it down until the etch was invisible on a
   phone (me-sir, 2026-11-28). Light a ridge map instead (etch minus its own blur, solid shapes and black ink cut:
@@ -945,6 +950,7 @@ gold Hyper Rare), [reference/sv-reverse.md](reference/sv-reverse.md) and
 | `scripts/dark_specks.py` | Glitter never darkens: renders a set's picks with and without their foil, counts the dark dots the foil adds per card and pose, boxes them red on `<out>/<set>-<n>-specks.png`, exits 1 over budget; the sweep runs it |
 | `scripts/make_sir_etch.py` | Draws the fallback engraving tile `assets/foil/sir-etch.webp` (diagonal hatch, seamless), for a print nobody has drawn yet |
 | `scripts/make_etch_hd.py` | Ships TCG Live's etch at its native 733 px as `<n>-etch-hd.webp` (`etchHd`), for a recipe that draws the rings as an image (Shining Fates' `sf-shiny`); never overwrites, `--suffix` for a redraw |
+| `scripts/fam/sv-sir/make_sir_ridges.py`, `scripts/fam/sv-ultra/make_ur_ridges.py` | Per-card ridge maps (`<n>-ridge-v1.webp`) from TCG Live's native 733 px etch in the lab cache (`fetch_foil_maps.py` fills it; the numbered SV sets use their own id as key): the engraved lines only, solid shapes and black ink cut; the SV SIR and full-art Ultra Rare families light the engraving through them (2026-11-29) |
 | `scripts/native_era_etch.py` | Ships TCG Live's etch for a Sword and Shield era set at its native size (`<n>-etch-v4.webp`, sigma 0.6, no grain); never soften a Live etch |
 | `scripts/soften_era_etch.py` | The older blurred and grained era etch (`-etch-v3`), kept for a card with no cached Live etch |
 | `scripts/etch_zones.py` | Scores the painted zone and the foil zone of each engraved family's most ink-heavy faces apart, in WebKit at phone size: fails an engraving that does not read over the painting or a foil that repaints it (`--family`, `--cards`, `--css` to try a change); exceptions with their reason in `etch_zones_allow.json` |

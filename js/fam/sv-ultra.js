@@ -30,7 +30,26 @@ export function claims(card, base) {
   return Boolean(card.foilMap) || / has-foil-map /.test(` ${base?.classes || ""} `);
 }
 
+const DIR = "assets/foil/fam/sv-ultra";
+
 export function famExtras(card, url, base) {
   if (!claims(card, base)) return null;
-  return { classes: "fam-sv-ultra", style: "", cure: false };
+  // The engraved lines only (scripts/fam/sv-ultra/make_ur_ridges.py, from Live's native 733 px etch for the English
+  // prints, Live's solid shapes and the black ink cut): the sheet lights the engraving through it instead of the etch
+  // map, whose solid white over a trainer's face and clothes was a milky wash (2026-11-29).
+  const id = String(card.id);
+  const cut = id.indexOf("-");
+  const base_ = `${DIR}/${id.slice(0, cut)}/${id.slice(cut + 1)}`;
+  // A Japanese print lights its etch whole (its ridges are too soft to light), less Live's solid shapes: `--svu-flat`
+  // (make_ur_ridges.py --flat), so a Supporter's face no longer takes the milky wash under the lamp.
+  const style = card.etchMap
+    ? [`--svu-ridge:url('${url(`${base_}-ridge-v1.webp`)}')`, /^j/.test(id) && `--svu-flat:url('${url(`${base_}-flat-v1.webp`)}')`].filter(Boolean).join(";")
+    : "";
+  // A Japanese scan (`j` id) is a photo of the foil print, its sparkle already in the picture (SKILL.md pitfall "A
+  // photographed scan already carries its foil"): `svu-photo` turns the added glitter down (the "grey grain").
+  // Lit through the ridges only where the ridge map was drawn from Live's native etch (an English print on Live's own
+  // map); a Japanese print's map is the twin's 400 px one, whose soft ridges would dim the lit lines: rest only.
+  const hd = !/^j/.test(id) && /\/[^/]+-etch(-live)?\.webp$/.test(String(card.etchMap || "")) && !card.etchDrawn;
+  const classes = ["fam-sv-ultra", /^j/.test(id) && "svu-photo", style && hd && "svu-ridge-hd"].filter(Boolean).join(" ");
+  return { classes, style, cure: false };
 }
