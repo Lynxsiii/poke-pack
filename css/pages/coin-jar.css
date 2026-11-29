@@ -1,0 +1,117 @@
+/* The coin jar on Home (js/coin-jar.js, rules in js/bank.js). One box, cut the
+   way a casino tile is: the object in its own well (the dotted ground with the
+   slab leaning behind it), the figures beside it as plain rows, the key along
+   the foot. The jar is the meter: js/coin-jar.js draws one coin per share of
+   the cap, so there is no bar here. Colours are tokens; only the coins keep
+   their own gold, as the house coin does everywhere. */
+
+#view-home .home-jar {
+  display: grid; grid-template-columns: 136px minmax(0, 1fr);
+  padding: 0; overflow: hidden;
+}
+
+/* ---- The well and the jar --------------------------------------------------- */
+.cj-well {
+  position: relative; isolation: isolate; display: grid; place-items: center;
+  min-height: 190px; padding: 16px 8px 10px; overflow: hidden;
+  border-right: var(--line-w) solid var(--k);
+  background-color: var(--box-2); background-image: var(--dots); background-size: 14px 14px;
+}
+.cj-well::before, .cj-well::after {
+  content: ""; position: absolute; z-index: -1; top: -10px; bottom: -10px; left: 50%; width: 62%;
+  background: var(--slab); transform: translateX(-50%) skewX(var(--skew));
+}
+.cj-well::after { left: 96%; width: 6%; }
+.cj-jar { display: block; width: 100%; max-width: 132px; height: auto; overflow: visible; }
+.cj-ground { fill: var(--k0); opacity: 0.32; }
+.cj-back { fill: rgb(var(--box-rgb) / 0.5); }
+.cj-glass { fill: none; stroke: var(--k); stroke-width: 3; stroke-linejoin: round; }
+.cj-lip { fill: var(--box); stroke: var(--k); stroke-width: 3; }
+.cj-shine { fill: none; stroke: var(--w0); stroke-width: 4; stroke-linecap: round; opacity: 0.55; }
+.cj-shine-2 { stroke-width: 3; opacity: 0.35; }
+/* An empty jar is the jar, empty: a little duller, nothing else. */
+.home-jar.is-empty .cj-back { fill: rgb(var(--box-rgb) / 0.34); }
+
+/* ---- The figures ------------------------------------------------------------ */
+.cj-copy { min-width: 0; padding: 14px 16px 12px; }
+.cj-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+#view-home .cj-head h2 { margin: 0; font: 800 24px/1 var(--font-xc); font-style: italic; letter-spacing: -0.015em; }
+.cj-head .rt-tag { flex: none; }
+.cj-total {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 0;
+  font: 700 38px/1 var(--font-h); font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+}
+.cj-total .coin-i { flex: none; width: 30px; height: 30px; margin: 0; }
+.home-jar.is-empty .cj-total { color: var(--k-3); }
+.cj-rows { margin: 10px 0 0; }
+.cj-rows > div {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 5px 0; border-top: 2px solid var(--rule);
+}
+.cj-rows dt { flex: none; color: var(--k-2); font: 700 13px/1.3 var(--font); }
+.cj-rows dd { margin: 0; min-width: 0; text-align: right; font: 600 14.5px/1.3 var(--font-h); font-variant-numeric: tabular-nums; }
+.cj-rows .cj-gift dd { color: var(--ok, var(--hp)); font-weight: 700; }
+.cj-note { margin: 0; padding-top: 7px; border-top: 2px solid var(--rule); color: var(--k-2); font: 500 13px/1.4 var(--font); }
+.home-jar.is-full .cj-note { color: var(--k); font-weight: 700; }
+
+/* ---- The key ----------------------------------------------------------------- */
+.cj-foot { grid-column: 1 / -1; padding: 14px 20px 16px; border-top: var(--line-w) solid var(--k); }
+.cj-foot .jar-go { width: 100%; min-height: 50px; font-variant-numeric: tabular-nums; }
+.cj-foot .jar-go .coin-i { width: 21px; height: 21px; margin: 0 -2px 0 2px; vertical-align: 0; }
+.cj-foot .jar-go:disabled { font-family: var(--font-h); font-style: normal; font-weight: 700; font-size: 16px; }
+.cj-foot .jar-go:focus-visible { outline: 3px solid var(--cy-2); outline-offset: 4px; }
+
+/* ---- Narrow phones ---------------------------------------------------------- */
+@media (max-width: 380px) {
+  #view-home .home-jar { grid-template-columns: 122px minmax(0, 1fr); }
+  .cj-copy { padding: 12px 13px 10px; }
+  .cj-total { font-size: 34px; }
+  .cj-total .coin-i { width: 27px; height: 27px; }
+  .cj-rows dt { font-size: 12.5px; }
+  .cj-rows dd { font-size: 14px; }
+}
+
+/* ---- A computer: the jar and the binder side by side ------------------------- */
+@media (min-width: 961px) {
+  .home-grid:has(> .home-jar-slot) { grid-template-columns: repeat(2, minmax(0, 520px)); align-items: start; gap: 20px; }
+  #view-home .home-jar { grid-template-columns: 168px minmax(0, 1fr); }
+  .cj-well { min-height: 226px; padding: 18px 14px 14px; }
+  .cj-jar { max-width: 150px; }
+  .cj-copy { padding: 18px 22px 14px; }
+  .cj-total { font-size: 44px; }
+  .cj-total .coin-i { width: 34px; height: 34px; }
+  .cj-rows > div { padding: 6px 0; }
+  .cj-foot { padding: 16px 24px 18px; }
+}
+@media (min-width: 600px) and (max-width: 960px) {
+  #view-home .home-jar { grid-template-columns: 168px minmax(0, 1fr); }
+  .cj-jar { max-width: 150px; }
+  .cj-copy { padding: 18px 22px 14px; }
+}
+
+/* ---- The two moments (js/coin-jar.js) ----------------------------------------
+   New coins drop in through the mouth; on a collect the coins the jar held
+   leave the same way. Transform and opacity only. A coin that is leaving rests
+   at opacity 0, so with motion off it is simply gone. */
+.cj-in { animation: cj-drop 0.52s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; }
+@keyframes cj-drop {
+  0% { transform: translate(var(--dx), var(--dy)); }
+  72% { transform: none; }
+  86% { transform: translateY(-3px); }
+  100% { transform: none; }
+}
+.cj-out { opacity: 0; animation: cj-leave 0.56s cubic-bezier(0.45, 0, 0.8, 0.5) backwards; }
+@keyframes cj-leave {
+  0% { opacity: 1; transform: none; }
+  45% { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+  99% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--up)); }
+}
+/* The figure settles onto its new amount. */
+.home-jar.is-collected .cj-total { animation: cj-settle 0.3s var(--ease-out) backwards; }
+@keyframes cj-settle { from { opacity: 0; transform: translateY(8px); } }
+
+body.no-motion .cj-in, body.no-motion .cj-out, body.no-motion .home-jar .cj-total { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cj-in, .cj-out, .home-jar .cj-total { animation: none !important; }
+}

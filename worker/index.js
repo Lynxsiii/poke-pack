@@ -78,7 +78,7 @@ import { ensureWishlistSchema, handleWishlist, wishlistFor } from "./wishlist.js
 import { claimFirstRip, firstRipOpen, handleFirstRip } from "./first-rip.js";
 import { DISCORD_URL, ensureFeedSchema, flushFeed, postNewPatchNotes, pullFeedStmts, sharesFeed } from "./discord.js";
 import { claimLevels, clearXpStmts, ensureXpSchema, loadXpCounters, prestigeUp, readXpRow, syncXp } from "./xp.js";
-import { hourlyBonus } from "../js/levels.js";
+import { dayOf, jarState } from "../js/bank.js";
 import {
   achievementById,
   achievementContext,
@@ -95,7 +95,6 @@ const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 const COOKIE = "pp_sid";
 const STARTING_COINS = 25;
 const DAILY_BONUS = 100;
-const DAILY_COOLDOWN_MS = 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 const CLAIM_ATTEMPTS = 4;
 // Quest events only feed the current month; claims also feed the streak.
@@ -1098,26 +1097,69 @@ async function openPacks(env, userId, live, packs, cost, promos = [], boxCards =
   return { save, packs: opened, promos: promoCards, boxCards: boxOut };
 }
 
+let jarColumnsReady = false;
+
+/** `profiles.bank_streak` / `bank_day` (the collect streak) arrived with the coin jar: added on demand, like `claimed`. Mirrors migration 0049. */
+async function ensureJarSchema(env) {
+  if (jarColumnsReady) return true;
+  try {
+    const info = await env.DB.prepare("PRAGMA table_info(profiles)").all();
+    const have = new Set((info.results || []).map((row) => row.name));
+    if (!have.has("bank_streak")) await env.DB.exec("ALTER TABLE profiles ADD COLUMN bank_streak INTEGER NOT NULL DEFAULT 0;");
+    if (!have.has("bank_day")) await env.DB.exec("ALTER TABLE profiles ADD COLUMN bank_day INTEGER;");
+    jarColumnsReady = true;
+  } catch (err) {
+    if (String(err?.message || err).toLowerCase().includes("duplicate")) {
+      jarColumnsReady = true;
+      return true;
+    }
+    console.error("ensureJarSchema", err);
+  }
+  return jarColumnsReady;
+}
+
+/**
+ * Collect the coin jar (js/bank.js): every whole hour since the jar started
+ * filling, up to its cap, plus the streak bonus and a welcome-back gift. The
+ * write is conditional on the clock it was worked out from, so two collects
+ * at once pay once. Kept at /api/daily so open tabs on the old page still work.
+ */
 async function daily(request, env) {
   const auth = await requireUser(request, env);
   if (auth.response) return auth.response;
-  const now = Date.now();
-  const cutoff = now - DAILY_COOLDOWN_MS;
-  // Levels and prestige stars raise the claim (js/levels.js hourlyBonus); the stored mark is one row read.
-  const { level, prestige } = await standingOf(env, auth.user.id);
-  const amount = hourlyBonus(level, prestige) || DAILY_BONUS;
-  const updated = await env.DB.prepare(
-    `UPDATE profiles SET coins = coins + ?1, granted = granted + ?1, last_daily = ?2
-     WHERE user_id = ?3 AND (last_daily IS NULL OR last_daily <= ?4)`
-  )
-    .bind(amount, now, auth.user.id, cutoff)
-    .run();
-  if (!updated.meta?.changes) {
-    return json({ error: "Hourly bonus is not ready yet." }, 400);
+  const userId = auth.user.id;
+  if (!(await ensureJarSchema(env))) return json({ error: "The coin jar is busy. Try again in a moment." }, 503);
+  // Levels and prestige stars raise the rate and the cap (js/levels.js hourlyBonus, js/bank.js jarHours).
+  const { level, prestige, peak } = await standingOf(env, userId);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = await env.DB.prepare("SELECT last_daily, bank_streak, bank_day FROM profiles WHERE user_id = ?").bind(userId).first();
+    if (!row) return json({ error: "Missing profile." }, 500);
+    const now = Date.now();
+    const jar = jarState({ lastDaily: row.last_daily, level, prestige, peak, streak: row.bank_streak, streakDay: row.bank_day, now });
+    if (!jar.hours || !jar.total) {
+      return json({ error: `Nothing in the jar yet. The next ${jar.rate} coins land in ${Math.max(1, Math.ceil(jar.msToNext / 60000))}m.` }, 400);
+    }
+    const updated = await env.DB.prepare(
+      `UPDATE profiles SET coins = coins + ?1, granted = granted + ?1, last_daily = ?2, bank_streak = ?3, bank_day = ?4
+       WHERE user_id = ?5 AND last_daily IS ?6`
+    )
+      .bind(jar.total, jar.newStart, jar.streak, dayOf(now), userId, row.last_daily ?? null)
+      .run();
+    if (!updated.meta?.changes) continue;
+    await recordActivity(env, userId, { event: "bonus", counter: "bonus", at: now });
+    const save = await loadSave(env, userId);
+    return json({
+      save,
+      amount: jar.total,
+      hours: jar.hours,
+      base: jar.base,
+      streak: jar.streak,
+      streakCoins: jar.streakCoins,
+      welcome: jar.welcome,
+      full: jar.full,
+    });
   }
-  await recordActivity(env, auth.user.id, { event: "bonus", counter: "bonus", at: now });
-  const save = await loadSave(env, auth.user.id);
-  return json({ save, amount });
+  return json({ error: "The jar was just collected. Try again." }, 409);
 }
 
 /**
@@ -1723,6 +1765,8 @@ async function loadSave(env, userId) {
     collection,
     reverses,
     lastDaily: profile.last_daily,
+    jarStreak: Number(profile.bank_streak) || 0,
+    jarDay: profile.bank_day ?? null,
     packsOpened: profile.packs_opened || 0,
     pulls: profile.pulls || 0,
     packsSinceHit: profile.packs_since_hit || 0,

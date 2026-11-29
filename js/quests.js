@@ -21,7 +21,7 @@ const monthly = (id, kind, goal, coins, name, note) => ({ id, period: "monthly",
 
 /** Always on, first in the daily list. */
 export const FIXED_DAILY = [
-  daily("daily-bonus", "bonus", 1, 25, "Clock in", "Claim an hourly bonus."),
+  daily("daily-bonus", "bonus", 1, 25, "Clock in", "Collect your coin jar."),
 ];
 
 export const DAILY_POOL = [
@@ -42,7 +42,7 @@ export const DAILY_POOL = [
 ];
 
 export const WEEKLY_POOL = [
-  weekly("weekly-bonus", "bonus", 5, 100, "Regular collector", "Claim five hourly bonuses."),
+  weekly("weekly-bonus", "bonus", 5, 100, "Regular collector", "Collect your coin jar five times."),
   weekly("weekly-packs", "packs", 25, 100, "Weekend box", "Open 25 booster packs."),
   weekly("weekly-packs-sixty", "packs", 60, 200, "Pack a day and then some", "Open 60 booster packs."),
   weekly("weekly-spares", "sold", 20, 100, "Tidy collection", "Sell 20 duplicate copies."),
@@ -57,7 +57,7 @@ export const WEEKLY_POOL = [
 export const MONTHLY_QUESTS = [
   monthly("monthly-packs", "packs", 150, 500, "Month of rips", "Open 150 booster packs."),
   monthly("monthly-hits", "hits", 40, 400, "Hit season", "Pull 40 hits from packs."),
-  monthly("monthly-bonus", "bonus", 60, 300, "Never missed an hour", "Claim 60 hourly bonuses."),
+  monthly("monthly-bonus", "bonus", 60, 300, "Never missed an hour", "Collect your coin jar 60 times."),
 ];
 
 /** How many rotating quests a day and a week get on top of the fixed ones. */
