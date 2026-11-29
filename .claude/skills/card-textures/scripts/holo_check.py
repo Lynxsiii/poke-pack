@@ -149,6 +149,10 @@ def select(faces, args):
     for f in faces:
         if args.skip_reverse and f["reverse"]:
             continue
+        if args.only_reverse and not f["reverse"]:
+            continue
+        if args.rarity and f["rarity"] not in args.rarity.split(","):
+            continue
         if args.all or (f["set"] in sets) or (f["family"] in fams) or (f["id"] in cards):
             if token(f):
                 out.append(f)
@@ -326,6 +330,7 @@ def main():
     ap.add_argument("--sets"), ap.add_argument("--family"), ap.add_argument("--cards")
     ap.add_argument("--all", action="store_true"), ap.add_argument("--changed", action="store_true")
     ap.add_argument("--skip-reverse", action="store_true")
+    ap.add_argument("--only-reverse", action="store_true"), ap.add_argument("--rarity", help="only these rarities (comma list)")
     # Chromium by default: headless Linux WebKit paints a lit card's blended foil layers only on some frames (the
     # same card, same code, lit in one screenshot and bare in the next, master too; 2026-11-27), so a lit render
     # there cannot be judged. Chromium draws the same frame every run. Safari-only glitches stay the job of the

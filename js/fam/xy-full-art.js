@@ -26,7 +26,13 @@
  *                tint): `cure: true` gives them the `.cure` layer, a vertical rainbow stripe in hard-light that rides
  *                the gold and the white text box like the stripe in the photos of the real cards.
  *   xyf-pale     the full arts whose scan is mostly pale (Wally, Altaria-EX, Shaymin-EX, Dive Ball, ...: the PALE table): the dodge at
- *                half strength so the art is not clipped to white, plus the stripe (xyf-cure).
+ *                half strength so the art is not clipped to white, plus the stripe (xyf-cure) when the print has no etch.
+ *   xyf-gleam    every etched print but the gold Items and Dialga (and the drawn-etch promos XY125 / XY126): lit, the
+ *                columns are an overlay that keeps the ink and the `.cure` layer is a colour-dodge of the lamp on the
+ *                etch only (the ridges catch the light, no wash; reference note, "Lit, the columns overlay").
+ *   xyf-dark     the etched prints whose plain scan is dark (mean L* under 47 inside the border: DARK, generated into
+ *                js/fam/xy-full-art-tone.js by scripts/fam/xy-full-art/make_tone_classes.py): no gleam; lit they keep
+ *                master's colour-dodge recipe, which was right on dark ink (the overlay only made them dimmer).
  *   xyf-silver   Dialga-EX 122/119 (white line art on silver): every rule of the sheet steps aside except its `.cure`
  *                stripe (pastel, multiplied: it cannot wash the line art out); the era's silver recipe
  *                (css/holo/xy-fullart.css, foil multiplied on) draws the rest; the dodge columns washed it to white.
@@ -47,6 +53,7 @@
  *   Pokemon matte) and an etch drawn from each card's scan (Live has none; scripts/fam/xy-full-art/draw_rc_etch.py).
  */
 import { isXy, xyPattern } from "../xy-foil.js?v=5";
+import { DARK } from "./xy-full-art-tone.js?v=1";
 
 const has = (pattern, cls) => ` ${pattern || ""} `.includes(` ${cls} `);
 const DIR = "assets/foil/fam/xy-full-art";
@@ -104,7 +111,10 @@ export function famExtras(card, url, base) {
   }
   if (card.etchMap) {
     classes.push("xyf-etched");
-    style.push(`--xyf-etch:url('${url(`${DIR}/${id}-etch.webp`)}')`);
+    // TCG Live's etch is shipped here at its native size; an etch drawn from the scan (make_card_etch.py: the g1 promos
+    // Mewtwo-EX XY125 and Mew-EX XY126, which sat on the shared hatch tile) is used where the data points
+    const etch = card.etchDrawn ? card.etchMap : `${DIR}/${id}-etch.webp`;
+    style.push(`--xyf-etch:url('${url(etch)}')`);
   } else {
     classes.push("xyf-smooth");
   }
@@ -114,8 +124,18 @@ export function famExtras(card, url, base) {
   // the stripe layer: gold Items (etched, gold ink) and every smooth print (gold Mega secrets, promos)
   const pale = PALE.has(id);
   if (pale) classes.push("xyf-pale");
-  const cure = pale || !card.etchMap || has(xyPattern(card), "xy-item") || has(xyPattern(card), "xy-silver");
-  if (cure) classes.push("xyf-cure");
+  const item = has(xyPattern(card), "xy-item") || has(xyPattern(card), "xy-silver");
+  // the textured prints light their ridges at the lamp with a colour-dodge of their own (`xyf-gleam`, on the `.cure`
+  // layer): the columns over them overlay (they keep the ink), so the gleam is the only light that adds. The gold Items
+  // and Dialga keep their stripe there instead.
+  // the dark faces (DARK, generated from the scans by scripts/fam/xy-full-art/make_tone_classes.py) keep master's lit
+  // dodge recipe instead (`xyf-dark`): it was right on dark ink, the overlay only dimmed them
+  const dark = Boolean(card.etchMap) && !card.etchDrawn && !promo && !item && DARK.has(id);
+  if (dark) classes.push("xyf-dark");
+  const gleam = Boolean(card.etchMap) && !item && (!card.etchDrawn || promo) && !dark;
+  if (gleam) classes.push("xyf-gleam");
+  else if (pale || !card.etchMap || item) classes.push("xyf-cure");
+  const cure = gleam || pale || !card.etchMap || item;
   // a print the data gives no foil map: Live's or the drawn one (shipped here as <id>-map.webp), or the regular print's (borrowed)
   const mapPath = card.foilMap ? null : BORROWED_MAP[id] || (LIVE_PROMO_MAP.has(id) ? `${DIR}/${id}-map.webp` : null);
   if (mapPath) style.push(`--foil-map:url('${url(mapPath)}')`);

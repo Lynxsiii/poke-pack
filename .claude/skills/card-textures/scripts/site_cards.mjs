@@ -120,7 +120,11 @@ try {
       row.innerHTML = `<h2 style="width:100%;margin:0;font-size:11px">pose ${p}</h2>` + faces.map((f) =>
         `<figure style="margin:0;width:${width}px">${f.html}<figcaption style="margin-top:8px">${f.id}<br>${f.line}</figcaption></figure>`).join("");
       document.body.appendChild(row);
-      if (p === "rest") continue;
+      if (p === "rest") {
+        // the inspector's card is lit; a resting card in a pack or binder is not
+        for (const el of row.querySelectorAll(".tcg")) el.classList.remove("lit", "settling");
+        continue;
+      }
       // Same variables as lab.js's pose().
       const [x, y] = p.split(":").map(Number);
       const px = x / 100, py = y / 100, radius = Math.min(1, Math.hypot(px - 0.5, py - 0.5) * 2);

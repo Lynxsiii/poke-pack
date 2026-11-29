@@ -136,7 +136,7 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
 }
 
 /* ---- Textured prints: the foil cut to TCG Live's etch (lines full, between them a floor) ------------------ */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched .foil {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-promo) .foil {
   -webkit-mask-image: var(--art), var(--foil-map), var(--xyf-etch), var(--xyf-floor);
   -webkit-mask-composite: source-in, source-in, source-over, source-over;
   mask-image: var(--art), var(--foil-map), var(--xyf-etch), var(--xyf-floor);
@@ -267,23 +267,49 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
    texture reads at least as strongly as before (foil_visibility.py: no card's tex lower). Rest is unchanged (the
    pseudo layers do not paint at rest, and the lower floor is lit only). The Radiant Collection full arts (drawn etch) and the
    smooth promos are untouched: the review passed them. */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn) {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:is(:not(.has-etch-drawn), .xyf-promo) {
   --shine-line: 0.4;
   --shine-glit: 0.1;
 }
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn) .glare {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:is(:not(.has-etch-drawn), .xyf-promo) .glare {
   background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
     hsla(0, 0%, 100%, 0.4) 0%, hsla(0, 0%, 100%, 0.14) 22%, hsla(0, 0%, 100%, 0) 48%);
   opacity: calc(var(--card-opacity) * 0.7);
 }
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) {
   --xyf-ink-floor: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3));
   --xyf-floor: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08));
-  --shine-line: 1;
+  /* 2026-11-29: was 1. The shared spectrum overlaid on the etch doubled the family's own columns and carried most of
+     the pastel cast over mid-tone ink (hidden alone it lifted Tyranitar-EX's olive body to pale yellow): off, the
+     columns below draw the colour on the ridges */
+  --shine-line: 0;
+  --xyf-ov: 1;
+  --xyf-ov-sat: 1.6;
+  --xyf-ov-ground: hsl(0, 0%, 8%);
+  /* the overlaid ridges end in this blur: unblurred, Live's 1-2 px lines read as grain (holo_check speck > 0.45 on 16
+     faces); Chromium ignores a blur under about 0.25 px */
+  --xyf-soft: 0.28px;
+  --xyf-veil: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 50%, 0) 0%, hsla(0, 0%, 50%, 0.06) 30%, hsla(0, 0%, 50%, 0.25) 65%, hsla(0, 0%, 50%, 0.35) 100%);
+  --xyf-spec-ov: hsl(0, var(--xyf-ov-s), var(--xyf-ov-l)) 0%, hsl(32, var(--xyf-ov-s), var(--xyf-ov-l)) 0.9%,
+    hsl(56, var(--xyf-ov-s), var(--xyf-ov-l)) 1.8%, hsl(110, var(--xyf-ov-s), var(--xyf-ov-l)) 2.7%,
+    hsl(175, var(--xyf-ov-s), var(--xyf-ov-l)) 3.6%, hsl(212, var(--xyf-ov-s), var(--xyf-ov-l)) 4.5%,
+    hsl(270, var(--xyf-ov-s), var(--xyf-ov-l)) 5.4%, hsl(325, var(--xyf-ov-s), var(--xyf-ov-l)) 6.25%;
+  --xyf-spec-ov-b: hsl(175, var(--xyf-ov-s), var(--xyf-ov-l)) 0%, hsl(212, var(--xyf-ov-s), var(--xyf-ov-l)) 0.9%,
+    hsl(270, var(--xyf-ov-s), var(--xyf-ov-l)) 1.8%, hsl(325, var(--xyf-ov-s), var(--xyf-ov-l)) 2.7%,
+    hsl(0, var(--xyf-ov-s), var(--xyf-ov-l)) 3.6%, hsl(32, var(--xyf-ov-s), var(--xyf-ov-l)) 4.5%,
+    hsl(56, var(--xyf-ov-s), var(--xyf-ov-l)) 5.4%, hsl(110, var(--xyf-ov-s), var(--xyf-ov-l)) 6.25%;
+  --xyf-ov-s: 90%;
+  --xyf-ov-l: 57%;
+  --xyf-ov-cols: 800% 100%;
+  --xyf-ov-band: hsl(0, 0%, 30%) 0%, hsl(0, 0%, 78%) 1.6%, hsl(0, 0%, 30%) 3.125%;
+  --xyf-ov-band-a: 0.35;
 }
-/* the group: art x foil map x (scan luminance + 30%); its own paint moves to ::before */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .foil {
-  background-image: none;
+/* the group: art x foil map x (scan luminance + 30%); the columns are on ::before and ::after */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) .foil {
+  /* the ground between the ridges under mid grey: in overlay it deepens the ink there (black cannot move), so the ridges
+     read as lines catching the light (the texture the dodge used to give) without lifting the ink round them */
+  background-image: linear-gradient(var(--xyf-ov-ground), var(--xyf-ov-ground));
   -webkit-mask-image: var(--art), var(--foil-map), var(--art), var(--xyf-ink-floor);
   -webkit-mask-composite: source-in, source-in, source-over, source-over;
   mask-image: var(--art), var(--foil-map), var(--art), var(--xyf-ink-floor);
@@ -295,38 +321,45 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
   mask-position: center, center, center, center;
   -webkit-mask-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
   mask-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
-  filter: brightness(calc(0.72 + var(--pointer-from-center) * 0.3)) contrast(1.35) saturate(0.65) contrast(0.8);
+  /* overlay, not colour-dodge (2026-11-29): see "Lit, the columns overlay" below */
+  mix-blend-mode: overlay;
+  filter: saturate(var(--xyf-ov-sat)) blur(var(--xyf-soft));
+  opacity: calc(var(--card-opacity) * var(--xyf-ov) * var(--foil-strength, 1));
 }
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling).xyf-pale .foil {
-  opacity: calc((0.22 + var(--card-opacity) * 0.78) * 0.85 * var(--foil-strength, 1));
-}
-/* the columns, cut to the etch (lines full, 8% between) */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .foil::before {
-  background-image: var(--xyf-cols), var(--xyf-near);
-  background-size: 400% 100%, 100% 100%;
-  background-position: var(--xyf-cols-pos), center;
-  background-blend-mode: multiply, normal;
-  -webkit-mask-image: var(--xyf-etch), var(--xyf-floor);
-  -webkit-mask-composite: source-over;
-  mask-image: var(--xyf-etch), var(--xyf-floor);
-  mask-composite: add;
-  -webkit-mask-size: 100% 100%, 100% 100%;
-  mask-size: 100% 100%, 100% 100%;
-  -webkit-mask-repeat: no-repeat, no-repeat;
-  mask-repeat: no-repeat, no-repeat;
+/* ---- Lit, the columns overlay (2026-11-29) ----------------------------------------------------------------------
+   The ink mask above kept black ink black, but the group was a colour-dodge, which adds light in proportion to the ink
+   under it (b / (1 - s)): mid tones gain the most L*. Every card whose art is mostly mid or pale ink (Machamp-EX's grey
+   body, Tyranitar-EX's olive body, Wally, Professor Birch, Maxie, AZ, Battle Reporter) bleached to a milky pastel lit,
+   and holo_check measured darks lifted 9-21 L* on 104 of the 152 faces; the lamp pool under it never fell below 46%,
+   so the lift ran edge to edge. Bisected on Machamp-EX at 35:35: `.foil` 9 of 17.5 L*, of that the dodged columns 7,
+   then `.shine` 3, `.glare` 3, `.glare::after` 1.5. A per-card "pale" class could not be drawn from the scan: the
+   faces' darkest-quartile lightness, mid-tone share or a simulated dodge lift rank the nine anywhere from 1st to 120th
+   of 152, because the fault is the blend, not the card. So the lit columns now OVERLAY: saturated hues around mid grey
+   (overlay's identity), so a channel goes up and another down and the ink keeps its lightness; black and white cannot
+   move; away from the lamp a 50% grey veil closes over them (neutral, not dark: the old multiplied pool ended at 46%
+   grey, which in overlay would darken). The brightness lives in a gleam at the lamp on the ridges (`xyf-gleam`, end of
+   this sheet). Gate (WebKit/Chromium holo_check, 152 faces): mean lit haze 10.7 -> about 5.5 L*, texture kept. */
+/* the columns on the ridges only (the etch), under the veil */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) .foil::before {
+  background-image: var(--xyf-veil), repeating-linear-gradient(90deg, var(--xyf-spec-ov));
+  background-size: 100% 100%, var(--xyf-ov-cols);
+  background-position: center, var(--xyf-cols-pos);
+  background-blend-mode: normal, normal;
+  -webkit-mask-image: var(--xyf-etch);
+  mask-image: var(--xyf-etch);
   opacity: 1;
 }
 /* the ridges a step along the spectrum (what ::before drew before the split) */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .foil::after {
-  background-image: var(--xyf-cols-b), var(--xyf-near);
-  background-size: 400% 100%, 100% 100%;
-  background-position: var(--xyf-cols-pos-b), center;
-  background-blend-mode: multiply, normal;
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) .foil::after {
+  background-image: var(--xyf-veil), repeating-linear-gradient(90deg, var(--xyf-spec-ov-b));
+  background-size: 100% 100%, var(--xyf-ov-cols);
+  background-position: center, var(--xyf-cols-pos-b);
+  background-blend-mode: normal, normal;
   -webkit-mask-image: var(--xyf-etch);
   mask-image: var(--xyf-etch);
-  opacity: 0.35;
+  opacity: var(--xyf-ov-band-a);
 }
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .glare {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) .glare {
   -webkit-mask-image: var(--art), var(--art), var(--xyf-ink-floor);
   -webkit-mask-composite: source-in, source-over;
   mask-image: var(--art), var(--art), var(--xyf-ink-floor);
@@ -340,7 +373,7 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
   mask-repeat: no-repeat;
 }
 /* the lamp on the ridges, overlaid (white in normal blend filled Live's solid etch over faces) */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .glare::after {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) .glare::after {
   background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
     hsla(0, 0%, 100%, 1) 0%, hsla(0, 0%, 100%, 0.5) 28%, hsla(0, 0%, 100%, 0.18) 70%, hsla(0, 0%, 100%, 0) 100%);
   mix-blend-mode: overlay;
@@ -358,7 +391,7 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
   mask-repeat: no-repeat;
 }
 /* the shared etch shine (etch-shine.css): the same ink mask */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.has-etch-drawn):is(.lit, .settling) .shine::before {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched:not(.xyf-dark):is(:not(.has-etch-drawn), .xyf-promo):is(.lit, .settling) .shine::before {
   -webkit-mask-image: var(--art), var(--shine-etch, var(--etch-map)), var(--foil-map), var(--art), var(--xyf-ink-floor);
   -webkit-mask-composite: source-in, source-in, source-in, source-over, source-over;
   mask-image: var(--art), var(--shine-etch, var(--etch-map)), var(--foil-map), var(--art), var(--xyf-ink-floor);
@@ -370,6 +403,143 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full
 /* The pale textured full arts (`xyf-pale` with an etch: Pokemon Center Lady, Fan Club, Wally, Altaria-EX ...) also take
    the hard-light stripe; at 0.45 it laid tall pastel bars over faces and the white text box (the same "vertical rainbow
    bars" Noah saw on Dialga-EX). The etch carries the shine on these, so the stripe is a tint: a third of its old strength. */
-body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).xyf-cure.xyf-pale.xyf-etched:not(.has-etch-drawn) .cure {
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).xyf-cure.xyf-pale.xyf-etched:is(:not(.has-etch-drawn), .xyf-promo) .cure {
   opacity: calc(var(--card-opacity) * 0.16 * var(--xyf-lift));
+}
+
+/* ---- Lit, the ridges catch the lamp (`xyf-gleam`, 2026-11-29) -----------------------------------------------------------
+   The light the overlaid columns no longer add: a white pool at the pointer in soft-light, on the engraving squared (the
+   etch twice, intersected: lines, not the grey between them) and through the same ink mask as the rest (black ink takes
+   a third), so the light stays at the lamp and on the ridges. On `.cure` because it needs its own blend (the module
+   gives these faces the layer). Its tail stays above mid grey (66%, soft-light's identity is 50%): ending in black it
+   darkened every ridge away from the lamp, and 100 of the 137 faces on this recipe measured darker lit than at rest
+   (lead's rule 2026-11-29: a card under a lamp is never darker than at rest); a little over grey, the ridges away from
+   the lamp catch a little light instead, which also keeps the texture the dark tail drew. */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-gleam:is(.lit, .settling) {
+  --xyf-gleam: 1;
+  --xyf-gleam-blend: soft-light;
+  --xyf-gleam-pool: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsl(0, 0%, 98%) 0%, hsl(0, 0%, 82%) 20%, hsl(0, 0%, 70%) 42%, hsl(0, 0%, 66%) 62%);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-gleam:is(.lit, .settling) .cure {
+  z-index: 3;
+  background-image: var(--xyf-gleam-pool);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  background-color: #000;
+  filter: none;
+  mix-blend-mode: var(--xyf-gleam-blend, color-dodge);
+  opacity: calc(var(--card-opacity) * var(--xyf-gleam) * var(--xyf-lift));
+  -webkit-mask-image: var(--art), var(--foil-map), var(--xyf-etch), var(--xyf-etch), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-in, source-in, source-over, source-over;
+  mask-image: var(--art), var(--foil-map), var(--xyf-etch), var(--xyf-etch), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, intersect, intersect, add, add;
+  mask-mode: alpha, alpha, alpha, alpha, luminance, alpha;
+  -webkit-mask-size: contain, 100% 100%, 100% 100%, 100% 100%, contain, 100% 100%;
+  mask-size: contain, 100% 100%, 100% 100%, 100% 100%, contain, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* a drawn etch (make_card_etch.py: the g1 promos XY125 / XY126) is a fine fingerprint, not Live's contour lines: the full
+   gleam read as grain on smooth skin, so it takes half */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-gleam.has-etch-drawn:is(.lit, .settling) {
+  --xyf-gleam: 0.5;
+}
+
+/* ---- Lit, dark art keeps master's recipe (`xyf-dark`, 2026-11-29) ----------------------------------------------------
+   The faces whose plain scan is dark (mean L* under 47 inside the border: js/fam/xy-full-art-tone.js, written by
+   scripts/fam/xy-full-art/make_tone_classes.py) were right on the colour-dodge recipe: black ink takes a third of the
+   light, the face is brighter at the lamp than at rest and the darks barely lift. The overlay recipe above only made them
+   dimmer and bluer. So they take the dodge recipe as it was on origin/master, rule for rule (copied, with the class). */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) {
+  --xyf-ink-floor: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3));
+  --xyf-floor: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08));
+  --shine-line: 1;
+}
+/* the group: art x foil map x (scan luminance + 30%); its own paint moves to ::before */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) .foil {
+  background-image: none;
+  -webkit-mask-image: var(--art), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-over, source-over;
+  mask-image: var(--art), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, add, add;
+  mask-mode: alpha, alpha, luminance, alpha;
+  -webkit-mask-size: contain, 100% 100%, contain, 100% 100%;
+  mask-size: contain, 100% 100%, contain, 100% 100%;
+  -webkit-mask-position: center, center, center, center;
+  mask-position: center, center, center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  filter: brightness(calc(0.72 + var(--pointer-from-center) * 0.3)) contrast(1.35) saturate(0.65) contrast(0.8);
+}
+/* the columns, cut to the etch (lines full, 8% between) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) .foil::before {
+  background-image: var(--xyf-cols), var(--xyf-near);
+  background-size: 400% 100%, 100% 100%;
+  background-position: var(--xyf-cols-pos), center;
+  background-blend-mode: multiply, normal;
+  -webkit-mask-image: var(--xyf-etch), var(--xyf-floor);
+  -webkit-mask-composite: source-over;
+  mask-image: var(--xyf-etch), var(--xyf-floor);
+  mask-composite: add;
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  opacity: 1;
+}
+/* the ridges a step along the spectrum (what ::before drew before the split) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) .foil::after {
+  background-image: var(--xyf-cols-b), var(--xyf-near);
+  background-size: 400% 100%, 100% 100%;
+  background-position: var(--xyf-cols-pos-b), center;
+  background-blend-mode: multiply, normal;
+  -webkit-mask-image: var(--xyf-etch);
+  mask-image: var(--xyf-etch);
+  opacity: 0.35;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) .glare {
+  -webkit-mask-image: var(--art), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-over;
+  mask-image: var(--art), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, add;
+  mask-mode: alpha, luminance, alpha;
+  -webkit-mask-size: contain, contain, 100% 100%;
+  mask-size: contain, contain, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* the lamp on the ridges, overlaid (white in normal blend filled Live's solid etch over faces) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) .glare::after {
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 1) 0%, hsla(0, 0%, 100%, 0.5) 28%, hsla(0, 0%, 100%, 0.18) 70%, hsla(0, 0%, 100%, 0) 100%);
+  mix-blend-mode: overlay;
+  opacity: calc((0.75 + var(--pointer-from-center) * 0.25) * var(--xyf-lift));
+  -webkit-mask-image: var(--xyf-etch), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-over, source-over;
+  mask-image: var(--xyf-etch), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, add, add;
+  mask-mode: alpha, alpha, luminance, alpha;
+  -webkit-mask-size: 100% 100%, 100% 100%, contain, 100% 100%;
+  mask-size: 100% 100%, 100% 100%, contain, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* the shared etch shine (etch-shine.css): the same ink mask */
+body.fx-holo.fx-holo.fx-holo .tcg.era-xy.era-xy.era-xy.era-xy.era-xy.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art.fam-xy-full-art:not(.xyf-silver).has-foil-map.xyf-etched.xyf-dark:not(.has-etch-drawn):is(.lit, .settling) .shine::before {
+  -webkit-mask-image: var(--art), var(--shine-etch, var(--etch-map)), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  -webkit-mask-composite: source-in, source-in, source-in, source-over, source-over;
+  mask-image: var(--art), var(--shine-etch, var(--etch-map)), var(--foil-map), var(--art), var(--xyf-ink-floor);
+  mask-composite: intersect, intersect, intersect, add, add;
+  mask-mode: alpha, alpha, alpha, luminance, alpha;
+  -webkit-mask-size: contain, 100% 100%, 100% 100%, contain, 100% 100%;
+  mask-size: contain, 100% 100%, 100% 100%, contain, 100% 100%;
 }

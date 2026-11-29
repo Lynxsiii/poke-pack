@@ -97,7 +97,9 @@ SETS = {
     # (found 2026-10-02; SIR, UR and BWR have foil + etch, IR, Double Rare and Rare foil only).
     "zsv10pt5": ("zsv10-5", {}),
     "rsv10pt5": ("rsv10-5", {}),
+    "sv3pt5": ("sv3-5", {}),
     "sv4pt5": ("sv4-5", {}),
+    "sv6pt5": ("sv6-5", {}),
     "sv8pt5": ("sv8-5", {}),
     # Sword & Shield is not in the export index, but its maps are on the CDN
     # under these keys (probed 2026-09-28). The special sets take the
@@ -200,7 +202,8 @@ PROMO_KEYS = {"mep": "mebsp", "svp": "svbsp", "swshp": "swshbsp", "smp": "smbsp"
 def source(set_id: str, key: str | None, number: str) -> tuple[str, int] | None:
     main, extra = SETS.get(set_id, (None, {}))
     # The numbered Sword & Shield, Sun & Moon, XY and Black & White sets use the site's own id as their key.
-    if main is None and re.fullmatch(r"(swsh|sm|xy|bw)\d+", set_id):
+    # So do the numbered Scarlet & Violet sets (sv1..sv10; checked 2026-11-29 against the export index).
+    if main is None and re.fullmatch(r"(sv|swsh|sm|xy|bw)\d+", set_id):
         main = set_id
     if number in extra:
         return extra[number]

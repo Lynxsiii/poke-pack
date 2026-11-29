@@ -257,3 +257,10 @@ node .claude/skills/card-textures/scripts/foil_probe.mjs --query "set=sv4&cards=
 Professor Turo's Scenario (Supporter Ultra Rare), 260 Garchomp ex and 264
 Counter Catcher (gold). Add `&w=420` to see the etch. Brightest golds and a
 pale Supporter: `set=sv1&cards=253,254,257,238&poses=30:25,70:60`.
+
+## 2026-11-29: ridge maps for the SV SIRs and full-art Ultra Rares
+
+The families `sv-sir` and `sv-ultra` light their engraving through per-card ridge maps drawn from TCG Live's native
+733 px etch (`scripts/fam/sv-sir/make_sir_ridges.py`, `scripts/fam/sv-ultra/make_ur_ridges.py`), not the 400 px
+etch whose lines resample into blotches and whose solid shapes washed trainers' faces. See fam-sv-sir.md and
+fam-sv-ultra.md.

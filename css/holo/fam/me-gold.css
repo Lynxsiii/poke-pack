@@ -1,0 +1,280 @@
+/* Holo family me-gold (2026-11-29): every rule is scoped to .fam-me-gold.
+ *
+ * The Mega Evolution era's Mega Hyper Rares (js/fam/me-gold.js; 13 faces, each on TCG Live's foil and etch map). The
+ * era's gold recipe (the end of css/holo/sv-fullart.css) stays in place for `?fam=off`; these rules sit above it
+ * (body.fx-holo x3 + .tcg + the family class x6 + the finish classes) and set every paint property it sets.
+ *
+ * The real card (25 seller photos of six cards, /mnt/project-files/mega-hyper-rare/texture-refs/, SOURCES.txt;
+ * reference/fam-me-gold.md): a saturated yellow mirror gold edge to edge, pale lemon at the lamp and deep olive gold
+ * away from it; the scan's dark engraved line art stays dark at every angle, the text stays matte black; ONE broad
+ * spectral band (mostly green, cyan and yellow with a pink or red edge), fairly hard-edged, that slides with the tilt
+ * and is gone at some angles; thin rainbow fringes on the engraved ridges; a fine pin-point grain noticed second.
+ *
+ * The era's recipe dodged a warm pool and hard-lit a pale glare over the whole face: lit, the card went cream and the
+ * line art faded (holo_check: darks lifted 10-19 L*). Here every light is gated by the scan's own luminance (the scan
+ * as a luminance mask; nested twice where it must be L squared), so the gold takes the light and the dark lines take
+ * almost none. Each luminance mask is the only layer on its element: WebKit draws nothing for a stack that mixes one
+ * with another layer. Live's foil map gates the children by alpha.
+ *   .foil          colour-dodge group onto the scan, mask L: black; resting, a faint flat warmth.
+ *   .foil::before  the engraving's ridges catching the lamp (etch map squared x the map), screened into the dodge.
+ *   .foil::after   the warm pool at the lamp, mask L again (L squared): the mirror flash, gold to lemon, lines kept.
+ *   .glare         hard-light, mask L: neutral grey at the lamp, a darker olive away from it, so the far side of the
+ *                  card deepens to olive gold like a mirror turned from the light. Inside it, screened onto that ramp:
+ *   .glare::after  the engraved ridges catching the light (etch map squared x the map), brightest at the lamp;
+ *   .glare::before the pin-point grain round the lamp (the fleck tiles x the map): the photos show it, noticed second.
+ *   .cure          hard-light, mask L; its ::before the diffraction band, mask L (L squared): a dodge cannot make gold
+ *                  green or cyan, and the real band is green, cyan and yellow with a pink-red edge.
+ *   .shine/.relief the shared rainbow fringe on the ridges and the grain, quiet.
+ */
+
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map {
+  --shine-line: 0.55;
+  --shine-glit: 0;
+  --relief: 0.35;
+  --mgd-band-a: 0.8;
+  --mgd-flash: 1;
+  /* what the dodge adds round the lamp: lemon near it, nothing beyond about 70% of the card */
+  --mgd-pool: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgb(150, 129, 81) 0%, rgb(120, 99, 54) 14%, rgb(72, 57, 26) 34%, rgb(27, 21, 9) 58%, #000 76%);
+  --mgd-pool-mask: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    #000 0%, rgba(0, 0, 0, 0.8) 25%, rgba(0, 0, 0, 0.3) 55%, transparent 80%);
+  --mgd-ridge-glare: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgb(210, 196, 150) 0%, rgb(160, 146, 110) 30%, rgb(100, 90, 66) 60%, rgb(56, 50, 36) 100%);
+  --mgd-ridge: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgb(255, 236, 180) 0%, rgb(210, 184, 124) 26%, rgb(120, 102, 62) 52%, rgb(44, 37, 22) 80%);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map.mgd-photo {
+  /* a Japanese scan is a photo of the foil card: its gold already carries a flash */
+  --mgd-band-a: 0.65;
+  /* and its own grain: the added glitter at about half */
+  --mgd-glit: 0.45;
+}
+
+/* ---- .foil: the mirror flash, dodged, gated by the scan's luminance ------------------------------------------------ */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .foil {
+  background-image: linear-gradient(#000, #000);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  border-radius: 0;
+  filter: none;
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: min(1, var(--foil-strength, 1));
+}
+/* Resting: plain gold with a faint even warmth (the photos in flat light: Charizard X MoBros, Dragonite Roxamir). */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map:not(.lit):not(.settling) .foil {
+  background-image: linear-gradient(rgb(8, 6, 3), rgb(8, 6, 3));
+  filter: none;
+  opacity: min(1, var(--foil-strength, 1));
+}
+
+/* ---- .foil::before: the engraved ridges catch the lamp ------------------------------------------------------------- */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .foil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--mgd-ridge);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  border-radius: 0;
+  filter: none;
+  mix-blend-mode: screen;
+  -webkit-mask-image: var(--etch-map), var(--etch-map), var(--foil-map);
+  -webkit-mask-composite: source-in, source-in, source-over;
+  mask-image: var(--etch-map), var(--etch-map), var(--foil-map);
+  mask-mode: alpha;
+  mask-composite: intersect, intersect, add;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: calc(var(--card-opacity) * min(1, var(--foil-strength, 1)));
+}
+/* ---- .foil::after: the warm pool at the lamp, gated by the scan's luminance a second time --------------------------
+   (.foil's own mask is the scan's luminance; this layer's is the luminance again, so the pool lands as L squared.
+   WebKit draws nothing for an element whose mask stack has a luminance layer among others (two luminance layers, or
+   luminance with an alpha map), but it nests single-layer luminance masks fine: so every luminance mask here is the
+   only layer on its element, and Live's map gates the children by alpha.) */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .foil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--mgd-pool);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  border-radius: 0;
+  filter: none;
+  mix-blend-mode: screen;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: calc(var(--card-opacity) * min(1, var(--foil-strength, 1)));
+}
+
+/* ---- .glare: champagne at the lamp, olive brass away from it (overlay: black stays black) -------------------------- */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .glare {
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgb(150, 146, 130) 0%, rgb(128, 126, 116) 18%, rgb(112, 104, 82) 45%, rgb(94, 82, 52) 75%, rgb(86, 74, 44) 100%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  mix-blend-mode: hard-light;
+  filter: none;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: calc(var(--card-opacity) * 0.75);
+}
+/* Inside the overlay glare (so gated by the scan's luminance like it): the engraved ridges catch the lamp, and the
+   pin-point grain near it, both screened onto the glare's ramp (a screen of black changes nothing). */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .glare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--mgd-ridge-glare);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  mix-blend-mode: screen;
+  filter: none;
+  -webkit-mask-image: var(--etch-map), var(--etch-map), var(--foil-map);
+  -webkit-mask-composite: source-in, source-in, source-over;
+  mask-image: var(--etch-map), var(--etch-map), var(--foil-map);
+  mask-mode: alpha;
+  mask-composite: intersect, intersect, add;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: var(--mgd-ridge-a, 1);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .glare::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/assets/foil/glitter-flecks.webp"), url("/assets/foil/glitter-fine.webp");
+  background-size: 36% auto, 30% auto;
+  background-position:
+    calc(var(--seed-x, 0.5) * 100% + var(--pointer-from-left) * 4px) calc(var(--seed-y, 0.5) * 100% + var(--pointer-from-top) * 4px),
+    calc(30% - var(--pointer-from-left) * 4px) calc(70% - var(--pointer-from-top) * 4px);
+  background-repeat: repeat, repeat;
+  background-blend-mode: screen;
+  mix-blend-mode: screen;
+  filter: brightness(1.3) saturate(0.5);
+  -webkit-mask-image: var(--mgd-pool-mask), var(--foil-map);
+  -webkit-mask-composite: source-in, source-over;
+  mask-image: var(--mgd-pool-mask), var(--foil-map);
+  mask-mode: alpha;
+  mask-composite: intersect, add;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: var(--mgd-glit, 0.8);
+}
+
+/* ---- .cure: the diffraction band, hard-lit onto the card, gated by the scan's luminance ---------------------------
+   One spectrum about a third of the card wide in a 300% layer at k = 1 (it drifts about once across the card per
+   sweep); green, cyan and yellow carry it with a pink edge and a short violet tail, the way the photos show it
+   (Lucario BigHoss arc, Zygarde DrewMillz13 edge, Charizard X PlayUnplugged). Alpha in the stops, so where the band
+   is not the layer is clear. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .cure {
+  background: none;
+  mix-blend-mode: hard-light;
+  filter: none;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  border-radius: 0;
+  opacity: calc(var(--card-opacity) * min(1, var(--foil-strength, 1)));
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.fam-me-gold.foil-gold.has-foil-map .cure::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(112deg,
+    transparent 42%,
+    hsla(330, 95%, 60%, var(--mgd-band-a)) 43.2%,
+    hsla(5, 100%, 56%, var(--mgd-band-a)) 44.4%,
+    hsla(32, 100%, 54%, var(--mgd-band-a)) 45.6%,
+    hsla(80, 90%, 50%, var(--mgd-band-a)) 46.8%,
+    hsla(130, 85%, 46%, var(--mgd-band-a)) 48%,
+    hsla(180, 90%, 46%, var(--mgd-band-a)) 49.4%,
+    hsla(215, 95%, 56%, var(--mgd-band-a)) 50.8%,
+    hsla(270, 85%, 62%, calc(var(--mgd-band-a) * 0.7)) 51.8%,
+    transparent 52.8%);
+  background-size: 300% 300%;
+  background-position: var(--background-x) var(--background-y);
+  background-repeat: no-repeat;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}

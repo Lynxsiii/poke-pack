@@ -80,3 +80,31 @@ pixels. Recipe kept as is. Sheets: /home/user/holo-work/ba/sv-ultra-{a,b}.jpg, /
   crystal art, filed without the `Tera` subtype, so it falls in this family; its Live map leaves the border almost
   unfoiled (0.27). If the real card is on the Tera stock, add `"Tera"` to its subtypes in data/sv7.json and it moves to
   sv-tera. Not done here (data file outside this family's paths); no tilted photo of the real card found yet.
+
+## Engraving through ridge maps, 2026-11-29 (overnight round, group svfa)
+
+Faults from the card-by-card review of 2026-11-28: full-art Supporters wore a milky wash and dark skin turned pale;
+the engraving barely read on Pokémon ex full arts; the Japanese twins wear English maps.
+
+- **Cause.** `.glare::after` lit Live's etch white over the whole card, and the shared `.relief` lights the etch too;
+  Live's etch is solid white over a trainer's face, hands and clothes, so both were a white fill there. And the shipped
+  400 px etch resamples Live's 3.6 px lines into blotches, so the lines barely read anywhere.
+- **Ridge maps.** `scripts/fam/sv-ultra/make_ur_ridges.py` (the sv-sir drawing, `make_sir_ridges.build`) writes
+  `assets/foil/fam/sv-ultra/<set>/<n>-ridge-v1.webp` for all 628 faces (351 from Live's native 733 px etch: every
+  English SV and ME face on Live's own map; the Japanese from their twin's cleaned 400 px map). 57 MB.
+- **Recipe.** Master's layers kept, and: `.glare::after` masked by the ridge map instead of the etch on the native-etch
+  faces (`svu-ridge-hd`), its white raised by half (0.6 / 0.33 / 0.21 / 0.15) since the ridges hold about half the
+  etch's area; `--shine-etch` = the ridge map there (shared shine and relief light lines, not faces); at rest `.glare`
+  overlays a soft white through the ridge map at 0.5 on every face (the engraving at rest, before only a 14% dodge).
+  `svu-photo` marks the Japanese scans (no look of its own: turning their glitter down lost lit shine).
+- **Japanese prints (`svu-photo`).** Their only etch is the English twin's 400 px map, whose ridges are too soft to
+  light (lit through them the card lost 20-45% of its shine), so under the lamp they keep the whole etch less Live's
+  solid shapes and their rims: `make_ur_ridges.py --flat` writes `<n>-flat-v1.webp` (277 faces, 13 MB), worn as
+  `--svu-flat` for `--shine-etch` and the lit `.glare::after`. A trainer's face is no longer a white fill (Naveen
+  jme3-106's skin kept its colour); 18 JP faces vs master: 0 lost shine.
+- **Stamps.** The ridge maps cut set stamps (sv-sir's `stamp_cuts()`; Ethan's Ho-Oh 208-stamp).
+- **Result** (80-card sample vs master, Chromium): 0 lost shine; English faces lit texture 1.06-1.22x, lit shine
+  0.91-1.04x, rest shine 1.4-3.6x; Judge's and Nemona's skin keep their colour under the lamp.
+
+Note: master's `.foil` paints `--fa-etch` as a background-image; WebKit with four full arts on one page still drew
+every foil (2026-11-29), so it was left alone.
