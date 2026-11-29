@@ -41,3 +41,17 @@ grey-ish lift. It reads as "a texture laid over the card", not as the card's own
   - `frame`: the left bars, the slots and the e logo (measured once on the 32 scans).
 - The light rides the scan's own elements: they light in a sliding rainbow; near the pointer the ground gets a silver
   sheen; the Pokémon, the text and the border get nothing.
+
+## Twin cut, -v3 maps (2026-11-29)
+
+Noah's screenshot of Skyridge Magneton H18: its magnets and screws sat outside GrabCut's cut, took foil and glowed into the
+sparkle (the faint bubbles and pink outline beside it are printed, not a holo fault). GrabCut on the holo cannot tell thin
+grey-blue parts from a background the foil has washed grey-blue. make_aquapolis_maps.py (shared by Skyridge) now runs the
+same seeds a second time on the registered plain twin, whose background keeps its painted colours, and keeps what that cut
+adds within GROW_REACH px of the holo's cut where the holo prints like the twin (dL < GROW_DL) and has no holo-only dots
+(GROW_RHO, with twin features cancelled over GROW_TWIN px), opened by TWIN_OPEN. TWIN_CUT = False redraws the shipped v1
+maps exactly. 23 cards changed (Skyridge H2 H3 H5 H7 H9 H10 H16 H18 H20 H21 H25 H26, Aquapolis H3 H8 H9 H10 H11 H14 H15
+H25 H28 H30 H32), shipped as -v3 (V3 sets in js/fam/wotc-skyridge.js and wotc-aquapolis.js). Hand-cut `direct` cards are
+untouched. Known leftovers: Skyridge Magneton's bottom screws still partly foil; Aquapolis Espeon gains small slivers along
+cobblestones (its background keeps part of its white underlay). Expedition uses a soft difference map and keeps thin parts
+matte already.

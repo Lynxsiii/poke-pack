@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-11-29-ecard-holo-cutouts",
+    "date": "2026-11-29",
+    "kind": "fix",
+    "big": 1,
+    "title": "Aquapolis and Skyridge holos: thin parts stay matte",
+    "summary": "On 23 Aquapolis and Skyridge holos, thin parts of the Pokémon, like Magneton's magnets and screws, had foil and glowed into the sparkle around them. They're matte now, like on the real cards.",
+    "items": [
+      "Skyridge Magneton, Gyarados, Raikou and nine more, and Aquapolis Suicune, Zapdos, Espeon and eight more."
+    ]
+  },
+  {
     "id": "2026-11-29-coins-in-casino",
     "date": "2026-11-29",
     "kind": "new",

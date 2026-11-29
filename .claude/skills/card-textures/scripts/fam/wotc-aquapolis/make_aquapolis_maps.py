@@ -74,6 +74,17 @@ DL_FOIL = 20.0      # L* (0-100) the holo sits below its twin where it is surely
 DL_OPAQUE = 7.0     # |dL| under which (and no dot near) the print is surely the same ink
 FAR = 14            # px from the nearest holo-only dot for a sure-opaque seed
 NEAR = 8            # px from the nearest dot for a probable-opaque seed
+# Thin parts (2026-11-29, Skyridge Magneton's magnets and screws): GrabCut on the holo keeps the big ink masses but
+# drops thin printed parts whose colours the foil-washed background also has, so they took foil and glowed. The same
+# seeds are cut again on the plain twin, whose background keeps its painted colours; what that cut adds near the holo's
+# cut is kept matte where it prints like the twin and carries no foil dots of its own.
+TWIN_CUT = True     # GrabCut on the twin too (see opaque())
+GROW_DL = 7.0       # L* the holo may sit below its twin and still be ink on white underlay
+GROW_DOT = -6.0     # L* the holo may sit above its twin (a lit foil dot sits far above)
+GROW_RHO = 0.25     # x RHO_FOIL: dot density above which the part is foil, however close to the twin it prints
+GROW_TWIN = 9       # px window a twin feature cancels a holo point in, for that dot density
+GROW_REACH = 24     # px from the holo's cut the twin's cut may add
+TWIN_OPEN = 7       # px opening of what the twin's cut adds (no slivers along a background edge)
 QUALITY = 82        # WebP quality of the dots (RGB); the alpha (foil area) is lossless
 
 
@@ -288,6 +299,11 @@ def opaque(holo, twin, win, hint):
     dot = (own > DOT_T) & win
     rho = cv2.GaussianBlur(dot.astype(np.float32), (0, 0), DOT_SIGMA)
     dist = cv2.distanceTransform((~dot).astype(np.uint8), cv2.DIST_L2, 5)
+    # the dot density the thin-part steps trust: a holo point counts only with no twin feature within GROW_TWIN px (a
+    # magnet's red tip or a screw head sits a pixel or two off its twin and otherwise reads as a foil dot)
+    far_twin = cv2.dilate(dots(twin), np.ones((GROW_TWIN, GROW_TWIN), np.uint8))
+    dot_g = (np.clip(d_holo - far_twin, 0, None) > DOT_T) & win
+    rho_g = cv2.GaussianBlur(dot_g.astype(np.float32), (0, 0), DOT_SIGMA)
     dlt = hint.get("dl_foil", DL_FOIL)
     sure_foil = win & ((dl > dlt) | (rho > hint.get("rho_foil", RHO_FOIL)))
     sure_op = win & (dist > hint.get("far", FAR)) & (np.abs(dl) < hint.get("dl_opaque", DL_OPAQUE))
@@ -330,7 +346,25 @@ def opaque(holo, twin, win, hint):
         cv2.setRNGSeed(SEED)
         bgd = np.zeros((1, 65), np.float64)
         fgd = np.zeros((1, 65), np.float64)
+        gc_seed = gc.copy()
         cv2.grabCut(cv2.cvtColor(holo, cv2.COLOR_RGB2BGR), gc, None, bgd, fgd, 5, cv2.GC_INIT_WITH_MASK)
+        if TWIN_CUT:
+            # the same seeds on the plain twin: there the background keeps its painted colours (the foil washes them
+            # toward the grey-blue of metal, so a magnet or a screw head that the holo's colours cannot tell from the
+            # background separates on the twin); the matte is either cut, kept to near-twin ink
+            gt = gc_seed.copy()
+            cv2.setRNGSeed(SEED)
+            bgd2 = np.zeros((1, 65), np.float64)
+            fgd2 = np.zeros((1, 65), np.float64)
+            cv2.grabCut(cv2.cvtColor(twin, cv2.COLOR_RGB2BGR), gt, None, bgd2, fgd2, 5, cv2.GC_INIT_WITH_MASK)
+            tw = ((gt == cv2.GC_FGD) | (gt == cv2.GC_PR_FGD)) & win & (dl < hint.get("grow_dl", GROW_DL)) & (dl > GROW_DOT)
+            tw &= rho_g < hint.get("rho_foil", RHO_FOIL) * GROW_RHO
+            op_h = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)) & win
+            tw &= cv2.distanceTransform((~op_h).astype(np.uint8), cv2.DIST_L2, 5) <= hint.get("grow_reach", GROW_REACH)
+            add = tw & (gc == cv2.GC_PR_BGD)
+            se = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (TWIN_OPEN, TWIN_OPEN))
+            add = cv2.morphologyEx(add.astype(np.uint8), cv2.MORPH_OPEN, se) > 0  # no slivers along a background edge
+            gc[add] = cv2.GC_PR_FGD
     op = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)) & win
     # tidy: no specks of either kind
     num, lab, st, _ = cv2.connectedComponentsWithStats(op.astype(np.uint8), connectivity=8)
