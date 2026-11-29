@@ -1,5 +1,21 @@
 [
   {
+    "id": "2026-11-29-redeem-codes",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Redeem codes for coins, packs and more",
+    "summary": "Got a code from a video, a stream or the Discord? Type it at poke-pack.rip/redeem and the prize lands on your account straight away.",
+    "items": [
+      "Codes can hold coins, XP, cards, packs, sealed boxes and tins, sleeves, coins for the coin flip, binder editions or beta access.",
+      "Packs from a code are opened for you on the spot, and you see every card you pulled.",
+      "Each code works once per account. Some only work for a limited time or for the first few people, so be quick.",
+      "Find Redeem a code in the menu under More, or at the bottom of any page."
+    ],
+    "link": "/redeem",
+    "linkLabel": "Redeem a code"
+  },
+  {
     "id": "2026-11-29-coin-jar",
     "date": "2026-11-29",
     "kind": "new",
