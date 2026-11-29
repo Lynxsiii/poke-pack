@@ -6147,6 +6147,12 @@ function applySettings() {
   document.body.style.setProperty("--foil-strength", FOIL_STRENGTH[foil] ?? 1);
   document.body.style.setProperty("--binder-min", BINDER_MIN[binder] ?? BINDER_MIN.cosy);
   configureSfx({ mode: state.settings.sound || "all", vol: state.settings.soundVol || "normal" });
+  const mute = document.getElementById("sfx-mute");
+  if (mute) {
+    const off = state.settings.sound === "off";
+    mute.setAttribute("aria-pressed", String(off));
+    mute.setAttribute("aria-label", off ? "Sound effects are muted. Press to turn them on." : "Sound effects are on. Press to mute.");
+  }
 }
 
 function formatNoteDate(value) {
@@ -10547,6 +10553,21 @@ document.addEventListener(
   },
   { capture: true, passive: true }
 );
+
+// The top bar's mute key: off, or back to the level it was on before (Settings, Sound keeps the levels).
+let soundBefore = "all";
+document.getElementById("sfx-mute")?.addEventListener("click", () => {
+  const now = state.settings.sound || "all";
+  if (now === "off") state.settings.sound = soundBefore;
+  else {
+    soundBefore = now;
+    state.settings.sound = "off";
+  }
+  saveState(state);
+  applySettings();
+  if (state.settings.sound !== "off") sfx("toggleOn");
+  if (view === "settings") renderSettings();
+});
 
 document.getElementById("lite-toggle")?.addEventListener("change", (e) => {
   state.settings.lite = e.currentTarget.checked;

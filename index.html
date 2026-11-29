@@ -86,7 +86,7 @@
     <link rel="stylesheet" href="css/pages/rankings.css?v=11" />
     <link rel="stylesheet" href="css/pages/events.css?v=1" />
     <link rel="stylesheet" href="css/pages/profile-look.css?v=13" />
-    <link rel="stylesheet" href="css/pages/extras.css?v=27" />
+    <link rel="stylesheet" href="css/pages/extras.css?v=28" />
     <link rel="stylesheet" href="css/pages/notes.css?v=9" />
     <link rel="stylesheet" href="css/pages/share.css?v=7" />
     <link rel="stylesheet" href="css/pages/discord.css?v=5" />
@@ -505,6 +505,8 @@
       <symbol id="i-you" viewBox="0 0 24 24"><g style="--h:#f43fb0"><path class="ic" d="M12 4.2a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 1 0 0 -7.6z"/><path class="ic" d="M4.5 20a7.5 7.5 0 0 1 15 0z"/></g></symbol>
       <symbol id="i-settings" viewBox="0 0 24 24"><g style="--h:#e8891a"><path class="ic" d="M10.65 5.85L10.72 3.5L13.28 3.5L13.35 5.85L15.4 6.69L17.11 5.08L18.92 6.89L17.31 8.6L18.15 10.65L20.5 10.72L20.5 13.28L18.15 13.35L17.31 15.4L18.92 17.11L17.11 18.92L15.4 17.31L13.35 18.15L13.28 20.5L10.72 20.5L10.65 18.15L8.6 17.31L6.89 18.92L5.08 17.11L6.69 15.4L5.85 13.35L3.5 13.28L3.5 10.72L5.85 10.65L6.69 8.6L5.08 6.89L6.89 5.08L8.6 6.69z"/><path class="ic ic-n" d="M12 9.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0 -5.2z"/></g></symbol>
       <symbol id="i-radio" viewBox="0 0 24 24"><g style="--h:#ee5a45"><path class="ic" d="M5.5 8.5h13a2 2 0 0 1 2 2v7.5a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-7.5a2 2 0 0 1 2 -2z"/><path class="ic ic-n" d="M7 8.5 16 3.5"/><path class="ic ic-n" d="M15.5 11.9a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0 -4.8z"/><path class="ic ic-n" d="M6.5 12.5h3.5M6.5 16h3.5"/></g></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><g style="--h:#2fb457"><path class="ic" d="M4.5 9.5h3.5l5 -4.5v14l-5 -4.5h-3.5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z"/><path class="ic ic-n" d="M16.2 9.2a4 4 0 0 1 0 5.6M18.8 6.6a7.6 7.6 0 0 1 0 10.8"/></g></symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24"><g style="--h:#ee5a45"><path class="ic" d="M4.5 9.5h3.5l5 -4.5v14l-5 -4.5h-3.5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z"/><path class="ic ic-n" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></g></symbol>
       <symbol id="i-updates" viewBox="0 0 24 24"><g style="--h:#2fb457"><path class="ic" d="M7.5 3.5h9a2 2 0 0 1 2 2v13a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2v-13a2 2 0 0 1 2 -2z"/><path class="ic ic-n" d="M9 8.5h6M9 12h6M9 15.5h3.5"/></g></symbol>
       <symbol id="i-signout" viewBox="0 0 24 24"><g style="--h:#ee5a45"><path class="ic ic-n" d="M10 3.5H6.5A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5H10"/><path class="ic ic-n" d="M10.5 12h9M16 8.5 19.5 12 16 15.5"/></g></symbol>
       <symbol id="i-profile" viewBox="0 0 24 24"><g style="--h:#2f8cf5"><path class="ic" d="M4.5 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-15a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path class="ic ic-n" d="M8.3 8.4a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 1 0 0 -3.8z"/><path class="ic ic-n" d="M5.5 16a2.8 2.8 0 0 1 5.6 0M14.5 10h4M14.5 13.5h3"/></g></symbol>
@@ -613,6 +615,10 @@
         </a>
         <!-- js/social.js and js/radio.js mount the friends list and the radio here -->
         <div class="header-tools"></div>
+        <button class="sfx-mute" id="sfx-mute" type="button" aria-pressed="false" aria-label="Sound effects are on. Press to mute." title="Sound effects">
+          <svg class="sfx-on" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound" /></svg>
+          <svg class="sfx-off" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound-off" /></svg>
+        </button>
         <div class="balance"><img class="coin-i" src="assets/coins/pp-coin-v2.svg" alt="" width="22" height="22" aria-hidden="true"><span id="coin-count">0</span><span class="sr-only"> coins</span></div>
         <button class="claim" id="daily-btn" type="button">Claim 100</button>
         <label class="lite-switch" title="Lite: no shine, tilt or hit effects">
@@ -1094,7 +1100,7 @@
       </nav>
     </footer>
     <script type="module" src="js/etch.js?v=1"></script>
-    <script type="module" src="js/app.js?v=473"></script>
+    <script type="module" src="js/app.js?v=474"></script>
     <script type="module" src="js/rotom.js?v=3"></script>
     <script type="module" src="js/phone-layout.js?v=3"></script>
   </body>
