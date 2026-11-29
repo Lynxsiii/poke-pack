@@ -67,6 +67,7 @@ function blank() {
     // BINDER_PAGE at a time, so it pages like a real 9-pocket binder. Entries
     // are { id, reverse } or null for an empty pocket.
     binder: [],
+    binders: [], // every other binder, master set binders included (worker/binders.js)
   };
 }
 
@@ -253,16 +254,44 @@ export const BINDER_PAGE = 9;
 /** Two facing pages, so a fresh binder opens on a full spread. */
 const BINDER_START_PAGES = 2;
 
-function binderSlots(state) {
+function mainSlots(state) {
   if (!Array.isArray(state.binder)) state.binder = [];
   const min = BINDER_PAGE * BINDER_START_PAGES;
   while (state.binder.length < min) state.binder.push(null);
   return state.binder;
 }
 
-/** How many cards of `id` are sitting in binder pockets. */
+/* More than one binder. The first binder is state.binder; every other one
+   (a player's extra binders and locked master sets) is an entry of
+   state.binders: { id, kind: "free" | "set", setId, look, slots }. The binder
+   page works on one at a time: the open one, "" for the first. */
+let openBinderId = "";
+/** Choose the binder the pocket helpers below work on ("" or "main" for the first). */
+export function setOpenBinder(id) {
+  openBinderId = id && id !== "main" ? String(id) : "";
+}
+/** The extra binder that is open, or null when it is the first binder. */
+export function openBinder(state) {
+  return openBinderId ? (state.binders || []).find((row) => row.id === openBinderId) || null : null;
+}
+
+/** The pockets of the open binder. */
+export function binderSlots(state) {
+  const extra = openBinder(state);
+  if (!extra) return mainSlots(state);
+  if (!Array.isArray(extra.slots)) extra.slots = [];
+  if (extra.kind !== "set") {
+    const min = BINDER_PAGE * BINDER_START_PAGES;
+    while (extra.slots.length < min) extra.slots.push(null);
+  }
+  return extra.slots;
+}
+
+/** How many cards of `id` are sitting in binder pockets, across every binder. */
 export function binderHeld(state, id) {
-  return binderSlots(state).filter((slot) => slot && slot.id === id).length;
+  let n = mainSlots(state).filter((slot) => slot && slot.id === id).length;
+  for (const row of state.binders || []) for (const slot of row.slots || []) if (slot && slot.id === id) n += 1;
+  return n;
 }
 
 /**
@@ -310,8 +339,9 @@ export function addBinderPage(state) {
  * its pocket rather than leave the binder claiming a card that has gone.
  */
 export function reconcileBinder(state) {
-  const slots = binderSlots(state);
+  const slots = mainSlots(state);
   const budget = {};
+  for (const row of state.binders || []) for (const slot of row.slots || []) if (slot) budget[slot.id] = (budget[slot.id] || 0) + 1;
   let changed = false;
   slots.forEach((slot, i) => {
     if (!slot) return;
@@ -399,6 +429,7 @@ export function cloneSave(state) {
     claimed: Array.isArray(state.claimed) ? state.claimed.slice() : [],
     worthLog: Array.isArray(state.worthLog) ? state.worthLog.slice(-WORTH_LOG_LIMIT) : [],
     binder: Array.isArray(state.binder) ? state.binder.slice() : [],
+    binders: Array.isArray(state.binders) ? state.binders.map((row) => ({ ...row, slots: (row.slots || []).slice() })) : [],
   };
 }
 
