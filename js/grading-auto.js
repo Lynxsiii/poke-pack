@@ -298,6 +298,7 @@ export function initAutoRegrade(h) {
       const plate = root.querySelector("[data-ga-plate]");
       if (plate) {
         plate.innerHTML = h.gradePlate(tr.grade, tr.blackLabel, "big");
+        window.ppSfx?.(tr.grade >= 10 ? (tr.blackLabel ? "blackLabel" : "gradeTen") : "slabClose");
         plate.firstElementChild?.classList.add("is-new");
       }
       const stand = root.querySelector("[data-ga-stand]");

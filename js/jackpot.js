@@ -308,6 +308,8 @@ export function createJackpot(ctx) {
       }
       return;
     }
+    // A stake landing in the pot you are watching: a note higher for each seat taken.
+    if (prev && prev.id === pot.id && pot.status === "open" && pot.entries.length > prev.entries.length) window.ppSfx?.("potGrow", { step: pot.entries.length - 1 });
     paintTable(pot);
     if (pot.status !== "done") return;
     if (fresh) play(pot);
@@ -364,6 +366,7 @@ export function createJackpot(ctx) {
     const winnerIdx = Math.max(0, pot.entries.findIndex((e) => e.won));
     const line = root.querySelector(".jp-result");
     if (line) line.textContent = "Drawing";
+    window.ppSfx?.("countGo");
     root.querySelector(".jp-table")?.classList.add("is-drawing");
     if (ctx.motion() && rows.length > 1) {
       const laps = 2 + (rows.length < 5 ? 2 : 1);

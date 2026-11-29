@@ -13,7 +13,7 @@
 import { api, esc, coins, coinTag, icon, plural, playerName, playerChip, emptyLine, emptyBox, loadingRows, seatAvatar, stakeStack, tagHTML, timeLeft, countLine } from "./casino-kit.js";
 import { createStakePicker } from "./stake-picker.js?v=13";
 import { createCoinflip } from "./coinflip.js?v=18";
-import { createJackpot } from "./jackpot.js?v=11";
+import { createJackpot } from "./jackpot.js?v=12";
 import { createUpgrader } from "./upgrader.js?v=15";
 import { chanceText } from "./upgrader-rules.js?v=4";
 import { gateLock, gateNoticeHTML } from "./gate-notice.js";

@@ -591,8 +591,16 @@ function allowed(id) {
   return mode === "all" || Boolean(s[0]);
 }
 
+const lastAt = {};
+
 export function sfx(id, o = {}) {
   if (!allowed(id)) return;
+  // The same sound twice inside a blink is one sound, louder: a fast loop (bulk regrading) would stack them.
+  if (!o.delay) {
+    const now = performance.now();
+    if (now - (lastAt[id] || 0) < 45) return;
+    lastAt[id] = now;
+  }
   const c = context();
   // A context that is not running yet would hold everything and play it in one burst later.
   if (!c || c.state !== "running") return;

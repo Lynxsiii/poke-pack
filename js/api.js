@@ -20,6 +20,9 @@ const DONE_SOUND = [
   [/^\/api\/trades$/, "tradeSend"],
   [/^\/api\/casino\/(coinflips|jackpots|upgrades)$/, "stakePlace"],
   [/^\/api\/battles$/, "stakePlace"],
+  [/^\/api\/achievements\/claim$/, "achievement"],
+  [/^\/api\/binders\/lock-set$/, "setComplete"],
+  [/^\/api\/binder\/editions\/buy$/, "spend"],
 ];
 function doneSound(path, opts) {
   const method = String(opts.method || "GET").toUpperCase();
