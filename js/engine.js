@@ -372,6 +372,23 @@ function rollGodPack(set, cards) {
   return picked.every(Boolean) ? picked.map((card) => ({ ...card })) : null;
 }
 
+/**
+ * Pull rates the owner set in the admin panel (worker/admin-shop.js), put on the set objects themselves so every rip,
+ * box, battle and the odds tables use them: `overrides` is { setId: { slotIndex: [[pool, chance], ...] } }. A slot's own
+ * table is kept (slot._table) and goes back on when its override is removed. Same code on the server and the page.
+ */
+export function applyOdds(sets, overrides = {}) {
+  for (const set of sets || []) {
+    const mine = overrides?.[set.id] || null;
+    (set.slots || []).forEach((slot, i) => {
+      if (!slot.table) return;
+      if (!Object.prototype.hasOwnProperty.call(slot, "_table")) Object.defineProperty(slot, "_table", { value: slot.table, enumerable: false });
+      const table = mine?.[i];
+      slot.table = Array.isArray(table) && table.length ? table : slot._table;
+    });
+  }
+}
+
 /** 4C + 3U + reverse + rare slot + art slot + energy. No pity. */
 
 export function ripPack(set, cards) {

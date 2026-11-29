@@ -93,7 +93,7 @@ export async function firstRipOpen(env, user) {
 async function eligibleSet(env, request, setId, deps) {
   const live = PLAYABLE_SETS.find((item) => item.id === String(setId || ""));
   if (!live) return { error: "Unknown set." };
-  const cost = await deps.packCost(env, request, live);
+  const cost = await deps.packCost(env, request, live, { list: true });
   if (!firstRipOk(live, cost)) return { error: "That pack isn't one of the free ones. Pick a newer set." };
   return { live, cost };
 }

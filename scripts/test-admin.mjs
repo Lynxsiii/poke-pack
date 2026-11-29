@@ -8,6 +8,7 @@ import worker from '../worker/index.js';
 import { seedLevel } from './lib/level-seed.mjs';
 import { cleanPromoCode, rewardSummary } from '../worker/promos.js';
 import { BETA_RESET_CUTOFF } from '../worker/admin.js';
+import { PLAYABLE_SETS } from '../js/catalog.js';
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -407,5 +408,67 @@ eq(sold.status, 409, 'refused when the card is gone');
 eq(coinsOf(ply.id), before2 + 4.5, 'and nothing moved');
 const det = await call('/api/admin/players/playerone', 'GET', null, owner.sid);
 ok(det.body.packs[0].id === pack2, 'pack ids on the player page');
+
+// ---- Drop 3c: pull rates and pack sales --------------------------------------------------------------------------
+eq((await call('/api/admin/odds?set=me5', 'GET', null, other.sid)).status, 404, 'not for players');
+const ov = await call('/api/admin/odds?set=me5', 'GET', null, owner.sid);
+eq(ov.status, 200, JSON.stringify(ov.body));
+eq(ov.body.slots.map((x) => x.pool), ['rare-slot', 'art-slot'], 'the two table slots');
+ok(ov.body.now.returnPct > 0 && ov.body.now.cost > 0, 'a return for today');
+ok((await call('/api/admin/odds', 'GET', null, owner.sid)).body.sets.some((x) => x.id === 'me5'), 'the set list');
+{ // The worked-out return matches a long run of real rips (sell value of what 20,000 packs pull), within 8%.
+  const { ripPack } = await import('../js/engine.js');
+  const { sellValue, BASIC_ENERGY } = await import('../js/catalog.js');
+  const set = PLAYABLE_SETS.find((x) => x.id === 'me5');
+  const raw = JSON.parse(readFileSync(new URL('..' + (set.dataFile.startsWith('/') ? '' : '/') + set.dataFile, import.meta.url), 'utf8'));
+  const cards = [...raw, ...BASIC_ENERGY];
+  let total = 0;
+  for (let i = 0; i < 20000; i += 1) for (const c of ripPack(set, cards)) total += sellValue(c);
+  const sampled = total / 20000;
+  ok(Math.abs(sampled - ov.body.now.avg) / sampled < 0.08, `worked-out return ${ov.body.now.avg} vs sampled ${sampled.toFixed(3)}`);
+}
+const rich = { 4: [['rare', 0], ['double', 0], ['ultra', 100]] };
+const tryRich = await call('/api/admin/odds/preview', 'POST', { set: 'me5', tables: rich }, owner.sid);
+eq(tryRich.status, 200, JSON.stringify(tryRich.body));
+ok(tryRich.body.returnPct > ov.body.now.returnPct, `all ultras return more (${tryRich.body.returnPct} > ${ov.body.now.returnPct})`);
+eq((await call('/api/admin/odds/preview', 'POST', { set: 'me5', tables: { 4: [['gold', 50]] } }, owner.sid)).status, 400, 'only the slot\'s own pulls');
+eq((await call('/api/admin/odds/preview', 'POST', { set: 'me5', tables: { 4: [['rare', 0]] } }, owner.sid)).status, 400, 'something has to be possible');
+const rareSlot = PLAYABLE_SETS.find((x) => x.id === 'me5').slots[4];
+const normal = rareSlot.table;
+const saved = await call('/api/admin/odds', 'POST', { set: 'me5', tables: { 4: [['rare', 1], ['double', 1], ['ultra', 2]], 5: ov.body.slots[1].now } }, owner.sid);
+eq(saved.status, 200, JSON.stringify(saved.body));
+ok(saved.body.slots[0].changed, 'marked changed');
+ok(!saved.body.slots[1].changed, 'a slot left alone stays normal');
+eq(rareSlot.table, [['rare', 0.25], ['double', 0.25], ['ultra', 0.5]], 'scaled to 100% and in force on the set');
+eq((await call('/api/site', 'GET')).body.odds.me5[4], [['rare', 0.25], ['double', 0.25], ['ultra', 0.5]], 'the page gets the same rates');
+const auditOdds = (await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0];
+eq([auditOdds.action, auditOdds.target], ['odds.set', 'me5'], 'audited');
+db.prepare('UPDATE profiles SET coins = 1000 WHERE user_id = ?').run(other.id);
+const ripOdds = await call('/api/packs/rip', 'POST', { setId: 'me5' }, other.sid);
+eq(ripOdds.status, 200, JSON.stringify(ripOdds.body));
+eq((await call('/api/admin/odds/reset', 'POST', { set: 'me5' }, owner.sid)).status, 200);
+eq(rareSlot.table, normal, 'back to the normal rates');
+eq((await call('/api/site', 'GET')).body.odds.me5, undefined, 'and the page too');
+
+// Sales: half off me5 packs, charged and shown; ending it puts the price back.
+const listCost = ripOdds.body.cost;
+eq((await call('/api/admin/sales', 'POST', { set: 'me5', pct: 95, until: Date.now() + 3600e3 }, owner.sid)).status, 400, 'at most 90% off');
+eq((await call('/api/admin/sales', 'POST', { set: 'me5', pct: 50 }, owner.sid)).status, 400, 'needs an end');
+const sale = await call('/api/admin/sales', 'POST', { set: 'me5', pct: 50, until: Date.now() + 3600e3 }, owner.sid);
+eq(sale.status, 200, JSON.stringify(sale.body));
+eq(sale.body.sales[0].state, 'on');
+eq((await call('/api/site', 'GET')).body.sales.length, 1, 'the page gets the sale');
+const coinsBefore = coinsOf(other.id);
+const ripSale = await call('/api/packs/rip', 'POST', { setId: 'me5' }, other.sid);
+eq(ripSale.status, 200, JSON.stringify(ripSale.body));
+eq(ripSale.body.cost, Math.round(listCost * 50) / 100, 'half price');
+ok(Math.abs(coinsOf(other.id) - (coinsBefore - ripSale.body.cost)) < 0.001, `charged the sale price (${coinsBefore} -> ${coinsOf(other.id)})`);
+const later = await call('/api/admin/sales', 'POST', { set: '*', pct: 10, from: Date.now() + 3600e3, until: Date.now() + 7200e3 }, owner.sid);
+eq(later.body.sales[0].state, 'scheduled', 'a sale can start later');
+eq((await call('/api/packs/rip', 'POST', { setId: 'me5' }, other.sid)).body.cost, Math.round(listCost * 50) / 100, 'a later sale does nothing yet');
+await call('/api/admin/sales/end', 'POST', { id: later.body.sales[1].id }, owner.sid);
+eq((await call('/api/packs/rip', 'POST', { setId: 'me5' }, other.sid)).body.cost, listCost, 'full price once it ends');
+const auditSale = (await call('/api/admin/audit', 'GET', null, owner.sid)).body.log[0];
+eq(auditSale.action, 'sale.end', 'audited');
 
 console.log(`admin + promos ok (${checks} checks)`);

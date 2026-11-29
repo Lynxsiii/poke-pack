@@ -126,3 +126,16 @@ textarea.ad-input { height: auto; padding: 10px 12px; font: 600 15px/1.5 var(--f
   .ad-price { flex-direction: column; }
   .ad-price-img { width: 96px; }
 }
+
+/* Drop 3c: pull rates (js/admin-page.js shopPage) */
+.ad-odds { margin: 0; padding: 12px; border: 1px solid var(--rule); background: var(--box-2); min-width: 0; }
+.ad-odds > legend { padding: 0 6px; color: var(--k); font: 700 15px var(--font-h); }
+.ad-odds-head, .ad-odds-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 112px; gap: 10px; align-items: center; }
+.ad-odds-head { padding-bottom: 6px; color: var(--k-3); font: 700 12px var(--font-h); text-transform: uppercase; letter-spacing: 0.04em; }
+.ad-odds-head > span:not(:first-child) { text-align: right; }
+.ad-odds-row { padding: 6px 0; border-top: 1px solid var(--rule); color: var(--k); font: 600 14px var(--font); }
+.ad-odds-base { color: var(--k-2); text-align: right; font-variant-numeric: tabular-nums; }
+.ad-odds-row .ad-input { text-align: right; font-variant-numeric: tabular-nums; }
+@media (min-width: 720px) { .ad-odds { grid-column: span 2; } }
+@media (max-width: 400px) { .ad-odds-head, .ad-odds-row { grid-template-columns: minmax(0, 1fr) 64px 92px; gap: 8px; } }
+.ad-odds { align-self: start; }
