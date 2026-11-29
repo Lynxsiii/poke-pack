@@ -96,6 +96,15 @@ SOURCES: dict[str, list[str]] = {
     "bw6": ["13402345350066.png", "1340234439007.png", "13402345060053.png", "13402344720024.png"],
     "bw4": ["17330862320050.jpg", "17330862100013.jpg", "17330861960013.jpg", "17330861750041.jpg"],
     "bw2": ["17331568230049.jpg", "17331567880096.jpg", "17331566770057.jpg", "17331568070096.jpg"],
+    # 11-29 round 4: a full sweep of every thread on the board (2,948 images)
+    # by size found these, each matched to the site's art by picture and by eye.
+    "bw7": ["13475722250081.png", "13475722930049.png", "13475721820035.png", "13475722580034.png"],
+    "xy1": ["13818552810010.jpg", "13818551920022.jpg", "13818549410079.jpg", "13818551360026.jpg"],
+    "sm4": ["15098520630031.jpg", "15098520880012.jpg", "15098520350037.jpg", "15098521150098.jpg"],
+    "pl1": ["17338437450081.jpg", "17338437110024.jpg", "17338437260032.jpg", "17338436900097.jpg"],
+    "sv8pt5": ["17304686660098.png", "17304717000047.png", "17304717450073.png", "1730468637002.png"],
+    "swsh1": ["15748648450069.png", "15748648160091.png", "15748648900082.png", "15748648680079.png"],  # thread "Pokémon VMAX"
+    "me55": ["17803927020062.png"],
 }
 
 CRIMP = 0.035  # crimp band, share of pack height, top and bottom
@@ -106,13 +115,34 @@ CRIMP_FLOOR = 0.75  # lowest crimp opacity
 # original product upload (product-images.tcgplayer.com/<id>.jpg) is often the
 # official render of one wrapper. set id -> {wrapper index: url}.
 TCP = "https://product-images.tcgplayer.com/{}.jpg"
+PC = "https://storage.googleapis.com/images.pricecharting.com/{}/1600.jpg"
 SINGLES: dict[str, dict[int, str]] = {
-    "sv8pt5": {1: TCP.format(593294)},   # Eevee
-    "swsh1": {1: TCP.format(206028)},    # Lapras
+    "sv8pt5": {1: TCP.format(593294)},   # Eevee (now in SOURCES too)
+    "swsh1": {1: TCP.format(206028)},    # Lapras (now in SOURCES too)
     "pgo": {0: TCP.format(274421)},
     "sm12": {2: TCP.format(199263)},     # Blastoise & Piplup
     "sm9": {1: TCP.format(181699)},      # Gengar & Mimikyu
     "det1": {0: TCP.format(187239)},
+    # 11-29 round 4. PriceCharting's 1600.jpg for a set's booster pack is the
+    # official 780 px render of one wrapper; the TCGplayer ones below are ~470 px
+    # renders (still 1.3x the old 357 px art). Matched by picture, checked by eye.
+    "xy9": {1: PM.format("14546042040058.jpg"), 2: PM.format("14546042220039.jpg"), 3: PM.format("14546042140031.jpg")},
+    "swsh3": {3: PC.format("646134446776420a26eaee90caaa2a6e19eea8afa7a6143da13d0a7de08d2fd1")},
+    "sm8": {3: PC.format("823abfc692f976bfd566d62565d8ae071a47ea3bc0927a2cfc3837c96b8b4aa0")},
+    "sm2": {0: PC.format("eb54bd093bc7a8da034c2755b929b88751e683942524ffb39d207c21e19c4cab")},
+    "xy8": {3: PC.format("b21e4628b6117efd98dd3bd822dff1eec1278a3f39e59658c489947b59744687")},
+    "dp7": {1: PC.format("2d914e9b4377e9835056b3b09ed607153bcd713fc18d774e7cf2156b68c0607d")},
+    "ex14": {2: PC.format("bdd8e99764669cb8ea93f3444d12c3e04b97eba096d5f8fcaaf8bafb54421696")},
+    "pl4": {2: TCP.format(98594)},       # Arceus, 787 px
+    "xy2": {2: PC.format("2767466cdc6bacf9fab60fef4662bfb27498d619e5352c6599e07f7ad5ac8ac3")},
+    "sm10": {1: TCP.format(185718)},
+    "sm75": {1: TCP.format(173392)},
+    "sm6": {0: TCP.format(164297)},
+    "sm5": {3: TCP.format(155662)},
+    "g1": {0: TCP.format(187238)},
+    "sm115": {2: TCP.format(198634)},
+    "sm11": {1: TCP.format(191883)},
+    "xy3": {1: TCP.format(92169)},
 }
 
 
@@ -352,7 +382,8 @@ def main() -> int:
     if args.singles:
         for s, picks in SINGLES.items():
             for k, url in picks.items():
-                if Image.open(ROOT / arts[s][k].replace(".avif", ".png")).width < 600:
+                # Under 600 px and not already one of these (sm12's own render is 543 px).
+                if Image.open(ROOT / arts[s][k].replace(".avif", ".png")).width < 420:
                     recut_one(s, k, arts[s][k], url)
         return 0
     for s in args.sets or SOURCES:

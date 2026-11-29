@@ -23,6 +23,7 @@
  * the cap are gone. A never-collected account (null) has one hour waiting.
  */
 import { hourlyBonus, unlockLevel } from "./levels.js";
+import { jarBoost } from "./boosts.js";
 
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
@@ -70,7 +71,8 @@ export const STREAK_TOP_DAYS = Math.round(STREAK_MAX / STREAK_STEP) + 1;
  *   newStart (the clock after a collect) }
  */
 export function jarState({ lastDaily = null, level = 1, prestige = 0, peak = 0, streak = 0, streakDay = null, now = Date.now() } = {}) {
-  const rate = hourlyBonus(level, prestige);
+  // A coin jar boost from the admin panel (js/boosts.js) speeds the jar up while it is on.
+  const rate = Math.round(hourlyBonus(level, prestige) * jarBoost(now));
   const capHours = jarHours(level, prestige, peak);
   const start = lastDaily == null ? null : Math.min(now, Number(lastDaily) || 0);
   let hours;

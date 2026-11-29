@@ -176,7 +176,7 @@ function promoState(p, now = Date.now()) {
 
 export async function listPromos(env) {
   await ensurePromoSchema(env);
-  const rows = (await env.DB.prepare('SELECT * FROM promos ORDER BY created_at DESC LIMIT 300').all()).results || [];
+  const rows = (await env.DB.prepare("SELECT * FROM promos WHERE kind != 'mail' ORDER BY created_at DESC LIMIT 300").all()).results || [];
   const codes = (await env.DB.prepare(`SELECT promo_id, COUNT(*) AS n, SUM(CASE WHEN uses >= COALESCE(max_uses, 1e18) THEN 1 ELSE 0 END) AS spent,
     MIN(code) AS first FROM promo_codes GROUP BY promo_id`).all()).results || [];
   const byPromo = new Map(codes.map((c) => [c.promo_id, c]));
@@ -194,11 +194,12 @@ const readTime = (v, label) => {
   return Math.round(t);
 };
 
-export async function createPromo(env, request, user, body, deps) {
+export async function createPromo(env, request, user, body, deps, { mail = false } = {}) {
   await ensurePromoSchema(env);
   const name = String(body.name || '').trim().slice(0, 60);
   if (name.length < 2) fail('Name the promo (who or where it is for).');
   const kind = body.kind === 'unique' ? 'unique' : 'shared';
+  if (mail) body = { ...body, code: '', prefix: 'GIFT', maxUses: null };
   const rewards = await cleanRewards(env, request, body.rewards, deps);
   const startsAt = readTime(body.startsAt, 'Start');
   const endsAt = readTime(body.endsAt, 'End');
@@ -229,7 +230,7 @@ export async function createPromo(env, request, user, body, deps) {
   }
   const stmts = [
     env.DB.prepare(`INSERT INTO promos (id, name, kind, rewards, enabled, starts_at, ends_at, max_uses, created_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, name, kind, JSON.stringify(rewards), body.enabled === false ? 0 : 1,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, name, mail ? 'mail' : kind, JSON.stringify(rewards), body.enabled === false ? 0 : 1,
       startsAt, endsAt, maxUses, user.id, now, now),
   ];
   for (const code of codes) {
@@ -337,9 +338,22 @@ export async function handleRedeem(request, env, deps) {
   };
   const code = cleanPromoCode(body.code);
   if (code.length < 3) return json({ error: 'Type the code.' }, 400);
+  return redeemCode(request, env, deps, user, code, { miss });
+}
+
+/**
+ * Pays a code to `user` (the test account while test mode is on). The engine behind /api/redeem and the gift on a
+ * message from the owner (worker/admin-mail.js, `mail: true`): a gift's code is kind 'mail', never typed, so the
+ * redeem page refuses it and a message only pays its own gift.
+ */
+export async function redeemCode(request, env, deps, user, code, { miss = null, mail = false } = {}) {
+  const { json } = deps;
+  await ensurePromoSchema(env);
+  const test = isShadowId(user.id);
+  miss ||= async (message, status = 400) => json({ error: message }, status);
   const row = await env.DB.prepare(`SELECT c.code, c.uses AS code_uses, c.max_uses AS code_max, c.disabled, p.* FROM promo_codes c
     JOIN promos p ON p.id = c.promo_id WHERE c.code = ?`).bind(code).first();
-  if (!row || row.disabled) return miss("That code doesn't work.");
+  if (!row || row.disabled || (row.kind === 'mail') !== mail) return miss("That code doesn't work.");
   const now = Date.now();
   if (!row.enabled) return miss("That code isn't on right now.");
   if (row.starts_at && now < row.starts_at) return miss("That code isn't live yet.");

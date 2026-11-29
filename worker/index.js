@@ -15,6 +15,7 @@ import {
   findOffer,
   money,
   offerPackSets,
+  salePrice,
   sellValue,
   DEFAULT_SET_ID,
 } from "../js/catalog.js";
@@ -90,6 +91,12 @@ import {
 import { handleRankings, maintainRankings, ensureRankSchema, clearRankStmts, CLAIM_STAT } from "./rankings.js";
 import { handleEvents, maintainEvents, clearEventStmts } from "./events.js";
 import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js";
+import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
+import { publicSite, siteGate } from "./site-state.js";
+import { shopState } from "./admin-shop.js";
+import { applyCardEdits } from "../js/card-edits.js";
+import { recordEconomy, recordError, handlePageError } from "./admin-insights.js";
+import { handleMail } from "./admin-mail.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
 
 const SESSION_DAYS = 30;
@@ -184,7 +191,12 @@ export default {
       const message = isBinderLocked(err) ? LOCKED_MESSAGE : err?.message || "Server error.";
       const status = err.status && Number.isInteger(err.status) ? err.status
         : isBinderLocked(err) || /(active battles|open coin flips|open jackpots) before (deleting|resetting)/.test(message) ? 409 : 500;
-      if (status >= 500) console.error(err);
+      if (status >= 500) {
+        console.error(err);
+        // The admin panel's error feed (worker/admin-insights.js).
+        const noted = recordError(env, { source: "server", place: `${request.method} ${url.pathname}`, message: err?.message, stack: err?.stack });
+        if (ctx?.waitUntil) ctx.waitUntil(noted);
+      }
       return json({ error: status >= 500 ? "Server error." : message }, status);
     }
   },
@@ -195,10 +207,13 @@ export default {
     await ensureTesterSchema(env);
   await ensureBetaSchema(env).catch((err) => console.error("ensureBetaSchema", err));
     await retireOldBetaCodes(env).catch((err) => console.error("retireOldBetaCodes", err));
+    // Pull rates, sales and boosts (worker/admin-shop.js) in force for the cron's own work (auto-regrades, battles).
+    await shopState(env).catch((err) => console.error("shop state", err));
     ctx.waitUntil(maintainBattles(env, Date.now(), { settleLimit: 10 }).catch(err => console.error('battle maintenance', err)));
     ctx.waitUntil(maintainCoinflips(env).catch(err => console.error('coinflip maintenance', err)));
     ctx.waitUntil(maintainTcg(env).catch(err => console.error('tcg maintenance', err)));
     ctx.waitUntil(flushFeed(env).catch(err => console.error('discord feed', err)));
+    ctx.waitUntil(recordEconomy(env).catch(err => console.error('economy record', err)));
     ctx.waitUntil(postNewPatchNotes(env).catch(err => console.error('discord patch notes', err)));
     ctx.waitUntil(maintainRankings(env, { findCatalogCard }).catch(err => console.error('rankings', err)));
     // Weekly events (worker/events.js): returns at once while js/events-rules.js EVENTS_MODE is "off".
@@ -256,6 +271,24 @@ export async function handleApi(request, env, url) {
   await ensureTesterSchema(env);
   // Cards in a binder pocket can't leave the account (worker/binder-lock.js): the triggers go in before any write.
   if (method !== "GET" && method !== "HEAD") await ensureBinderLock(env, ensureGradingSchema);
+  // The banner, maintenance mode and paused features the owner sets in the admin panel (worker/site-state.js).
+  // Pull rates and pack sales from the admin panel (worker/admin-shop.js) go on the sets before anything rips or prices.
+  const shop = await shopState(env);
+  if (path === "/api/errors" && method === "POST") return handlePageError(request, env, json);
+  if (path === "/api/site" && method === "GET") return json({ ...(await publicSite(env)), odds: shop.odds, sales: shop.sales, boosts: shop.boosts, cards: shop.cards });
+  const ownerAsking = async () => {
+    const auth = await requireRealUser(request, env);
+    return !auth.response && (await isTestAdmin(env, auth.user));
+  };
+  const gate = await siteGate(env, path, method, ownerAsking);
+  if (gate) return json({ error: gate.error, maintenance: gate.maintenance || undefined, paused: gate.paused || undefined }, gate.status);
+  // Muted players can't post, frozen players can't trade (worker/sanctions.js). Nobody looked up unless someone is.
+  const sanctionKind = sanctionKindFor(path, method);
+  if (sanctionKind && (await anySanction(env, sanctionKind))) {
+    const auth = await requireRealUser(request, env);
+    const s = auth.response ? null : await sanctionOf(env, auth.user.id, sanctionKind);
+    if (s) return json({ error: sanctionMessage(sanctionKind, s) }, 403);
+  }
   if (path.startsWith('/api/battles')) {
     return handleBattles(path, method, request, env, {
       json, requireUser, readJson, loadSave, loadSetCards, loadSealed, loadProducts, packCost, ensureSocialSchema,
@@ -269,11 +302,17 @@ export async function handleApi(request, env, url) {
 
   // The owner's admin panel (worker/admin.js): every route answers only the owner, anyone else gets a 404.
   if (path === '/api/admin' || path.startsWith('/api/admin/')) {
-    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards });
+    return handleAdmin(path, method, request, env, { json, requireRealUser, readJson, findCatalogCard, loadSealed, loadProducts, loadSetCards, packCost, sellValue });
   }
   // Promo codes (worker/promos.js): poke-pack.rip/redeem.
   if (path === '/api/redeem') {
     return handleRedeem(request, env, {
+      json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
+    });
+  }
+  // Messages from the owner (with gifts) and player reports (worker/admin-mail.js).
+  if (path === '/api/mail' || path.startsWith('/api/mail/') || path === '/api/report') {
+    return handleMail(path, method, request, env, {
       json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
     });
   }
@@ -583,6 +622,9 @@ async function signin(request, env) {
     await signinFailed(env, request, handle, user?.id);
     return json({ error: "Wrong handle or password." }, 401);
   }
+  // Suspended from the admin panel (worker/sanctions.js): the password was right, but no session.
+  const ban = await sanctionOf(env, user.id, "ban");
+  if (ban) return json({ error: sanctionMessage("ban", ban), banned: true }, 403);
   // Two-step on: the password was right, now the app's code (POST /api/auth/signin/code).
   if (await totpOn(env, user.id)) {
     return json({ twoStep: true, ticket: await makeSigninTicket(env, user.id) });
@@ -1667,6 +1709,12 @@ async function requireRealUser(request, env) {
     return { response: json({ error: "Sign in first." }, 401, clearCookie(request)) };
   }
   const { sid: _s, expires_at: _e, ...user } = row;
+  // A suspended player reads as signed out everywhere (the ban also deleted their sessions; this covers any made after).
+  const ban = await sanctionOf(env, user.id, "ban");
+  if (ban) {
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+    return { response: json({ error: sanctionMessage("ban", ban), banned: true }, 401, clearCookie(request)) };
+  }
   await ensureSecuritySchema(env);
   // "Last seen" on the devices list: written beside the request, not in front of it.
   later(request, touchSession(env, sid).catch(() => null));
@@ -1889,7 +1937,8 @@ async function loadSetFile(env, request, set) {
 
 async function loadSetCards(env, request, set) {
   await freshPrices(env);
-  if (setCache.has(set.id)) return setCache.get(set.id);
+  // Card fixes from the admin panel (js/card-edits.js) are laid on the cached cards each time they are handed out.
+  if (setCache.has(set.id)) return applyCardEdits(setCache.get(set.id));
   if (set.viewOf) {
     // ME and XY Black Star Promos: the promos filed in the other sets' files (and,
     // for XY, in the set's own file: dataSetsOf names it among its sources).
@@ -1898,11 +1947,11 @@ async function loadSetCards(env, request, set) {
     );
     const own = homeCards(set, lists);
     setCache.set(set.id, own);
-    return own;
+    return applyCardEdits(own);
   }
   const all = [...(await loadSetFile(env, request, set)), ...BASIC_ENERGY];
   setCache.set(set.id, all);
-  return all;
+  return applyCardEdits(all);
 }
 
 async function loadSealed(env, request) {
@@ -1951,10 +2000,13 @@ async function loadBoxContents(env, request) {
   return boxContentsCache || {};
 }
 
-async function packCost(env, request, set) {
+// A pack's price with any pack sale on (js/catalog.js saleRate); { list: true } is the price before the sale, which the
+// free first rip and the pull rate editor's return preview go by.
+async function packCost(env, request, set, { list = false } = {}) {
+  await shopState(env);
   const pack = (await loadSealed(env, request))?.[set.id]?.boosterPack;
-  if (typeof pack === "number" && pack > 0) return money(pack);
-  return money(set.cost);
+  const base = typeof pack === "number" && pack > 0 ? pack : set.listCost ?? set.cost;
+  return list ? money(base) : salePrice(set.id, "packs", base);
 }
 
 async function findCatalogCard(env, request, cardId) {
@@ -2070,7 +2122,9 @@ function sanitizeClaim(raw) {
     coins: Math.min(coinCap, Math.max(floor, money(raw.coins))),
     collection,
     reverses,
-    lastDaily: typeof raw.lastDaily === "number" ? Math.min(now, raw.lastDaily) : null,
+    // The coin jar (js/bank.js) fills from this clock, so an old or forged value would hand a new account a full jar
+    // plus the welcome-back gift on its first collect. A claim starts with at most one hour waiting, like a new account.
+    lastDaily: typeof raw.lastDaily === "number" && Number.isFinite(raw.lastDaily) ? Math.min(now, Math.max(now - 60 * 60 * 1000, raw.lastDaily)) : null,
     packsOpened,
     pulls: clampInt(raw.pulls, 0, packsOpened * CLAIM_CARDS_PER_PACK),
     packsSinceHit: clampInt(raw.packsSinceHit, 0, packsOpened),

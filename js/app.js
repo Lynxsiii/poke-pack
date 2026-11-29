@@ -41,10 +41,12 @@ import {
   foldKits,
   setCategory,
   SET_CATEGORIES,
+  saleRate,
+  setShopSales,
 } from "./catalog.js";
 import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from "./card-home.js";
 import { createCardPicker } from "./card-picker.js?v=3";
-import { HIT_RARITIES, canPullReverse, isHit, tallyRarity } from "./engine.js";
+import { HIT_RARITIES, applyOdds, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
 import { sfx, configureSfx } from "./sfx.js?v=3";
 import { createTear } from "./tear.js?v=2";
@@ -104,7 +106,9 @@ import { bannerBlockHtml } from "./mastery-banner.js";
 import { masteryShelfProfileHtml } from "./mastery-shelf.js";
 import * as questArea from "./quest-area.js?v=12";
 import * as levelUi from "./level-ui.js";
-import { jarState } from "./bank.js?v=1";
+import { jarState } from "./bank.js?v=2";
+import { setBoosts, activeBoosts } from "./boosts.js";
+import { setCardEdits, applyCardEdits } from "./card-edits.js";
 import { jarHtml } from "./coin-jar.js?v=1";
 import { rollFigures, growBars, flyCoins, markPicks, landPreview } from "./acct-motion.js";
 import { avatarPickerHtml, initAvatarPicker, resetAvatarPicker } from "./avatar-picker.js";
@@ -181,6 +185,7 @@ import { initThisWeek } from "./this-week.js?v=1";
 import { initLiveRips } from "./live-rips.js?v=1";
 import { renderLegalPage, LEGAL_TITLES } from "./legal-page.js?v=9";
 import { initRedeem } from "./redeem-page.js?v=1";
+import { initMail } from "./mail-page.js?v=1";
 import { ageFieldsHtml, agreeRowHtml, readAgeFields, ageBlocked, blockAge, UNDERAGE_HTML, syncTermsSheet } from "./terms-sheet.js?v=1";
 
 const state = loadState();
@@ -502,6 +507,7 @@ const els = {
   viewNotes: document.getElementById("view-notes"),
   viewLegal: document.getElementById("view-legal"),
   viewRedeem: document.getElementById("view-redeem"),
+  viewMail: document.getElementById("view-mail"),
   viewAdmin: document.getElementById("view-admin"),
   homeKicker: document.getElementById("home-kicker"),
   homeBody: document.getElementById("home-body"),
@@ -1202,6 +1208,11 @@ function renderHeader() {
   paintMeMenus(trainer);
   // The owner's Admin link (worker/admin.js checks again on every call).
   document.querySelectorAll("[data-owner-only]").forEach((el) => { el.hidden = !trainer?.owner; });
+  // Mail from Poke Pack (js/mail-page.js): checked once per account, then every few minutes with the site notice.
+  if (mailPage && (cloudUser?.id || "") !== mailCheckedFor) {
+    mailCheckedFor = cloudUser?.id || "";
+    if (mailCheckedFor) mailPage.refresh(); else paintMailCount(0);
+  }
 }
 
 /** The menu under your name (computers) and the head of the phone menu: who you are, your level, your links. */
@@ -1684,6 +1695,13 @@ function paintWrapperChoice() {
     const was = rip.dataset.cost ? Number(rip.dataset.cost) : NaN;
     rip.dataset.cost = String(cost);
     rollShopFigure(fig, was, cost);
+    // A pack sale from the admin panel (worker/admin-shop.js): the price is already the sale price, this says so.
+    const off = Math.round((1 - saleRate(liveSet.id, "packs")) * 100);
+    let tag = rip.querySelector(".rip-off");
+    if (off > 0 && !freeHere) {
+      if (!tag) { tag = document.createElement("span"); tag.className = "rip-off"; rip.querySelector(".rip-p")?.prepend(tag); }
+      tag.textContent = `${off}% off`;
+    } else tag?.remove();
     rip.disabled = signed && !affordable && !freeHere;
     rip.classList.toggle("is-free", freeHere || visitorKind === "free" || visitorKind === "keep");
   }
@@ -5453,6 +5471,8 @@ async function renderProfile() {
               : data.relation === "pending-in"
                 ? `<button class="solid" type="button" data-friend-accept="${esc(user.handle)}">Accept friend</button>`
                 : `<button class="solid" type="button" data-friend-add="${esc(user.handle)}">Add friend</button>`) + `<a class="ghost" href="/trades/new/${esc(user.handle)}">Trade</a>`; // trades
+    // Report: anyone signed in, on someone else's profile (js/report-sheet.js).
+    const reportBtn = signed && !mine ? `<button class="text-btn" type="button" data-report="${esc(user.handle)}">Report</button>` : "";
 
     // The Graded section: slabs the trainer chose to show, drawn with the real face.
     const gradedSlabs = Array.isArray(data.graded) ? data.graded : [];
@@ -5467,7 +5487,7 @@ async function renderProfile() {
     }
     // The page itself (hero, then the trainer's sections in their order) lives in js/profile-view.js.
     if (view !== "profile") return; // left the profile while it loaded: it must not paint the room
-    const page = profileView.profilePageHtml({ data, mine, signed, friendBtn, gradedSlabs, deps: profileDeps() });
+    const page = profileView.profilePageHtml({ data, mine, signed, friendBtn: friendBtn + reportBtn, gradedSlabs, deps: profileDeps() });
     els.profileBody.innerHTML = page.html;
     // Their best places on the boards (js/rankings.js), under the name once it's known.
     standingLine(api, user.handle).then((line) => {
@@ -6198,6 +6218,7 @@ const VIEW_SECTIONS = {
   legal: "viewLegal",
   social: "viewSocial",
   redeem: "viewRedeem",
+  mail: "viewMail",
   admin: "viewAdmin",
 };
 
@@ -6224,6 +6245,7 @@ const VIEW_PATHS = {
   legal: "/legal",
   social: "/social",
   redeem: "/redeem",
+  mail: "/mail",
   admin: "/admin",
 };
 
@@ -6232,6 +6254,7 @@ const PATH_VIEWS = {
   "/home": "home",
   "/index.html": "home",
   "/packs": "catalog",
+  "/mail": "mail",
   "/battles": "battles",
   "/gear": "gear",
   "/sleeves": "gear",
@@ -6290,6 +6313,7 @@ const VIEW_TITLES = {
   legal: "Legal | poke-pack.rip",
   social: "Social | poke-pack.rip",
   redeem: "Redeem a code | poke-pack.rip",
+  mail: "Mail | poke-pack.rip",
   admin: "Admin | poke-pack.rip",
 };
 
@@ -6325,6 +6349,7 @@ const VIEW_RENDER = {
   legal: () => renderLegalPage(els.legalBody, legalDoc),
   social: () => renderSocial(),
   redeem: () => redeemPage.show(redeemPath),
+  mail: () => mailPage.show(),
   admin: () => showAdmin(),
 };
 
@@ -6472,7 +6497,7 @@ const VIEW_AREA = {
   collection: "coll", vault: "coll", binder: "coll", grading: "coll", gear: "coll",
   casino: "casino", battles: "casino",
   social: "comm", rankings: "comm", trades: "comm",
-  account: "you", auth: "you", profile: "you", settings: "you", notes: "you", redeem: "you", admin: "you",
+  account: "you", auth: "you", profile: "you", settings: "you", notes: "you", redeem: "you", mail: "you", admin: "you",
 };
 
 /** On a computer the header is a side menu, so its list of pages stays open. */
@@ -8302,7 +8327,11 @@ function wrapperFor(id, set = liveSet) {
 /** Set files boot asked for early (prefetchSetFiles), handed to the first caller that wants each one. */
 const setFilePrefetch = new Map();
 
+// Card fixes from the admin panel (js/card-edits.js) go onto every set file as it arrives.
 function fetchSetFile(url) {
+  return fetchSetFileRaw(url).then(applyCardEdits);
+}
+function fetchSetFileRaw(url) {
   const early = setFilePrefetch.get(url);
   if (early) {
     setFilePrefetch.delete(url);
@@ -9981,6 +10010,11 @@ els.profileBody?.addEventListener("click", async (e) => {
     setView("social", { handle: dm.dataset.openDm });
     return;
   }
+  const rep = e.target.closest("[data-report]");
+  if (rep) {
+    import("./report-sheet.js?v=1").then(({ openReport }) => openReport(rep.dataset.report, { api, esc, toast })).catch(() => toast("Couldn't open the report. Try again."));
+    return;
+  }
   const add = e.target.closest("[data-friend-add]");
   const accept = e.target.closest("[data-friend-accept]");
   const remove = e.target.closest("[data-friend-remove]");
@@ -11422,16 +11456,106 @@ function showTcg() {
     });
 }
 
+/* The owner's banner and maintenance notice (set in /admin/site, served by GET /api/site, worker/site-state.js).
+   A closed banner stays closed on this device until a new one goes up; the maintenance notice can't be closed. */
+const SITE_NOTICE_SEEN = "pp-site-notice-closed";
+let siteNoticeAt = 0;
+/* Page errors go to the admin panel's error feed (worker/admin-insights.js): our own scripts only, each message once per
+   page load, at most five. */
+{
+  const sent = new Set();
+  const report = (message, stack, file) => {
+    if (sent.size >= 5 || !message || sent.has(message)) return;
+    if (file && !String(file).startsWith(location.origin)) return;
+    sent.add(message);
+    try {
+      fetch("/api/errors", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: String(message).slice(0, 300), stack: String(stack || "").slice(0, 1500), path: location.pathname }) }).catch(() => {});
+    } catch { /* never let reporting break the page */ }
+  };
+  window.addEventListener("error", (e) => { if (e.error || e.message) report(e.message || String(e.error), e.error?.stack, e.filename); });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason;
+    if (r && (r.status || r.name === "AbortError")) return; // an API answer the page already handles, or a cancelled fetch
+    report(r?.message || String(r), r?.stack, null);
+  });
+}
+
+/* Pull rates and pack sales the owner set in the admin panel (worker/admin-shop.js) come with /api/site: the same
+   tables and sale list the Worker rips and charges with, so the odds pages and the prices shown match. */
+let shopSig = "";
+function applyShop(site) {
+  const sig = JSON.stringify([site.odds || {}, site.sales || [], site.boosts || [], site.cards || {}]);
+  if (sig === shopSig) return;
+  const first = !shopSig;
+  shopSig = sig;
+  applyOdds(PLAYABLE_SETS, site.odds || {});
+  setShopSales(site.sales || []);
+  setBoosts(site.boosts || []);
+  setCardEdits(site.cards || {});
+  for (const list of Object.values(setCache)) applyCardEdits(list);
+  if (first && sig === "[{},[],[],{}]") return;
+  try {
+    renderHeader();
+    if (packPhase !== "idle") return;
+    if (view === "home") renderHome();
+    if (view === "shop") renderShop();
+  } catch { /* the next paint picks it up */ }
+}
+async function loadSiteNotice(force = false) {
+  const box = document.getElementById("site-notice");
+  if (!box || (!force && Date.now() - siteNoticeAt < 60_000)) return;
+  siteNoticeAt = Date.now();
+  let site = null;
+  try {
+    const res = await fetch("/api/site", { credentials: "same-origin" });
+    if (res.ok) site = await res.json();
+  } catch { site = null; }
+  if (site) applyShop(site);
+  let closed = "";
+  try { closed = localStorage.getItem(SITE_NOTICE_SEEN) || ""; } catch { closed = ""; }
+  const maint = site?.maintenance?.on;
+  // With no banner of its own, a boost that is on says so in the same strip (js/boosts.js).
+  const boost = activeBoosts()[0];
+  const b = site?.banner || (boost ? { id: `boost-${boost.id}`, text: boost.note, tone: "party", link: boost.kind === "grading" ? "/grading" : "", linkLabel: "Grade a card" } : null);
+  if (!maint && (!b || b.id === closed)) { box.hidden = true; box.innerHTML = ""; return; }
+  const safeLink = (l) => (/^\/[A-Za-z0-9/_\-?=&#.]*$/.test(l) || /^https:\/\/[^\s"'<>]+$/.test(l) ? l : "");
+  if (maint) {
+    box.className = "site-notice is-maint";
+    box.innerHTML = `<p>${esc(site.maintenance.message || "The site is down for a quick fix. Back soon.")}</p>`;
+  } else {
+    const link = safeLink(b.link || "");
+    box.className = `site-notice is-${b.tone === "warn" ? "warn" : b.tone === "party" ? "party" : "info"}`;
+    box.innerHTML = `<p>${esc(b.text)}${link ? ` <a href="${esc(link)}"${link.startsWith("http") ? ' target="_blank" rel="noopener"' : " data-site-notice-link"}>${esc(b.linkLabel || "Take a look")}</a>` : ""}</p>
+      <button type="button" aria-label="Close" data-site-notice-close>&times;</button>`;
+    box.dataset.id = b.id;
+  }
+  box.hidden = false;
+}
+document.getElementById("site-notice")?.addEventListener("click", (e) => {
+  const box = e.currentTarget;
+  if (e.target.closest("[data-site-notice-close]")) {
+    try { localStorage.setItem(SITE_NOTICE_SEEN, box.dataset.id || ""); } catch {}
+    box.hidden = true;
+    return;
+  }
+  const a = e.target.closest("[data-site-notice-link]");
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); navigateTo(a.getAttribute("href")); }
+});
+loadSiteNotice(true);
+setInterval(() => { if (!document.hidden) { loadSiteNotice(); if (cloudUser) mailPage.refresh(); } }, 5 * 60_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSiteNotice(); });
+
 /* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
    the server answers only the owner anyway (worker/admin.js). */
-const ADMIN_ROUTE = /^\/admin(?:\/(?:promos|beta|test|log)(?:\/[a-f0-9]{18})?)?$/;
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|prices|shop|site|mail|reports|beta|test|economy|backups|errors|log))?$/;
 let adminPath = "/admin";
 let adminPage = null;
 let adminLoading = null;
 function showAdmin() {
   if (adminPage) return adminPage.show(adminPath);
   els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
-  adminLoading ||= Promise.all([import("./admin-page.js?v=1"), import("./search-rules.js?v=1")])
+  adminLoading ||= Promise.all([import("./admin-page.js?v=7"), import("./search-rules.js?v=1")])
     .then(([{ initAdmin }, rules]) => {
       adminPage = initAdmin({
         root: els.viewAdmin,
@@ -11440,6 +11564,8 @@ function showAdmin() {
         toast,
         isOwner: () => Boolean(cloudUser?.owner),
         reload: () => location.reload(),
+        refreshSite: () => loadSiteNotice(true),
+        oddsLabels: ODDS_LABELS,
         navigate: (path) => {
           if (!ADMIN_ROUTE.test(path)) return navigateTo(path);
           adminPath = path;
@@ -11458,6 +11584,33 @@ function showAdmin() {
       if (view === "admin") els.viewAdmin.innerHTML = `<div class="ad-page"><p class="rt-empty">Couldn't load the panel. Try again.</p></div>`;
     });
 }
+
+/* poke-pack.rip/mail: messages and gifts from Poke Pack (js/mail-page.js, worker/admin-mail.js). */
+// var, not let: renderHeader can run before this part of the file has (then mailPage is still undefined and it waits).
+var mailCheckedFor = "";
+var mailToldAbout = 0;
+function paintMailCount(n) {
+  document.querySelectorAll("[data-mail-count]").forEach((el) => { el.textContent = n > 9 ? "9+" : String(n); el.hidden = !n; });
+  document.querySelectorAll("[data-mail-dot]").forEach((el) => { el.hidden = !n; });
+  if (n > mailToldAbout && view !== "mail") toast(n === 1 ? "You have a message from Poke Pack." : `You have ${n} messages from Poke Pack.`);
+  mailToldAbout = n;
+}
+var mailPage = initMail({
+  root: els.viewMail,
+  api,
+  esc,
+  toast,
+  signedIn: () => Boolean(cloudUser),
+  signIn: () => openAuth("signin"),
+  applySave: (save) => {
+    if (!cloudUser || !save) return;
+    afterEconomy(save);
+    renderHeader();
+  },
+  onCount: paintMailCount,
+  navigate: (path) => navigateTo(path),
+});
+if (cloudUser) { mailCheckedFor = cloudUser.id; mailPage.refresh(); }
 
 /* poke-pack.rip/redeem: promo codes (js/redeem-page.js, worker/promos.js). */
 let redeemPath = "/redeem";

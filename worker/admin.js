@@ -23,10 +23,21 @@
      POST /api/admin/promos/codes/off        { code, off }
      GET  /api/admin/redemptions             the last 100 redemptions
      GET  /api/admin/catalog?set=<id>        a set's sealed products, the sleeves and coins, the binder editions (for the prize picker)
-     GET  /api/admin/card?id=<id>            one card's name, for the prize picker */
+     GET  /api/admin/card?id=<id>            one card's name, for the prize picker
+   Players, site switches and casino watch: worker/admin-players.js (routes listed there).
+   Mail, giveaways, reports, alts, Discord: worker/admin-mail.js (routes listed there).
+   Price checker and lock, rollbacks: worker/admin-tools.js (routes listed there). */
 import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
+import { sentMail, sendMail, listGiveaways, runGiveaway, listReports, setReport, openReportCount, findAlts, discordChannels, discordPost } from './admin-mail.js';
+import { backupView, backupPage } from './admin-backups.js';
+import { cardView, saveCard, resetCard, cardsList } from './admin-cards.js';
+import { boostsView, addBoost, endBoost } from './admin-boosts.js';
+import { economyView, topPlayers, errorsView, clearErrors, recordEconomy } from './admin-insights.js';
+import { oddsView, oddsPreview, saveOdds, resetOdds, salesView, addSale, endSale } from './admin-shop.js';
+import { priceCheck, lockPrice, unlockPrice, listLocks, tradePreview, rollbackTrade, packPreview, rollbackPack } from './admin-tools.js';
+import { searchPlayers, playerDetail, adjustPlayer, setSanction, liftSanction, siteView, setBanner, setMaintenance, setPaused, casinoWatch } from './admin-players.js';
 import { ensureBetaSchema, cleanCode, randInt } from './beta.js';
 import { loadGearCatalog } from './gear.js';
 import {
@@ -128,7 +139,7 @@ export async function liveStats(env) {
   const real = "COALESCE(tester, 0) = 0 AND id NOT LIKE 'tm\\_%' ESCAPE '\\'";
   const one = (sql, ...args) => env.DB.prepare(sql).bind(...args).first().catch(() => null);
   const since = await firstPackIdSince(env, now - DAY).catch(() => null);
-  const [players, joined1, joined7, active1h, active24, active7, online, coins, packs, redeemed, beta] = await Promise.all([
+  const [players, joined1, joined7, active1h, active24, active7, online, coins, packs, redeemed, beta, reports] = await Promise.all([
     one(`SELECT COUNT(*) AS n FROM users WHERE ${real}`),
     one(`SELECT COUNT(*) AS n FROM users WHERE ${real} AND created_at >= ?`, now - DAY),
     one(`SELECT COUNT(*) AS n FROM users WHERE ${real} AND created_at >= ?`, now - 7 * DAY),
@@ -142,6 +153,7 @@ export async function liveStats(env) {
       WHERE id >= ? AND user_id NOT LIKE 'tm\\_%' ESCAPE '\\'`, since),
     one('SELECT COUNT(*) AS n FROM promo_redemptions WHERE at >= ? AND test = 0', now - DAY),
     one('SELECT COUNT(*) AS n FROM users WHERE beta = 1'),
+    one("SELECT COUNT(*) AS n FROM player_reports WHERE status = 'open'"),
   ]);
   const n = (row, key = 'n') => Number(row?.[key] || 0);
   return {
@@ -149,7 +161,7 @@ export async function liveStats(env) {
     players: n(players), joinedToday: n(joined1), joinedWeek: n(joined7),
     activeHour: n(active1h), activeDay: n(active24), activeWeek: n(active7), online: n(online),
     coins: n(coins), avgCoins: n(coins, 'avg'),
-    packsDay: n(packs), packCoinsDay: n(packs, 'spent'), rippersDay: n(packs, 'rippers'),
+    packsDay: n(packs), packCoinsDay: n(packs, 'spent'), rippersDay: n(packs, 'rippers'), openReports: n(reports),
     redeemedDay: n(redeemed), betaMembers: n(beta),
   };
 }
@@ -244,6 +256,178 @@ export async function handleAdmin(path, method, request, env, deps) {
       return json(await promoDetail(env, one[1]));
     }
     if (sub === 'redemptions' && method === 'GET') return json({ log: await recentRedemptions(env, 100) });
+
+    // Players
+    if (sub === 'players' && method === 'GET') return json({ players: await searchPlayers(env, url.searchParams.get('q') || '') });
+    const pl = sub.match(/^players\/([a-z0-9_]{1,16})(?:\/(adjust|sanction|lift))?$/);
+    if (pl && !pl[2] && method === 'GET') return json(await playerDetail(env, pl[1]));
+    if (pl && pl[2] === 'adjust' && method === 'POST') {
+      const done = await adjustPlayer(env, pl[1], body, { ...deps, request });
+      await audit('player.adjust', `@${done.handle}`, { reason: done.reason, coins: done.coins, cards: done.cards, coinsBefore: done.coinsBefore, coinsAfter: done.coinsAfter });
+      return json({ done, ...(await playerDetail(env, done.handle)) });
+    }
+    if (pl && pl[2] === 'sanction' && method === 'POST') {
+      const done = await setSanction(env, user, pl[1], body);
+      await audit(`player.${done.kind}`, `@${done.handle}`, { until: done.until, reason: done.reason });
+      return json(await playerDetail(env, done.handle));
+    }
+    if (pl && pl[2] === 'lift' && method === 'POST') {
+      const done = await liftSanction(env, pl[1], body);
+      await audit(`player.${done.kind}.lift`, `@${done.handle}`);
+      return json(await playerDetail(env, done.handle));
+    }
+
+    // Site switches
+    if (sub === 'site' && method === 'GET') return json(await siteView(env));
+    if (sub === 'site/banner' && method === 'POST') {
+      const done = await setBanner(env, body);
+      await audit(done.cleared ? 'site.banner.clear' : 'site.banner', null, done.cleared ? null : { text: done.text, tone: done.tone, link: done.link, until: done.until });
+      return json(await siteView(env));
+    }
+    if (sub === 'site/maintenance' && method === 'POST') {
+      const done = await setMaintenance(env, body);
+      await audit(done.on ? 'site.maintenance.on' : 'site.maintenance.off', null, done.on ? { message: done.message } : null);
+      return json(await siteView(env));
+    }
+    if (sub === 'site/paused' && method === 'POST') {
+      const done = await setPaused(env, body);
+      await audit(done.paused ? 'site.pause' : 'site.unpause', done.key);
+      return json(await siteView(env));
+    }
+
+    // Mail, giveaways, reports, alts, Discord (worker/admin-mail.js)
+    if (sub === 'mail' && method === 'GET') return json({ mail: await sentMail(env) });
+    if (sub === 'mail' && method === 'POST') {
+      const done = await sendMail(env, request, user, body, deps);
+      await audit('mail.send', done.everyone ? 'everyone' : `@${done.to}`, { subject: done.subject, gift: done.gift });
+      return json({ done, mail: await sentMail(env) });
+    }
+    if (sub === 'giveaways' && method === 'GET') return json({ giveaways: await listGiveaways(env) });
+    if (sub === 'giveaways' && method === 'POST') {
+      const done = await runGiveaway(env, request, user, body, deps);
+      await audit('giveaway.run', done.name, { winners: done.winners, prize: done.prize, pool: done.pool });
+      return json({ done, giveaways: await listGiveaways(env) });
+    }
+    if (sub === 'reports' && method === 'GET') return json({ reports: await listReports(env, url.searchParams.get('status') || 'open'), open: await openReportCount(env) });
+    const rep = sub.match(/^reports\/([a-f0-9]{18})$/);
+    if (rep && method === 'POST') {
+      const done = await setReport(env, rep[1], body);
+      await audit(done.status === 'done' ? 'report.done' : 'report.reopen', `@${done.target}`, { outcome: done.outcome });
+      return json({ ok: true });
+    }
+    if (sub === 'alts' && method === 'GET') return json({ alts: await findAlts(env) });
+    if (sub === 'discord' && method === 'GET') return json({ channels: discordChannels(env) });
+    if (sub === 'discord' && method === 'POST') {
+      const done = await discordPost(env, body);
+      await audit('discord.post', done.channel, { text: done.text.slice(0, 300) });
+      return json({ ok: true, channels: discordChannels(env) });
+    }
+
+    // Prices and rollbacks (worker/admin-tools.js)
+    if (sub === 'price' && method === 'GET') return json(await priceCheck(env, request, url.searchParams.get('id'), deps));
+    if (sub === 'price/lock' && method === 'POST') {
+      const done = await lockPrice(env, request, user, body, deps);
+      await audit('price.lock', done.id, { name: done.name, coins: done.coins, before: done.before, reason: done.reason });
+      return json(await priceCheck(env, request, done.id, deps));
+    }
+    if (sub === 'price/unlock' && method === 'POST') {
+      const done = await unlockPrice(env, body);
+      await audit('price.unlock', done.id);
+      return json(await priceCheck(env, request, done.id, deps));
+    }
+    if (sub === 'locks' && method === 'GET') return json({ locks: await listLocks(env, request, deps) });
+    if (sub === 'rollback/trade' && method === 'GET') return json(await tradePreview(env, url.searchParams.get('id')));
+    if (sub === 'rollback/trade' && method === 'POST') {
+      const done = await rollbackTrade(env, user, body);
+      await audit('rollback.trade', done.id, { from: done.from, to: done.to, reason: done.reason });
+      return json(await tradePreview(env, done.id));
+    }
+    if (sub === 'rollback/pack' && method === 'GET') return json(await packPreview(env, url.searchParams.get('id')));
+    if (sub === 'rollback/pack' && method === 'POST') {
+      const done = await rollbackPack(env, user, body);
+      await audit('rollback.pack', `@${done.handle}`, { pack: done.id, set: done.set, refund: done.refund, reason: done.reason });
+      return json(await packPreview(env, done.id));
+    }
+
+    // Economy, whales and newbies, errors (worker/admin-insights.js)
+    if (sub === 'economy' && method === 'GET') {
+      // The cron fills this in every 10 minutes; the first look after a deploy fills it in now.
+      const view = await economyView(env, url.searchParams.get('days'));
+      if (!view.rows.length) { await recordEconomy(env, Date.now(), { backfill: 14 }); return json(await economyView(env, url.searchParams.get('days'))); }
+      return json(view);
+    }
+    if (sub === 'players-top' && method === 'GET') return json(await topPlayers(env));
+    if (sub === 'errors' && method === 'GET') return json(await errorsView(env));
+    if (sub === 'errors/clear' && method === 'POST') {
+      await clearErrors(env, body.key || null);
+      await audit('errors.clear', body.key || 'all');
+      return json(await errorsView(env));
+    }
+
+    // Backups (worker/admin-backups.js): reading only; each table download goes in the log once (its first page).
+    if (sub === 'backup' && method === 'GET') return json(await backupView(env));
+    const bk = sub.match(/^backup\/([a-z_]{1,40})$/);
+    if (bk && method === 'GET') {
+      const after = Number(url.searchParams.get('after')) || 0;
+      const page = await backupPage(env, bk[1], after);
+      if (!after) await audit('backup.download', bk[1]);
+      return json(page);
+    }
+
+    // Card editor (worker/admin-cards.js)
+    if (sub === 'card' && method === 'GET') return json(await cardView(env, request, url.searchParams.get('id'), deps));
+    if (sub === 'card' && method === 'POST') {
+      const done = await saveCard(env, request, body, deps);
+      await audit('card.edit', done.id, { name: done.name, edit: done.edit, before: done.before, reason: body.reason });
+      return json(await cardView(env, request, done.id, deps));
+    }
+    if (sub === 'card/reset' && method === 'POST') {
+      const done = await resetCard(env, body);
+      await audit('card.reset', done.id, { before: done.before });
+      return json(await cardView(env, request, done.id, deps));
+    }
+    if (sub === 'cards' && method === 'GET') return json({ cards: await cardsList(env) });
+
+    // Boosts (worker/admin-boosts.js)
+    if (sub === 'boosts' && method === 'GET') return json(await boostsView(env));
+    if (sub === 'boosts' && method === 'POST') {
+      const b = await addBoost(env, body);
+      await audit('boost.add', b.kind, { value: b.value, from: b.from, until: b.until, note: b.note });
+      return json(await boostsView(env));
+    }
+    if (sub === 'boosts/end' && method === 'POST') {
+      const b = await endBoost(env, body);
+      await audit('boost.end', b.kind, { id: b.id, value: b.value });
+      return json(await boostsView(env));
+    }
+
+    // Pull rates and pack sales (worker/admin-shop.js)
+    if (sub === 'odds' && method === 'GET') return json(await oddsView(env, request, url.searchParams.get('set'), deps));
+    if (sub === 'odds/preview' && method === 'POST') return json(await oddsPreview(env, request, body, deps));
+    if (sub === 'odds' && method === 'POST') {
+      const done = await saveOdds(env, request, body, deps);
+      await audit('odds.set', done.set, { name: done.name, tables: body.tables, returnPct: done.preview.returnPct });
+      return json(await oddsView(env, request, done.set, deps));
+    }
+    if (sub === 'odds/reset' && method === 'POST') {
+      const done = await resetOdds(env, body);
+      await audit('odds.reset', done.set, { name: done.name });
+      return json(await oddsView(env, request, done.set, deps));
+    }
+    if (sub === 'sales' && method === 'GET') return json(await salesView(env));
+    if (sub === 'sales' && method === 'POST') {
+      const sale = await addSale(env, body);
+      await audit('sale.add', sale.set, { pct: sale.pct, from: sale.from, until: sale.until });
+      return json(await salesView(env));
+    }
+    if (sub === 'sales/end' && method === 'POST') {
+      const sale = await endSale(env, body);
+      await audit('sale.end', sale.set, { id: sale.id, pct: sale.pct });
+      return json(await salesView(env));
+    }
+
+    // Casino watch
+    if (sub === 'casino' && method === 'GET') return json(await casinoWatch(env, Number(url.searchParams.get('days')) || 1));
 
     // Prize picker lookups
     if (sub === 'catalog' && method === 'GET') {

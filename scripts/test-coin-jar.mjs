@@ -140,4 +140,18 @@ assert.equal(jar('race').coins,300);
 const anon=await worker.fetch(new Request('https://poke-pack.rip/api/daily',{method:'POST',headers:{origin:'https://poke-pack.rip'}}),env);
 assert.equal(anon.status,401);
 
-console.log('coin jar tests passed: cap, carry-over, level cap, streak, welcome back, races, empty jar');
+// A guest save carried into sign-up can't bring an old jar clock: at most one hour waits, as for any new account.
+{
+  const res=await worker.fetch(new Request('https://poke-pack.rip/api/auth/signup',{method:'POST',headers:{'content-type':'application/json',origin:'https://poke-pack.rip'},
+    body:JSON.stringify({name:'claimer',handle:'claimer',password:'hunter22',color:'gold',birthYear:1995,birthMonth:5,agree:true,
+      localSave:{coins:25,collection:{},lastDaily:0,createdAt:0,packsOpened:0}})}),env);
+  assert.equal(res.status,201,await res.clone().text());
+  const sid=/pp_sid=([^;]+)/.exec(res.headers.get('set-cookie')||'')[1];
+  const row=db.prepare("SELECT p.last_daily FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.handle='claimer'").get();
+  assert.ok(row.last_daily>=Date.now()-HOUR_MS-5000,'the claimed clock starts at most an hour back');
+  const got=await worker.fetch(new Request('https://poke-pack.rip/api/daily',{method:'POST',headers:{origin:'https://poke-pack.rip',cookie:'pp_sid='+sid}}),env);
+  const body=await got.json();
+  assert.equal(got.status,200,JSON.stringify(body)); assert.equal(body.hours,1); assert.equal(body.welcome,0,'no welcome-back gift on a new account');
+}
+
+console.log('coin jar tests passed: cap, carry-over, level cap, streak, welcome back, races, empty jar, sign-up claim');
