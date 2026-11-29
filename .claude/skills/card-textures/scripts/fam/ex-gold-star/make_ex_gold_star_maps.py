@@ -52,6 +52,9 @@ CARD_VERSION = {cid: 5 for cid in ("ex8-107", "ex10-113", "ex7-107", "ex7-109", 
 # v6 (review r3): Entei's pale smoke (matte ink: the top-centre bank, the top-right bank, the right-edge column, two strands at the
 # lower right), two mane-spike tips at the top and the brown fur fringe under its armour, taken out of the ground by "postcut".
 CARD_VERSION["ex10-113"] = 6
+# v7 (2026-11-29, Noah's screenshot): Rayquaza's body fin under the head lit at its top; a background dab of the v5 hints sat on
+# the fin's red edge and GrabCut grew the ground over it. The dab is gone; nothing else in the map moves.
+CARD_VERSION["ex8-107"] = 7
 W, H = 600, 838
 # The map is drawn in scan space, then cropped to the art window's box and scaled to OUT_SIZE: WebKit decodes an image of
 # 128,000 px or more (500 KB of RGBA) asynchronously on a tile's first paint, so a full 600 x 838 map left the layers it
@@ -173,7 +176,7 @@ HINTS = {
                        (300, 235, 8), (255, 240, 6)]},  # Latios: the sky inside the wings (the centre seed took it for Pokémon)
     "ex8-107": {"fg": [(145, 205, 14), (245, 305, 14), (375, 346, 14), (510, 323, 10), (300, 150, 8), (330, 120, 8)],
                 "bg": [(275, 158, 16), (392, 188, 14), (392, 129, 14), (463, 146, 10), (304, 246, 10), (240, 210, 10), (270, 230, 10),
-                       (300, 215, 8), (250, 250, 8)],  # Rayquaza: the sky inside the coils
+                       (300, 215, 8)],  # Rayquaza: the sky inside the coils (v7: the (250, 250) dab sat on the body fin and lit its top)
                 # v5 (review r2): the thin arm crossing the sky to the upper right, its claw and the coil down the right edge are
                 # Pokémon; the grey sky under the head is ground (the window's centre seed had made it an unlit hole)
                 "cutl": [([(352, 275), (375, 250), (400, 225), (412, 207), (430, 190), (447, 177), (465, 167), (480, 160), (492, 154)], 8)],
@@ -488,9 +491,13 @@ def main():
     ap.add_argument("--cards", required=True)
     ap.add_argument("--only", default="")
     ap.add_argument("--debug-dir", default="")
+    ap.add_argument("--out-dir", default="", help="write the maps here instead of assets/foil/fam/ex-gold-star (trial runs)")
     ap.add_argument("--sam", default="", help="SAM2 ONNX model dir (see make_figure_masks.py): cut the Pokémon with a box prompt "
                     "instead of the dot-seeded GrabCut")
     args = ap.parse_args()
+    global OUT_DIR
+    if args.out_dir:
+        OUT_DIR = os.path.abspath(args.out_dir)
     sam = None
     if args.sam:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))

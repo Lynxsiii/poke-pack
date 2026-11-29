@@ -55,7 +55,9 @@ const V5 = new Set(["ex7-107", "ex7-109", "ex8-107", "ex10-113", "ex13-103", "ex
 /** v6 (review r3): Entei's pale smoke (the top-centre and top-right banks, the right-edge column, two strands at the lower right), two
  * mane-spike tips and the fur fringe under its armour out of the ground (matte ink on the real card). */
 const V6 = new Set(["ex10-113"]);
-const mapVersion = (card) => (V6.has(card.id) ? 6 : V5.has(card.id) ? 5 : 4);
+/** v7 (2026-11-29): Rayquaza's body fin under the head out of the ground (a background hint sat on its red edge and lit its top). */
+const V7 = new Set(["ex8-107"]);
+const mapVersion = (card) => (V7.has(card.id) ? 7 : V6.has(card.id) ? 6 : V5.has(card.id) ? 5 : 4);
 
 /**
  * Per-card tuning, from the audit photos: `sheen` scales the mirror ground (1 on light skies that light up as a silver sheet:
