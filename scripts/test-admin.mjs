@@ -192,4 +192,102 @@ eq(db.prepare("SELECT uses FROM promo_codes WHERE code = 'TESTME'").get().uses, 
 eq((await call('/api/redeem', 'POST', { code: 'TESTME' }, late.sid)).status, 200, 'so a real player can still have the one-time code');
 await call('/api/test-mode', 'POST', { enabled: false }, owner.sid);
 
+// ---- Drop 2: players, give or take, sanctions, site switches, casino watch --------------------------------------
+const ply = await signup('playerone');
+const found = await call('/api/admin/players?q=player', 'GET', null, owner.sid);
+ok(found.body.players.some((p) => p.handle === 'playerone'), 'player search by handle start');
+eq((await call('/api/admin/players?q=x', 'GET', null, ply.sid)).status, 404, 'not for players');
+const pd = await call('/api/admin/players/playerone', 'GET', null, owner.sid);
+eq(pd.status, 200);
+eq(pd.body.player.coins, 1000);
+eq((await call('/api/admin/players/nobodyhere', 'GET', null, owner.sid)).status, 404, 'unknown handle');
+
+eq((await call('/api/admin/players/playerone/adjust', 'POST', { coins: 50 }, owner.sid)).status, 400, 'a reason is required');
+const give = await call('/api/admin/players/playerone/adjust', 'POST', { coins: 250, cards: [{ id: 'me5-87', qty: 3 }], reason: 'giveaway winner' }, owner.sid);
+eq(give.status, 200, JSON.stringify(give.body));
+eq(coinsOf(ply.id), 1250, 'coins given');
+eq(qtyOf(ply.id, 'me5-87').qty, 3, 'cards given');
+const take = await call('/api/admin/players/playerone/adjust', 'POST', { coins: -5000, cards: [{ id: 'me5-87', qty: -2 }], reason: 'undo a bug payout' }, owner.sid);
+eq(take.status, 200, JSON.stringify(take.body));
+eq(coinsOf(ply.id), 0, 'a take never goes below zero');
+eq(qtyOf(ply.id, 'me5-87').qty, 1, 'cards taken');
+eq((await call('/api/admin/players/playerone/adjust', 'POST', { cards: [{ id: 'me5-87', qty: -5 }], reason: 'too many' }, owner.sid)).status, 400, "can't take more than they have");
+eq(qtyOf(ply.id, 'me5-87').qty, 1, 'nothing changed on a refused take');
+const hist = await call('/api/admin/players/playerone', 'GET', null, owner.sid);
+eq(hist.body.history.filter((h) => h.action === 'player.adjust').length, 2, 'both changes in their history');
+
+// Mute: chat refuses; lift: chat works again.
+const mute = await call('/api/admin/players/playerone/sanction', 'POST', { kind: 'mute', minutes: 60, reason: 'spam' }, owner.sid);
+eq(mute.status, 200, JSON.stringify(mute.body));
+eq(mute.body.sanctions[0].kind, 'mute');
+const muted = await call('/api/chat', 'POST', { body: 'hello' }, ply.sid);
+eq(muted.status, 403, 'a muted player cannot chat');
+ok(/muted/.test(muted.body.error) && /spam/.test(muted.body.error), 'and is told why');
+ok((await call('/api/chat', 'POST', { body: 'hello there' }, other.sid)).status !== 403, 'someone else still can');
+await call('/api/admin/players/playerone/lift', 'POST', { kind: 'mute' }, owner.sid);
+ok((await call('/api/chat', 'POST', { body: 'back again' }, ply.sid)).status !== 403, 'lifted');
+
+// Trade freeze.
+await call('/api/admin/players/playerone/sanction', 'POST', { kind: 'trade', minutes: '', reason: 'looking into a trade' }, owner.sid);
+const tf = await call('/api/trades', 'POST', { to: 'someone', give: [], take: [], giveCoins: 1 }, ply.sid);
+eq(tf.status, 403, 'a frozen player cannot trade');
+ok(/frozen/.test(tf.body.error), 'frozen message');
+await call('/api/admin/players/playerone/lift', 'POST', { kind: 'trade' }, owner.sid);
+
+// Ban: signed out at once, sign in refused with the reason, the owner can't ban themself.
+eq((await call('/api/admin/players/polar/sanction', 'POST', { kind: 'ban', reason: 'oops' }, owner.sid)).status, 400, 'no banning the owner');
+await call('/api/admin/players/playerone/sanction', 'POST', { kind: 'ban', minutes: 1440, reason: 'cheating' }, owner.sid);
+eq((await call('/api/me', 'GET', null, ply.sid)).status, 401, 'the ban signs them out');
+const si = await call('/api/auth/signin', 'POST', { handle: 'playerone', password: 'hunter22' });
+eq(si.status, 403, 'and they cannot sign in');
+ok(/suspended/.test(si.body.error) && /cheating/.test(si.body.error), 'they see why');
+await call('/api/admin/players/playerone/lift', 'POST', { kind: 'ban' }, owner.sid);
+eq((await call('/api/auth/signin', 'POST', { handle: 'playerone', password: 'hunter22' })).status, 200, 'lifted ban: sign in works');
+ok((await call('/api/admin/audit', 'GET', null, owner.sid)).body.log.some((r) => r.action === 'player.ban' && r.target === '@playerone'), 'ban audited');
+
+// Site: banner, maintenance, paused features.
+eq((await call('/api/site')).body.banner, null, 'no banner yet');
+eq((await call('/api/admin/site/banner', 'POST', { text: 'Double XP weekend', tone: 'party', link: '/redeem', hours: 2 }, owner.sid)).status, 200);
+eq((await call('/api/site')).body.banner.text, 'Double XP weekend', 'banner served to everyone');
+eq((await call('/api/admin/site/banner', 'POST', { text: 'Bad link', link: 'javascript:alert(1)' }, owner.sid)).status, 400, 'only site or https links');
+await call('/api/admin/site/banner', 'POST', { clear: true }, owner.sid);
+eq((await call('/api/site')).body.banner, null, 'banner taken down');
+
+await call('/api/admin/site/paused', 'POST', { key: 'chat', paused: true }, owner.sid);
+const pausedChat = await call('/api/chat', 'POST', { body: 'hi' }, other.sid);
+eq(pausedChat.status, 503, 'a paused feature refuses players');
+ok((await call('/api/chat', 'POST', { body: 'owner hi' }, owner.sid)).status !== 503, 'but not the owner');
+eq((await call('/api/site')).body.paused, ['chat']);
+await call('/api/admin/site/paused', 'POST', { key: 'chat', paused: false }, owner.sid);
+ok((await call('/api/chat', 'POST', { body: 'hi again' }, other.sid)).status !== 503, 'resumed');
+
+await call('/api/admin/site/maintenance', 'POST', { on: true, message: 'Back in 10 minutes.' }, owner.sid);
+const mt = await call('/api/chat', 'POST', { body: 'hi' }, other.sid);
+eq(mt.status, 503, 'maintenance refuses writes');
+eq(mt.body.error, 'Back in 10 minutes.', 'with the message');
+eq((await call('/api/me', 'GET', null, other.sid)).status, 200, 'reads still work');
+eq((await call('/api/auth/signin', 'POST', { handle: 'someone', password: 'hunter22' })).status, 200, 'signing in still works');
+eq((await call('/api/admin/site/maintenance', 'POST', { on: false }, owner.sid)).status, 200, 'the owner can always turn it off');
+ok((await call('/api/chat', 'POST', { body: 'hi after' }, other.sid)).status !== 503, 'maintenance off');
+
+// Casino watch: the house's result and a pair of players flipping each other again and again.
+// Settled flips written straight in (the casino's own triggers only allow its own settle path; this is a test database).
+for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'coinflips'").all()) db.exec(`DROP TRIGGER "${name}"`);
+const flip = db.prepare(`INSERT INTO coinflips (id, host_id, request_id, status, bot, host_stake, host_value, guest_id, guest_stake, guest_value, winner, created_at, expires_at, flipped_at)
+  VALUES (?, ?, ?, 'done', ?, '[]', ?, ?, '[]', ?, ?, ?, ?, ?)`);
+const nowT = Date.now();
+flip.run('b1', other.id, 'r1', 1, 1000, 'house', 900, 'guest', nowT, nowT, nowT); // house wins 1000
+flip.run('b2', other.id, 'r2', 1, 2000, 'house', 1800, 'host', nowT, nowT, nowT); // house pays 1800
+for (let i = 0; i < 7; i++) flip.run(`p${i}`, friend.id, `rp${i}`, 0, 20000, guesser.id, 20000, 'guest', nowT, nowT, nowT); // guesser wins every time
+const cw = await call('/api/admin/casino?days=7', 'GET', null, owner.sid);
+eq(cw.status, 200, JSON.stringify(cw.body));
+ok(cw.body.games.length === 6, 'six games');
+const botRow = cw.body.games.find((g) => g.key === 'flip-bot');
+eq([botRow.plays, botRow.house], [2, -800], 'house result against the bot');
+eq(cw.body.winners[0], { handle: 'someone', net: 800, plays: 2 }, 'biggest winner');
+const pair = cw.body.pairs[0];
+ok(pair && pair.flips === 7 && pair.flagged, 'the farming pair is flagged');
+eq(Math.abs(pair.toA), 140000);
+ok((pair.toA > 0 ? pair.a : pair.b) === 'guesser', 'value ran to the guesser');
+
 console.log(`admin + promos ok (${checks} checks)`);

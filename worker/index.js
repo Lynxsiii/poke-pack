@@ -90,6 +90,8 @@ import {
 import { handleRankings, maintainRankings, ensureRankSchema, clearRankStmts, CLAIM_STAT } from "./rankings.js";
 import { handleEvents, maintainEvents, clearEventStmts } from "./events.js";
 import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js";
+import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
+import { publicSite, siteGate } from "./site-state.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
 
 const SESSION_DAYS = 30;
@@ -256,6 +258,21 @@ export async function handleApi(request, env, url) {
   await ensureTesterSchema(env);
   // Cards in a binder pocket can't leave the account (worker/binder-lock.js): the triggers go in before any write.
   if (method !== "GET" && method !== "HEAD") await ensureBinderLock(env, ensureGradingSchema);
+  // The banner, maintenance mode and paused features the owner sets in the admin panel (worker/site-state.js).
+  if (path === "/api/site" && method === "GET") return json(await publicSite(env));
+  const ownerAsking = async () => {
+    const auth = await requireRealUser(request, env);
+    return !auth.response && (await isTestAdmin(env, auth.user));
+  };
+  const gate = await siteGate(env, path, method, ownerAsking);
+  if (gate) return json({ error: gate.error, maintenance: gate.maintenance || undefined, paused: gate.paused || undefined }, gate.status);
+  // Muted players can't post, frozen players can't trade (worker/sanctions.js). Nobody looked up unless someone is.
+  const sanctionKind = sanctionKindFor(path, method);
+  if (sanctionKind && (await anySanction(env, sanctionKind))) {
+    const auth = await requireRealUser(request, env);
+    const s = auth.response ? null : await sanctionOf(env, auth.user.id, sanctionKind);
+    if (s) return json({ error: sanctionMessage(sanctionKind, s) }, 403);
+  }
   if (path.startsWith('/api/battles')) {
     return handleBattles(path, method, request, env, {
       json, requireUser, readJson, loadSave, loadSetCards, loadSealed, loadProducts, packCost, ensureSocialSchema,
@@ -583,6 +600,9 @@ async function signin(request, env) {
     await signinFailed(env, request, handle, user?.id);
     return json({ error: "Wrong handle or password." }, 401);
   }
+  // Suspended from the admin panel (worker/sanctions.js): the password was right, but no session.
+  const ban = await sanctionOf(env, user.id, "ban");
+  if (ban) return json({ error: sanctionMessage("ban", ban), banned: true }, 403);
   // Two-step on: the password was right, now the app's code (POST /api/auth/signin/code).
   if (await totpOn(env, user.id)) {
     return json({ twoStep: true, ticket: await makeSigninTicket(env, user.id) });
@@ -1667,6 +1687,12 @@ async function requireRealUser(request, env) {
     return { response: json({ error: "Sign in first." }, 401, clearCookie(request)) };
   }
   const { sid: _s, expires_at: _e, ...user } = row;
+  // A suspended player reads as signed out everywhere (the ban also deleted their sessions; this covers any made after).
+  const ban = await sanctionOf(env, user.id, "ban");
+  if (ban) {
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+    return { response: json({ error: sanctionMessage("ban", ban), banned: true }, 401, clearCookie(request)) };
+  }
   await ensureSecuritySchema(env);
   // "Last seen" on the devices list: written beside the request, not in front of it.
   later(request, touchSession(env, sid).catch(() => null));

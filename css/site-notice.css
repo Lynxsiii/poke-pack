@@ -1,0 +1,9 @@
+/* The owner's banner and maintenance notice across the top of every page (js/app.js loadSiteNotice, set in /admin/site). */
+.site-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 12px 10px 14px; background: var(--box); border: var(--line-w, 2px) solid var(--rule); box-shadow: inset 4px 0 0 var(--k-2); color: var(--k); font: 600 15px/1.35 var(--font); }
+.site-notice[hidden] { display: none; }
+.site-notice.is-party { box-shadow: inset 4px 0 0 var(--yel); }
+.site-notice.is-warn, .site-notice.is-maint { box-shadow: inset 4px 0 0 var(--bad); }
+.site-notice p { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.site-notice a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.site-notice button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; background: none; border: 0; color: var(--k-2); font: 700 20px/1 var(--font-h); cursor: pointer; }
+.site-notice button:hover { color: var(--k); }

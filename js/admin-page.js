@@ -4,6 +4,9 @@
      /admin              live numbers
      /admin/promos       promo codes: make one, the list
      /admin/promos/<id>  one promo: switch, window, codes, who redeemed, how they stuck around
+     /admin/players      find a player; /admin/players/<handle>: everything about them, give or take, ban, mute, freeze
+     /admin/casino       the house's result per game, biggest winners, coinflip pairs to look at
+     /admin/site         banner, maintenance mode, paused features
      /admin/beta         beta invite codes and testers
      /admin/test         test mode (worker/test-mode.js)
      /admin/log          everything done in the panel
@@ -15,6 +18,9 @@
 const TABS = [
   ["", "Overview"],
   ["promos", "Promo codes"],
+  ["players", "Players"],
+  ["casino", "Casino"],
+  ["site", "Site"],
   ["beta", "Beta"],
   ["test", "Test mode"],
   ["log", "Log"],
@@ -42,6 +48,14 @@ export function initAdmin(deps) {
   let tm = null;
   let log = null;
   let catalog = null;
+  let players = null;
+  let playerQ = "";
+  let handle = "";
+  let player = null;
+  let casino = null;
+  let casinoDays = 1;
+  let site = null;
+  const adjust = { cards: [] };
   let made = null;
   let busy = false;
   // The prize being built in the new-promo form.
@@ -62,7 +76,8 @@ export function initAdmin(deps) {
         <p class="ad-note">There's nothing here. <a class="tlink" href="/home" data-ad-link>Go home</a></p></div>`;
       return;
     }
-    const body = tab === "promos" ? (promoId ? promoPage() : promosPage()) : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : overviewPage();
+    const body = tab === "promos" ? (promoId ? promoPage() : promosPage()) : tab === "players" ? (handle ? playerPage() : playersPage())
+      : tab === "casino" ? casinoPage() : tab === "site" ? sitePage() : tab === "beta" ? betaPage() : tab === "test" ? testPage() : tab === "log" ? logPage() : overviewPage();
     root.innerHTML = `<div class="ad-page">
       <header class="ad-head"><h1 class="page-title">Admin</h1>${tabs()}</header>
       ${body}</div>`;
@@ -258,11 +273,23 @@ export function initAdmin(deps) {
   const ACTION_WORDS = {
     "beta.reset": "Turned off the old beta codes and made new ones", "beta.codes.make": "Made beta codes", "beta.codes.off": "Turned off a beta code",
     "beta.member.remove": "Took the beta away", "promo.create": "Made a promo", "promo.update": "Changed a promo", "promo.code.off": "Turned off a promo code",
-    "promo.code.on": "Turned a promo code back on",
+    "promo.code.on": "Turned a promo code back on", "player.adjust": "Gave or took", "player.ban": "Banned", "player.mute": "Muted",
+    "player.trade": "Froze trading", "player.ban.lift": "Lifted a ban", "player.mute.lift": "Lifted a mute", "player.trade.lift": "Unfroze trading",
+    "site.banner": "Put up a banner", "site.banner.clear": "Took the banner down", "site.maintenance.on": "Turned maintenance on",
+    "site.maintenance.off": "Turned maintenance off", "site.pause": "Paused", "site.unpause": "Resumed",
   };
   function detailText(d) {
     if (!d) return "";
     if (Array.isArray(d.turnedOff)) return `${d.turnedOff.length ? d.turnedOff.join(", ") : "none were out"}; ${d.made} new`;
+    if (d.reason && ("coins" in d || "cards" in d)) {
+      const bits = [];
+      if (d.coins) bits.push(`${d.coins > 0 ? "+" : ""}${num(d.coins)} coins`);
+      for (const c of d.cards || []) bits.push(`${c.qty > 0 ? "+" : ""}${c.qty} ${c.name}${c.reverse ? " (reverse)" : ""}`);
+      return `${bits.join(", ")}: ${d.reason}`;
+    }
+    if (d.reason) return `${d.until ? `until ${when(d.until)}` : "until lifted"}: ${d.reason}`;
+    if (d.text) return d.text;
+    if (d.message) return d.message;
     if (d.rewards) return `${d.codes} code${d.codes === 1 ? "" : "s"}${d.first ? ` (${d.first}${d.codes > 1 ? ", ..." : ""})` : ""}: ${d.rewards}`;
     if (d.made) return d.made.join(", ");
     if (d.enabled) return d.enabled[0] === d.enabled[1] ? "" : d.enabled[1] ? "switched on" : "switched off";
@@ -273,6 +300,112 @@ export function initAdmin(deps) {
     return `<section class="ad-sec" aria-labelledby="ad-log-h"><h2 class="ad-h" id="ad-log-h">Everything done here</h2>
       ${log.length ? `<ul class="ad-rows">${log.map((r) => `<li class="rt-row"><span class="rt-row-lab">${esc(when(r.at))}</span>
         <span class="rt-row-name">${esc(ACTION_WORDS[r.action] || r.action)}${r.target ? `: ${esc(r.target)}` : ""}<small>@${esc(r.actor || "")}${detailText(r.detail) ? `, ${esc(detailText(r.detail))}` : ""}</small></span></li>`).join("")}</ul>` : `<p class="ad-note">Nothing yet.</p>`}</section>`;
+  }
+
+
+  // ---- Players -----------------------------------------------------------------------------------------------------
+  const FLAG = { ban: "Banned", mute: "Muted", trade: "Trading frozen" };
+  const coinText = (c) => `${num(Math.round(Number(c || 0) / 100))} coins`;
+  function playerRows(list) {
+    if (!list) return skel();
+    if (!list.length) return `<p class="ad-note">${playerQ ? "Nobody's handle starts with that." : "No players yet."}</p>`;
+    return `<ul class="ad-rows">${list.map((p) => `<li class="rt-row"><span class="rt-row-lab">${esc(when(p.lastPlayed))}</span>
+      <span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(p.handle)}" data-ad-link>@${esc(p.handle)}</a><small>${esc(p.name || "")}, ${num(p.coins)} coins${p.flags.length ? `, <b class="ad-flag">${p.flags.map((f) => FLAG[f]).join(", ")}</b>` : ""}</small></span>
+      <span class="rt-row-val">${p.beta ? '<span class="ad-tag">Beta</span>' : ""}</span></li>`).join("")}</ul>`;
+  }
+  function playersPage() {
+    return `<section class="ad-sec" aria-labelledby="ad-p-h"><h2 class="ad-h" id="ad-p-h">Find a player</h2>
+      <label class="ad-field"><span>Handle</span><input class="ad-input" data-ad-pq type="search" autocomplete="off" spellcheck="false" placeholder="Start of a handle" value="${esc(playerQ)}" /></label>
+      <p class="ad-note">Most recently played first.</p>
+      <div data-ad-plist>${playerRows(players)}</div></section>`;
+  }
+  const lengthOptions = `<option value="60">1 hour</option><option value="1440" selected>1 day</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="">Until I lift it</option>`;
+  function playerPage() {
+    if (!player || player.player.handle !== handle) return skel();
+    const p = player.player;
+    const fig = (label, value, sub = "") => `<div class="ad-fig"><dt>${esc(label)}</dt><dd>${value}${sub ? `<small>${sub}</small>` : ""}</dd></div>`;
+    const list = (title, id, rows, row, empty = "Nothing yet.") => `<section class="ad-sec" aria-labelledby="${id}"><h2 class="ad-h" id="${id}">${title}</h2>
+      ${rows.length ? `<ul class="ad-rows">${rows.map(row).join("")}</ul>` : `<p class="ad-note">${empty}</p>`}</section>`;
+    const li = (lab, name, small = "", val = "") => `<li class="rt-row"><span class="rt-row-lab">${lab}</span><span class="rt-row-name">${name}${small ? `<small>${small}</small>` : ""}</span>${val ? `<span class="rt-row-val">${val}</span>` : ""}</li>`;
+    const live = player.sanctions;
+    return `<section class="ad-sec" aria-labelledby="ad-pl-h"><div class="ad-sec-head"><h2 class="ad-h" id="ad-pl-h">@${esc(p.handle)} <small>${esc(p.name || "")}</small></h2>
+        <a class="ghost sm" href="/u/${esc(p.handle)}" data-ad-link>Profile</a></div>
+      ${live.length ? `<ul class="ad-rows ad-sanctions">${live.map((s) => li(`<b class="ad-flag">${FLAG[s.kind]}</b>`, s.until ? `until ${esc(when(s.until))}` : "until lifted", esc(s.reason),
+        `<button class="ghost sm" type="button" data-ad-lift="${s.kind}">Lift</button>`)).join("")}</ul>` : ""}
+      <dl class="ad-figs">
+        ${fig("Coins", num(p.coins), `${num(p.granted)} given over time`)}
+        ${fig("Cards", num(p.cardTotal), `${num(p.cardKinds)} different, ${num(p.slabs)} slabs`)}
+        ${fig("Packs", num(p.packsOpened), `${num(p.packsWeek)} this week, ${num(p.spentWeek)} coins`)}
+        ${fig("Joined", esc(when(p.joined)), `played ${esc(when(p.lastPlayed))}`)}
+      </dl></section>
+    <form class="ad-sec ad-grid" data-ad-adjust aria-labelledby="ad-adj-h"><h2 class="ad-h ad-wide" id="ad-adj-h">Give or take</h2>
+      <label class="ad-field"><span>Coins (minus to take)</span><input class="ad-input" name="coins" type="number" step="1" min="-100000000" max="100000000" placeholder="0" /></label>
+      <div class="ad-field ad-wide"><span>Cards</span>
+        <input class="ad-input" data-ad-cardq type="search" autocomplete="off" placeholder="Search a card to add" />
+        <ul class="ad-hits" data-ad-hits></ul>
+        ${adjust.cards.length ? `<ul class="ad-rows">${adjust.cards.map((c, i) => `<li class="rt-row ad-part"><span class="rt-row-name">${esc(c.name)}<small>${esc(c.id)}</small></span>
+          <span class="rt-row-val"><input class="ad-input ad-n" type="number" step="1" min="-1000" max="1000" value="${c.qty}" data-ad-adjqty="${i}" aria-label="How many (minus to take)" />
+          <label class="ad-check"><input type="checkbox" data-ad-adjrev="${i}"${c.reverse ? " checked" : ""} /> Reverse</label>
+          <button class="ghost sm" type="button" data-ad-adjrm="${i}">Remove</button></span></li>`).join("")}</ul>` : ""}</div>
+      <label class="ad-field ad-wide"><span>Why (goes in the log)</span><input class="ad-input" name="reason" required minlength="3" maxlength="200" placeholder="Giveaway winner, refund for a bug..." /></label>
+      <button class="solid" type="submit"${busy ? " disabled" : ""}>Apply</button>
+      <p class="ad-note ad-wide">A minus number takes. Coins never go below 0. A card locked in their binder can't be taken.</p></form>
+    <form class="ad-sec ad-grid" data-ad-sanction aria-labelledby="ad-san-h"><h2 class="ad-h ad-wide" id="ad-san-h">Ban, mute or freeze</h2>
+      <label class="ad-field"><span>What</span><select class="ad-input" name="kind"><option value="mute">Mute (no chat, DMs or comments)</option><option value="trade">Freeze trading</option><option value="ban">Ban (signed out, can't sign in)</option></select></label>
+      <label class="ad-field"><span>How long</span><select class="ad-input" name="minutes">${lengthOptions}</select></label>
+      <label class="ad-field ad-wide"><span>Why (they see this)</span><input class="ad-input" name="reason" required minlength="3" maxlength="200" /></label>
+      <button class="solid" type="submit"${busy ? " disabled" : ""}>Apply</button></form>
+    ${list("Recent packs", "ad-pk-h", player.packs, (r) => li(esc(when(r.at)), esc(r.set), `${num(r.cost)} coins`))}
+    ${list("Trades", "ad-tr-h", player.trades, (t) => li(esc(when(t.at)), `@${esc(t.from || "?")} to @${esc(t.to || "?")}`, `${esc(t.status)}, gives ${coinText(t.give)}, takes ${coinText(t.take)}`))}
+    ${list("Coinflips", "ad-cf-h", player.flips, (f) => li(esc(when(f.at)), f.against === "bot" ? "Against the bot" : `Against @${esc(f.against || "?")}`, f.won ? "Won" : "Lost", `<b class="${f.won ? "ad-up" : "ad-down"}">${f.cents > 0 ? "+" : ""}${coinText(f.cents)}</b>`))}
+    ${list("Promo codes", "ad-rp-h", player.promos, (r) => li(esc(when(r.at)), `<code>${esc(r.code)}</code>`, esc(r.promo)))}
+    ${list("Devices", "ad-dv-h", player.sessions, (d) => li(esc(when(d.lastSeen || d.since)), esc(d.device || "Unknown device"), `${esc(d.place || "")}${d.live ? "" : ", ended"}`))}
+    ${list("Account events", "ad-ev-h", player.events, (e) => li(esc(when(e.at)), esc(e.kind), `${esc(e.device)}${e.place ? `, ${esc(e.place)}` : ""}`))}
+    ${list("What the panel did to them", "ad-hi-h", player.history, (h) => li(esc(when(h.at)), esc(ACTION_WORDS[h.action] || h.action), `@${esc(h.actor || "")}${detailText(h.detail) ? `, ${esc(detailText(h.detail))}` : ""}`))}`;
+  }
+
+  // ---- Casino watch ------------------------------------------------------------------------------------------------
+  function casinoPage() {
+    const days = `<select class="ad-input ad-days" data-ad-days aria-label="Over">${[[1, "Last 24 hours"], [7, "Last 7 days"], [30, "Last 30 days"]].map(([d, l]) => `<option value="${d}"${d === casinoDays ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+    if (!casino) return `<section class="ad-sec"><div class="ad-sec-head"><h2 class="ad-h">House</h2>${days}</div>${skel()}</section>`;
+    const signed = (c) => (c == null ? "" : `<b class="${c >= 0 ? "ad-up" : "ad-down"}">${c > 0 ? "+" : ""}${coinText(c)}</b>`);
+    return `<section class="ad-sec" aria-labelledby="ad-h-h"><div class="ad-sec-head"><h2 class="ad-h" id="ad-h-h">House</h2>${days}</div>
+        <ul class="ad-rows">${casino.games.map((g) => `<li class="rt-row"><span class="rt-row-lab">${num(g.plays)}</span>
+          <span class="rt-row-name">${esc(g.name)}<small>${[`${num(g.plays)} played`, g.volume ? coinText(g.volume) : "", g.wins != null ? `${num(g.wins)} won` : ""].filter(Boolean).join(", ")}</small></span>
+          <span class="rt-row-val">${g.house == null ? '<small class="ad-note">between players</small>' : signed(g.house)}</span></li>`).join("")}</ul>
+        <p class="ad-note">Plus means the house is up. Test accounts aren't counted.</p></section>
+      <section class="ad-sec" aria-labelledby="ad-w-h"><h2 class="ad-h" id="ad-w-h">Biggest winners against the house</h2>
+        ${casino.winners.length ? `<ul class="ad-rows">${casino.winners.map((w) => `<li class="rt-row"><span class="rt-row-lab">${num(w.plays)} plays</span>
+          <span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(w.handle)}" data-ad-link>@${esc(w.handle)}</a></span><span class="rt-row-val">${signed(w.net)}</span></li>`).join("")}</ul>` : `<p class="ad-note">Nobody played.</p>`}</section>
+      <section class="ad-sec" aria-labelledby="ad-f-h"><h2 class="ad-h" id="ad-f-h">Same two players flipping</h2>
+        <p class="ad-note">Pairs with 4 or more flips against each other. Marked when it's 6 or more and 500+ coins ran one way, which can be one account feeding another.</p>
+        ${casino.pairs.length ? `<ul class="ad-rows">${casino.pairs.map((r) => `<li class="rt-row${r.flagged ? " is-flag" : ""}"><span class="rt-row-lab">${num(r.flips)} flips</span>
+          <span class="rt-row-name"><a class="tlink" href="/admin/players/${esc(r.a)}" data-ad-link>@${esc(r.a)}</a> and <a class="tlink" href="/admin/players/${esc(r.b)}" data-ad-link>@${esc(r.b)}</a>${r.flagged ? '<small><b class="ad-flag">Look at this</b></small>' : ""}</span>
+          <span class="rt-row-val"><small>${coinText(Math.abs(r.toA))} to @${esc(r.toA >= 0 ? r.a : r.b)}</small></span></li>`).join("")}</ul>` : `<p class="ad-note">None.</p>`}</section>`;
+  }
+
+  // ---- Site --------------------------------------------------------------------------------------------------------
+  function sitePage() {
+    if (!site) return skel();
+    const b = site.banner;
+    const tone = (v, l) => `<option value="${v}"${(b?.tone || "info") === v ? " selected" : ""}>${l}</option>`;
+    return `<form class="ad-sec ad-grid" data-ad-banner aria-labelledby="ad-bn-h"><h2 class="ad-h ad-wide" id="ad-bn-h">Banner</h2>
+        <p class="ad-note ad-wide">${b ? `Up now${b.until ? ` until ${esc(when(b.until))}` : ""}.` : "No banner up."} It shows across the top of every page. Players can close it.</p>
+        <label class="ad-field ad-wide"><span>Text</span><input class="ad-input" name="text" maxlength="200" required value="${esc(b?.text || "")}" placeholder="Double XP all weekend" /></label>
+        <label class="ad-field"><span>Look</span><select class="ad-input" name="tone">${tone("info", "Plain")}${tone("party", "Party")}${tone("warn", "Warning")}</select></label>
+        <label class="ad-field"><span>Hours (empty: until I take it down)</span><input class="ad-input" name="hours" type="number" min="1" max="2160" step="1" /></label>
+        <label class="ad-field"><span>Link (optional)</span><input class="ad-input" name="link" value="${esc(b?.link || "")}" placeholder="/redeem" /></label>
+        <label class="ad-field"><span>Link words</span><input class="ad-input" name="linkLabel" maxlength="30" value="${esc(b?.linkLabel || "")}" placeholder="Take a look" /></label>
+        <button class="solid" type="submit"${busy ? " disabled" : ""}>Put it up</button>
+        ${b ? `<button class="ghost" type="button" data-ad-bannerclear>Take it down</button>` : ""}</form>
+      <form class="ad-sec ad-grid" data-ad-maint aria-labelledby="ad-mt-h"><h2 class="ad-h ad-wide" id="ad-mt-h">Maintenance mode</h2>
+        <p class="ad-note ad-wide">${site.maintenance.on ? '<b class="ad-flag">On now.</b> ' : ""}Players can still look around and sign in, but nothing they do saves. You can still do everything.</p>
+        <label class="ad-field ad-wide"><span>What they see</span><input class="ad-input" name="message" maxlength="200" value="${esc(site.maintenance.message || "")}" placeholder="The site is down for a quick fix. Back soon." /></label>
+        <button class="solid" type="submit" name="on" value="${site.maintenance.on ? "0" : "1"}"${busy ? " disabled" : ""}>${site.maintenance.on ? "Turn it off" : "Turn it on"}</button></form>
+      <section class="ad-sec" aria-labelledby="ad-ft-h"><h2 class="ad-h" id="ad-ft-h">Pause a feature</h2>
+        <p class="ad-note">A paused feature can't be used by players. Looking still works.</p>
+        <ul class="ad-rows">${site.features.map((f) => `<li class="rt-row${f.paused ? " is-flag" : ""}"><span class="rt-row-name">${esc(f.name)}${f.paused ? '<small><b class="ad-flag">Paused</b></small>' : ""}</span>
+          <span class="rt-row-val"><button class="ghost sm" type="button" data-ad-pause="${esc(f.key)}" data-paused="${f.paused ? "1" : "0"}">${f.paused ? "Resume" : "Pause"}</button></span></li>`).join("")}</ul></section>`;
   }
 
   // ---- Loading -----------------------------------------------------------------------------------------------------
@@ -286,8 +419,13 @@ export function initAdmin(deps) {
         if (cat) catalog = cat;
       } else if (tab === "beta") beta = await api("/api/admin/beta");
       else if (tab === "test") tm = await api("/api/test-mode");
+      else if (tab === "players" && handle) player = await api(`/api/admin/players/${encodeURIComponent(handle)}`);
+      else if (tab === "players") players = (await api(`/api/admin/players?q=${encodeURIComponent(playerQ)}`)).players;
+      else if (tab === "casino") casino = await api(`/api/admin/casino?days=${casinoDays}`);
+      else if (tab === "site") site = await api("/api/admin/site");
       else if (tab === "log") log = (await api("/api/admin/audit")).log;
     } catch (err) {
+      if (err?.status === 404 && tab === "players" && handle) { player = null; fail(err); deps.navigate("/admin/players"); return; }
       if (err?.status === 404) { deps.isOwner = () => false; }
       else fail(err);
     }
@@ -361,6 +499,18 @@ export function initAdmin(deps) {
           <span><b>${esc(c.name)}</b><small>${esc(c.setName)}, ${esc(c.number)}, ${esc(c.rarityLabel)}</small></span></button></li>`).join("");
       }, 160);
     }
+    if (e.target.matches("[data-ad-pq]")) {
+      clearTimeout(searchTimer);
+      playerQ = e.target.value.trim();
+      searchTimer = setTimeout(async () => {
+        try { players = (await api(`/api/admin/players?q=${encodeURIComponent(playerQ)}`)).players; } catch (err) { fail(err); }
+        const box = root.querySelector("[data-ad-plist]");
+        if (box) box.innerHTML = playerRows(players);
+      }, 200);
+      return;
+    }
+    const aq = e.target.closest("[data-ad-adjqty]");
+    if (aq) adjust.cards[Number(aq.dataset.adAdjqty)].qty = Math.trunc(Number(aq.value) || 0);
     const qty = e.target.closest("[data-ad-qty]");
     if (qty) draft[qty.dataset.adQty][Number(qty.dataset.i)].qty = Math.max(1, Math.floor(Number(qty.value) || 1));
   });
@@ -369,6 +519,9 @@ export function initAdmin(deps) {
       const wrap = root.querySelector("[data-ad-maxwrap]");
       if (wrap) wrap.hidden = e.target.value !== "n";
     }
+    const arev = e.target.closest("[data-ad-adjrev]");
+    if (arev) adjust.cards[Number(arev.dataset.adAdjrev)].reverse = arev.checked;
+    if (e.target.matches("[data-ad-days]")) { casinoDays = Number(e.target.value) || 1; casino = null; paint(); return load(); }
     const rev = e.target.closest("[data-ad-rev]");
     if (rev) draft.cards[Number(rev.dataset.adRev)].reverse = rev.checked;
     if (e.target.matches("[data-ad-sealset]")) {
@@ -393,6 +546,18 @@ export function initAdmin(deps) {
     const kind = e.target.closest("[data-ad-kind]");
     if (kind) { draft.kind = kind.dataset.adKind; return repaintForm(); }
     const add = e.target.closest("[data-ad-addcard]");
+    if (add && tab === "players") {
+      const card = cardHits[Number(add.dataset.adAddcard)];
+      if (card && !adjust.cards.some((x) => x.id === card.id)) adjust.cards.push({ id: card.id, name: card.name, qty: 1, reverse: false });
+      cardHits = [];
+      const reason = root.querySelector('[data-ad-adjust] [name="reason"]')?.value || "";
+      const coins = root.querySelector('[data-ad-adjust] [name="coins"]')?.value || "";
+      paint();
+      root.querySelector('[data-ad-adjust] [name="reason"]').value = reason;
+      root.querySelector('[data-ad-adjust] [name="coins"]').value = coins;
+      root.querySelector("[data-ad-adjust] [data-ad-cardq]")?.focus();
+      return;
+    }
     if (add) {
       const card = cardHits[Number(add.dataset.adAddcard)];
       if (card && !draft.cards.some((x) => x.id === card.id)) draft.cards.push({ id: card.id, name: card.name, qty: 1, reverse: false });
@@ -423,6 +588,22 @@ export function initAdmin(deps) {
       const item = (gkind === "coin" ? catalog.coins : catalog.sleeves).find((g) => g.id === id);
       if (item && !draft.gear.some((g) => g.id === id && g.kind === gkind)) draft.gear.push({ kind: gkind, id, name: item.name, qty: 1 });
       return repaintForm();
+    }
+    const arm = e.target.closest("[data-ad-adjrm]");
+    if (arm) { adjust.cards.splice(Number(arm.dataset.adAdjrm), 1); return paint(); }
+    const lift = e.target.closest("[data-ad-lift]");
+    if (lift) {
+      try { player = await post(`/api/admin/players/${encodeURIComponent(handle)}/lift`, { kind: lift.dataset.adLift }); deps.toast?.("Lifted."); paint(); } catch (err) { fail(err); }
+      return;
+    }
+    if (e.target.closest("[data-ad-bannerclear]")) {
+      try { site = await post("/api/admin/site/banner", { clear: true }); deps.toast?.("Banner down."); deps.refreshSite?.(); paint(); } catch (err) { fail(err); }
+      return;
+    }
+    const pause = e.target.closest("[data-ad-pause]");
+    if (pause) {
+      try { site = await post("/api/admin/site/paused", { key: pause.dataset.adPause, paused: pause.dataset.paused !== "1" }); paint(); } catch (err) { fail(err); }
+      return;
     }
     const rm = e.target.closest("[data-ad-rm]");
     if (rm) { draft[rm.dataset.adRm].splice(Number(rm.dataset.i), 1); return repaintForm(); }
@@ -486,6 +667,37 @@ export function initAdmin(deps) {
         promos = null;
         deps.toast?.("Saved.");
         paint();
+      } else if (f.matches("[data-ad-adjust]")) {
+        const res = await post(`/api/admin/players/${encodeURIComponent(handle)}/adjust`, {
+          coins: Number(data.get("coins")) || 0, reason: data.get("reason"),
+          cards: adjust.cards.filter((c) => c.qty).map(({ id, qty, reverse }) => ({ id, qty, reverse })),
+        });
+        player = res;
+        adjust.cards = [];
+        deps.toast?.(`Done. They have ${num(res.done.coinsAfter)} coins now.`);
+        paint();
+      } else if (f.matches("[data-ad-sanction]")) {
+        const kind = data.get("kind");
+        if (kind === "ban" && f.dataset.sure !== "1") {
+          f.dataset.sure = "1";
+          const key = f.querySelector('[type="submit"]');
+          if (key) key.textContent = "Sure? Ban them";
+          return;
+        }
+        player = await post(`/api/admin/players/${encodeURIComponent(handle)}/sanction`, { kind, minutes: data.get("minutes"), reason: data.get("reason") });
+        deps.toast?.("Done.");
+        paint();
+      } else if (f.matches("[data-ad-banner]")) {
+        site = await post("/api/admin/site/banner", { text: data.get("text"), tone: data.get("tone"), hours: data.get("hours"), link: data.get("link"), linkLabel: data.get("linkLabel") });
+        deps.toast?.("Banner up.");
+        deps.refreshSite?.();
+        paint();
+      } else if (f.matches("[data-ad-maint]")) {
+        const on = e.submitter?.value === "1";
+        site = await post("/api/admin/site/maintenance", { on, message: data.get("message") });
+        deps.toast?.(on ? "Maintenance on." : "Maintenance off.");
+        deps.refreshSite?.();
+        paint();
       } else if (f.matches("[data-ad-beta]")) {
         const res = await post("/api/admin/beta/codes", { count: Number(data.get("count")), uses: Number(data.get("uses")), note: data.get("note") });
         beta = res;
@@ -506,16 +718,19 @@ export function initAdmin(deps) {
       fail(err);
     } finally {
       busy = false;
-      const key = f.querySelector('[type="submit"]');
-      if (key) key.disabled = false;
+      // A repaint while busy drew every key disabled; free them all, not only the one on the form that was sent.
+      for (const key of root.querySelectorAll('[type="submit"][disabled]')) key.disabled = false;
     }
   });
 
   return {
     show(path = "/admin") {
-      const m = String(path).match(/^\/admin(?:\/(promos|beta|test|log))?(?:\/([a-f0-9]{18}))?$/);
+      const m = String(path).match(/^\/admin(?:\/(promos|players|casino|site|beta|test|log))?(?:\/([a-z0-9_]{1,18}))?$/);
       tab = m?.[1] || "";
-      promoId = tab === "promos" ? m?.[2] || "" : "";
+      promoId = tab === "promos" && /^[a-f0-9]{18}$/.test(m?.[2] || "") ? m[2] : "";
+      const nextHandle = tab === "players" ? m?.[2] || "" : "";
+      if (nextHandle !== handle) adjust.cards = [];
+      handle = nextHandle;
       paint();
       load();
     },
