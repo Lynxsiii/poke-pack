@@ -34,3 +34,6 @@ desktop.ini
 scripts/.tmp-*.mjs
 .claude/worktrees/
 .gear-probe*.webp
+
+# layout check reports (scripts/layout-check.mjs)
+.layout-check/

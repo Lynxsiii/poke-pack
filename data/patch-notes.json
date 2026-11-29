@@ -1,5 +1,18 @@
 [
   {
+    "id": "2026-11-29-layout-fixes",
+    "date": "2026-11-29",
+    "kind": "fix",
+    "title": "Four layout fixes on phones and computers",
+    "summary": "Buttons and cards that sat under something or got cut off now show in full.",
+    "items": [
+      "Messages on a big screen: the friend's name and Profile link at the top of a chat no longer hide under the menu bar.",
+      "A trainer's profile on a small iPhone: Message and Trade no longer overlap.",
+      "Sleeves & coins: the Equip key stays inside its tile on phones and computers.",
+      "Build & Battle boxes: the fourth promo card in the fan isn't cut off at the edge of the photo."
+    ]
+  },
+  {
     "id": "2026-11-29-ecard-holo-cutouts",
     "date": "2026-11-29",
     "kind": "fix",

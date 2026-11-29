@@ -1,0 +1,30 @@
+{
+ "about": "Known layout-check issues that are on purpose. Give each a note saying why. See docs/layout-check.md.",
+ "issues": {
+  "covered|/packs/me5 #rip|header.pulls-hero > div.best.is-hit > div.best-tx > button.tlink.best-share|div.best.is-hit > div.best-stage > span.best-stars > i": {
+   "kind": "covered",
+   "route": "/packs/me5 #rip",
+   "note": "A decorative twinkle on the best-pull card can sit on the Share link at small-phone size; depends on the random pull, harmless."
+  },
+  "white-edge|/packs/sv3pt5|div#promo-grid > article.good.promo-product > div.good-stand.promo-stage > img.good-img.promo-box|": {
+   "kind": "white-edge",
+   "route": "/packs/sv3pt5",
+   "note": "The 151 Ultra-Premium Collection box is printed white; not a leftover rim."
+  },
+  "request|/casino/beta|/api/test-mode|404": {
+   "kind": "request",
+   "route": "/casino/beta",
+   "note": "Test mode answers 404 to everyone but the owner on purpose (worker/test-mode.js), so the Beta page asks and gets 404."
+  },
+  "console|/casino/beta|Failed to load resource: the server responded with a status of N (Not Found)|": {
+   "kind": "console",
+   "route": "/casino/beta",
+   "note": "The browser logs the same on-purpose 404 from /api/test-mode."
+  },
+  "clipped|/rankings|span.rk-me-place > b > span.rk-roll > span|div.rk-me > span.rk-me-place > b > span.rk-roll": {
+   "kind": "clipped",
+   "route": "/rankings",
+   "note": "The rank number rolls like an odometer: the strip of digits is clipped to one digit on purpose."
+  }
+ }
+}

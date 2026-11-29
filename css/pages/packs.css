@@ -305,6 +305,8 @@ body.rt-enter #view-shop .chase-grid > li { animation: rt-rise 0.34s var(--ease-
 #view-shop .promo-fan.count-3 .promo-face:nth-child(1) { transform: rotate(-8deg) translate(24px, 4px); }
 #view-shop .promo-fan.count-3 .promo-face:nth-child(2) { transform: translateX(12px); z-index: 1; }
 #view-shop .promo-fan.count-3 .promo-face:nth-child(3) { transform: rotate(8deg) translateY(4px); z-index: 2; }
+/* The outer cards of four tilt and drop 7px: lift the fan so their corners stay on the photo. */
+#view-shop .promo-fan.count-4 { right: 12px; bottom: 14px; }
 #view-shop .promo-fan.count-4 .promo-face { width: 44px; }
 #view-shop .promo-fan.count-4 .promo-face:nth-child(1) { transform: rotate(-10deg) translate(36px, 7px); }
 #view-shop .promo-fan.count-4 .promo-face:nth-child(2) { transform: rotate(-3deg) translate(24px, 2px); z-index: 1; }
@@ -419,6 +421,7 @@ body.rt-enter #view-shop .chase-grid > li { animation: rt-rise 0.34s var(--ease-
   #view-shop .promo-fan.count-1 .promo-face { width: 78px; }
   #view-shop .promo-fan.count-3 .promo-face { width: 58px; }
   #view-shop .promo-fan.count-4 .promo-face { width: 52px; }
+  #view-shop .promo-fan.count-4 { right: 16px; }
   #view-shop .drawn-box.is-box .drawn-face { width: 150px; height: 98px; }
   #view-shop .drawn-box.is-bundle .drawn-face { width: 120px; height: 86px; }
   #view-shop .good-fan > span { width: 76px; margin: 0 -17px; }
