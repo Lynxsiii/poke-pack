@@ -1,0 +1,241 @@
+/*
+ * Holo family me-reverse: the Mega Evolution era reverse holos (me1-me6, me2pt5 and the Japanese jme1l, jme1s, jme2,
+ * jme3), sideways Stadiums excepted. Faces: the ones js/fam/me-reverse.js claims; they wear `rev-mirror` (css/holo/sv-reverse.css,
+ * the era's colour-dodged mirror) plus `fam-me-reverse`. Research: .claude/skills/card-textures/reference/fam-me-reverse.md.
+ *
+ * Master's mirror stays the base: the same dodge, the same rest look (resting, nothing here applies). Lit, four faults
+ * are changed:
+ *   (a) a pale text box blew to flat white under the dodge. `.cure` paints the scan back over the dodge, gated by the
+ *       scan's own luminance twice (L squared: near-white ink gets the print back, coloured and dark ink keep the lift).
+ *       Each luminance mask is the only layer on its element (WebKit draws nothing for a stack that mixes one with
+ *       another layer); the scan is already decoded (it is the card's own picture).
+ *   (b) the dodge falls off away from the lamp to about 45% (master: 30%), so the whole mirror reads as lit.
+ *   (c) a soft pastel band through the lit region (soft-light, no green or cyan in it, so yellow ink never turns lime).
+ *   (d) master's glare lit the matte art window (its mask was the window); here the glare is the band and a white core
+ *       at the lamp (overlay), masked to the foil (the card less the window), so the art stays matte.
+ * Plus a fine sand grain round the lamp (the Nacli and Ralts photos): bright grains screened into the dodge source
+ * (.foil::before), through assets/foil/fam/me-reverse/grain-v2.webp (scripts/fam/me-reverse/make_grain.py
+ * --mid -0.2 --amp 1.2) used as a luminance mask.
+ * `mer-silver` (every Trainer and Energy, Colorless and Metal Pokémon; js/fam/me-reverse.js silver()): overlay light
+ * cannot show on near-white ink, so their glare is the pastel band multiplied in (transparent outside the band, so the
+ * body is never darkened); `mer-metal` deepens that band for the grey Metal frame.
+ * Every other face (a coloured body) instead has the print multiplied back over the dodge, so its ink keeps its hue
+ * (see "Coloured bodies" at the end). The glare stops at the silver outer border, which is not foil.
+ */
+
+/* ---- Hooks ---------------------------------------------------------------- */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse {
+  /* the dodge's falloff (master: 55% at 35%, 30% at the far corner) */
+  --mer-mid: hsl(0, 0%, 62%);
+  --mer-far: hsl(0, 0%, 45%);
+  /* how much of the print comes back over the dodge, times L squared */
+  --mer-restore: 0.7;
+  /* the glare: pastel band and white core (soft-light) */
+  --mer-band: linear-gradient(115deg,
+    hsla(0, 0%, 50%, 0) 30%, hsla(20, 90%, 74%, 0.9) 39%, hsla(280, 60%, 76%, 0.85) 44%, hsla(210, 80%, 74%, 0.9) 49%,
+    hsla(45, 95%, 70%, 0.9) 55%, hsla(20, 90%, 74%, 0.9) 60%, hsla(0, 0%, 50%, 0) 69%);
+  --mer-core: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 0.9) 0%, hsla(0, 0%, 100%, 0.55) 22%, hsla(0, 0%, 100%, 0) 62%);
+  --mer-glare: 1;
+  --mer-band-silver: linear-gradient(115deg,
+    hsla(0, 0%, 100%, 0) 29%, hsl(330, 70%, 86%) 38%, hsl(280, 60%, 86%) 44%, hsl(215, 70%, 85%) 50%,
+    hsl(45, 85%, 83%) 56%, hsl(15, 75%, 86%) 62%, hsla(0, 0%, 100%, 0) 71%);
+  /* the sand grain round the lamp (the Nacli and Ralts photos): bright grains screened into the dodge, through a
+     generated grain used as a luminance mask (the only mask layer on its element; .foil's alpha masks hold it) */
+  --mer-grain: url("/assets/foil/fam/me-reverse/grain-v2.webp");
+  --mer-speck: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 1) 0%, hsla(0, 0%, 100%, 0.8) 30%, hsla(0, 0%, 100%, 0.45) 60%, hsla(0, 0%, 100%, 0.15) 100%);
+  --mer-win: var(--win-holo);
+  /* the foil stops at the silver outer border (TCG Live's maps: foil from 22 px in on a 630 x 880 card) */
+  --mer-inner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='630' height='880' viewBox='0 0 630 880' preserveAspectRatio='xMidYMid meet'%3E%3Crect x='23' y='24' width='584' height='832' rx='14' fill='white'/%3E%3C/svg%3E");
+  /* coloured bodies (not mer-silver): the band that reads on mid-tone ink, and the dodge's light */
+  --mer-band-ink: linear-gradient(115deg,
+    hsla(0, 0%, 50%, 0) 24%, hsl(20, 95%, 66%) 34%, hsl(285, 70%, 70%) 41%, hsl(212, 90%, 66%) 48%,
+    hsl(45, 100%, 62%) 56%, hsl(20, 95%, 66%) 63%, hsla(0, 0%, 50%, 0) 73%);
+  --mer-ink-mid: hsl(0, 0%, 90%);
+  --mer-ink-far: hsl(0, 0%, 72%);
+  --mer-ink: 0.5;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.foil-evo { --mer-win: var(--win-evo); }
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.foil-owner { --mer-win: var(--win-owner); }
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.foil-energy { --mer-win: var(--win-holo-energy); }
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.foil-trainer { --mer-win: var(--win-holo-trainer); }
+
+/* A white or silver frame: overlay light cannot show on near-white ink, so the band is multiplied in (a pastel rainbow
+   through the lit region only; outside the band the multiply is transparent, so the body is not darkened). */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.mer-silver .glare {
+  background-image: var(--mer-band-silver);
+  background-size: 250% 250%;
+  background-position: calc(100% * var(--pointer-from-left)) calc(100% * var(--pointer-from-top));
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+}
+
+/* A Metal frame is grey metal, not paper white: a deeper band. */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.mer-silver.mer-metal {
+  --mer-band-silver: linear-gradient(115deg,
+    hsla(0, 0%, 100%, 0) 28%, hsl(330, 75%, 81%) 38%, hsl(280, 65%, 81%) 44%, hsl(215, 75%, 80%) 50%,
+    hsl(45, 85%, 78%) 56%, hsl(15, 80%, 81%) 62%, hsla(0, 0%, 100%, 0) 72%);
+}
+
+/* ---- (b) the dodge, lit: master's layers, a softer falloff ------------------------------------------------------------ */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:is(.lit, .settling) .foil {
+  background-image:
+    var(--foil-tex),
+    linear-gradient(-45deg, #000 30%, #fff 50%, #000 70%),
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      #fff 0%, var(--mer-mid) 35%, var(--mer-far) 100%);
+}
+
+/* The sand grain: bright grains screened into the dodge round the lamp (lit only: base.css hides .foil::before at rest). */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:is(.lit, .settling) .foil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--mer-speck);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  filter: none;
+  mix-blend-mode: screen;
+  opacity: 1;
+  border-radius: 0;
+  -webkit-mask-image: var(--mer-grain);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--mer-grain);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:is(.lit, .settling) .foil::after {
+  content: none;
+  background: none;
+}
+
+/* ---- (a) the print back over the dodge where the ink is near white: `.cure` (L) holding `::before` (L, the scan) ---- */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:is(.lit, .settling) .cure {
+  background: none;
+  filter: none;
+  mix-blend-mode: normal;
+  border-radius: 0;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  clip-path: none;
+  opacity: calc(var(--card-opacity) * var(--mer-restore));
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:is(.lit, .settling) .cure::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--art);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: none;
+  mix-blend-mode: normal;
+  -webkit-mask-image: var(--art);
+  -webkit-mask-source-type: luminance;
+  mask-image: var(--art);
+  mask-mode: luminance;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:is(.lit, .settling) .cure::after {
+  content: none;
+}
+
+/* ---- (c)+(d) the glare: a pastel band and a white core, soft-light, on the foil only (never the art window) -------- */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse .glare {
+  background-image: var(--mer-band), var(--mer-core);
+  background-size: 250% 250%, 100% 100%;
+  background-position: calc(100% * var(--pointer-from-left)) calc(100% * var(--pointer-from-top)), center;
+  background-repeat: no-repeat, no-repeat;
+  background-blend-mode: normal, normal;
+  filter: none;
+  mix-blend-mode: overlay;
+  opacity: calc(var(--card-opacity) * var(--mer-glare));
+  border-radius: 0;
+  -webkit-mask-image: var(--art), var(--mer-inner), var(--mer-win);
+  -webkit-mask-composite: source-in, source-out, source-over;
+  mask-image: var(--art), var(--mer-inner), var(--mer-win);
+  mask-composite: intersect, subtract, add;
+  mask-mode: alpha, alpha, alpha;
+  -webkit-mask-size: contain, contain, contain;
+  mask-size: contain, contain, contain;
+  -webkit-mask-position: center, center, center;
+  mask-position: center, center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat, no-repeat;
+  clip-path: none;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse .glare::after {
+  content: none;
+  background: none;
+}
+
+/* ---- Coloured bodies (every face that is not mer-silver) ------------------------------------------------------------ */
+/* A mirror under coloured ink reflects white light, but the ink over it keeps its colour. The grey dodge lifts every
+   channel, so a gold body (255, 202, 75) clips green and turns lemon, and orange, lime and pale blue go pale. Here the
+   print is laid back over the dodge as ink over a mirror: `.cure` multiplies the scan in (ink times light), gated by
+   the scan's own luminance (bright ink, which the dodge clips, gets it fully; dark ink, which the dodge does not clip,
+   keeps its lift), off the art window. Bright bodies end deeper and more saturated in their own hue instead of lemon;
+   white ink stays white (white times light is light). The dodge's pool is wider to keep the total lift, and the glare
+   is the band alone, stronger, with no white core. */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:not(.mer-silver):is(.lit, .settling) .foil {
+  background-image:
+    var(--foil-tex),
+    linear-gradient(-45deg, #000 30%, #fff 50%, #000 70%),
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      #fff 0%, var(--mer-ink-mid) 40%, var(--mer-ink-far) 100%);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:not(.mer-silver):is(.lit, .settling) .cure {
+  mix-blend-mode: multiply;
+  -webkit-mask-image: var(--art), var(--mer-win);
+  -webkit-mask-source-type: alpha, alpha;
+  -webkit-mask-composite: source-out;
+  mask-image: var(--art), var(--mer-win);
+  mask-mode: alpha, alpha;
+  mask-composite: subtract;
+  -webkit-mask-size: contain, contain;
+  mask-size: contain, contain;
+  -webkit-mask-position: center, center;
+  mask-position: center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  opacity: calc(var(--card-opacity) * var(--mer-ink));
+}
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse:not(.mer-silver) .glare {
+  background-image: var(--mer-band-ink);
+  background-size: 250% 250%;
+  background-position: calc(100% * var(--pointer-from-left)) calc(100% * var(--pointer-from-top));
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+}
+/* Yellow-green and yellow bodies (`mer-bright`: Grass, Lightning): red and green are both near full, so
+   the dodge clips them toward lemon soonest; more of the print comes back. */
+body.fx-holo.fx-holo.fx-holo .tcg.foil-reverse.rev-mirror.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.fam-me-reverse.mer-bright {
+  --mer-ink: 0.75;
+}

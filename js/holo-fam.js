@@ -66,6 +66,7 @@ export const FAMILIES = [
   ["sm-holo", 2],
   ["me-sir", 6],
   ["swsh-fullart", 4],
+  ["me-reverse", 4],
   ["sv-reverse", 3],
   ["swsh-reverse", 2],
   ["sm-reverse", 1],
