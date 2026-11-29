@@ -53,7 +53,7 @@ export const FAMILIES = [
   ["xy-secret-silver", 2],
   ["xy-secret-gold", 3],
   ["xy-secret-shiny", 1],
-  ["xy-full-art", 4],
+  ["xy-full-art", 8],
   ["xy-ex-mega", 4],
   ["xy-sheen-holo", 8],
   ["xy-reverse", 2],

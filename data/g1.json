@@ -4506,7 +4506,9 @@
     "tcgplayerId": 123435,
     "era": "xy",
     "promo": true,
-    "foilAs": "Rare Ultra"
+    "foilAs": "Rare Ultra",
+    "etchMap": "assets/foil/maps/g1/xyp125-etch.webp",
+    "etchDrawn": true
   },
   {
     "id": "g1-xyp126",
@@ -4548,7 +4550,9 @@
     "tcgplayerId": 123434,
     "era": "xy",
     "promo": true,
-    "foilAs": "Rare Ultra"
+    "foilAs": "Rare Ultra",
+    "etchMap": "assets/foil/maps/g1/xyp126-etch.webp",
+    "etchDrawn": true
   },
   {
     "id": "g1-xyp148",
