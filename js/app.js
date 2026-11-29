@@ -181,6 +181,7 @@ import { initThisWeek } from "./this-week.js?v=1";
 import { initLiveRips } from "./live-rips.js?v=1";
 import { renderLegalPage, LEGAL_TITLES } from "./legal-page.js?v=9";
 import { initRedeem } from "./redeem-page.js?v=1";
+import { initMail } from "./mail-page.js?v=1";
 import { ageFieldsHtml, agreeRowHtml, readAgeFields, ageBlocked, blockAge, UNDERAGE_HTML, syncTermsSheet } from "./terms-sheet.js?v=1";
 
 const state = loadState();
@@ -502,6 +503,7 @@ const els = {
   viewNotes: document.getElementById("view-notes"),
   viewLegal: document.getElementById("view-legal"),
   viewRedeem: document.getElementById("view-redeem"),
+  viewMail: document.getElementById("view-mail"),
   viewAdmin: document.getElementById("view-admin"),
   homeKicker: document.getElementById("home-kicker"),
   homeBody: document.getElementById("home-body"),
@@ -1202,6 +1204,11 @@ function renderHeader() {
   paintMeMenus(trainer);
   // The owner's Admin link (worker/admin.js checks again on every call).
   document.querySelectorAll("[data-owner-only]").forEach((el) => { el.hidden = !trainer?.owner; });
+  // Mail from Poke Pack (js/mail-page.js): checked once per account, then every few minutes with the site notice.
+  if (mailPage && (cloudUser?.id || "") !== mailCheckedFor) {
+    mailCheckedFor = cloudUser?.id || "";
+    if (mailCheckedFor) mailPage.refresh(); else paintMailCount(0);
+  }
 }
 
 /** The menu under your name (computers) and the head of the phone menu: who you are, your level, your links. */
@@ -5453,6 +5460,8 @@ async function renderProfile() {
               : data.relation === "pending-in"
                 ? `<button class="solid" type="button" data-friend-accept="${esc(user.handle)}">Accept friend</button>`
                 : `<button class="solid" type="button" data-friend-add="${esc(user.handle)}">Add friend</button>`) + `<a class="ghost" href="/trades/new/${esc(user.handle)}">Trade</a>`; // trades
+    // Report: anyone signed in, on someone else's profile (js/report-sheet.js).
+    const reportBtn = signed && !mine ? `<button class="text-btn" type="button" data-report="${esc(user.handle)}">Report</button>` : "";
 
     // The Graded section: slabs the trainer chose to show, drawn with the real face.
     const gradedSlabs = Array.isArray(data.graded) ? data.graded : [];
@@ -5467,7 +5476,7 @@ async function renderProfile() {
     }
     // The page itself (hero, then the trainer's sections in their order) lives in js/profile-view.js.
     if (view !== "profile") return; // left the profile while it loaded: it must not paint the room
-    const page = profileView.profilePageHtml({ data, mine, signed, friendBtn, gradedSlabs, deps: profileDeps() });
+    const page = profileView.profilePageHtml({ data, mine, signed, friendBtn: friendBtn + reportBtn, gradedSlabs, deps: profileDeps() });
     els.profileBody.innerHTML = page.html;
     // Their best places on the boards (js/rankings.js), under the name once it's known.
     standingLine(api, user.handle).then((line) => {
@@ -6198,6 +6207,7 @@ const VIEW_SECTIONS = {
   legal: "viewLegal",
   social: "viewSocial",
   redeem: "viewRedeem",
+  mail: "viewMail",
   admin: "viewAdmin",
 };
 
@@ -6224,6 +6234,7 @@ const VIEW_PATHS = {
   legal: "/legal",
   social: "/social",
   redeem: "/redeem",
+  mail: "/mail",
   admin: "/admin",
 };
 
@@ -6232,6 +6243,7 @@ const PATH_VIEWS = {
   "/home": "home",
   "/index.html": "home",
   "/packs": "catalog",
+  "/mail": "mail",
   "/battles": "battles",
   "/gear": "gear",
   "/sleeves": "gear",
@@ -6290,6 +6302,7 @@ const VIEW_TITLES = {
   legal: "Legal | poke-pack.rip",
   social: "Social | poke-pack.rip",
   redeem: "Redeem a code | poke-pack.rip",
+  mail: "Mail | poke-pack.rip",
   admin: "Admin | poke-pack.rip",
 };
 
@@ -6325,6 +6338,7 @@ const VIEW_RENDER = {
   legal: () => renderLegalPage(els.legalBody, legalDoc),
   social: () => renderSocial(),
   redeem: () => redeemPage.show(redeemPath),
+  mail: () => mailPage.show(),
   admin: () => showAdmin(),
 };
 
@@ -6472,7 +6486,7 @@ const VIEW_AREA = {
   collection: "coll", vault: "coll", binder: "coll", grading: "coll", gear: "coll",
   casino: "casino", battles: "casino",
   social: "comm", rankings: "comm", trades: "comm",
-  account: "you", auth: "you", profile: "you", settings: "you", notes: "you", redeem: "you", admin: "you",
+  account: "you", auth: "you", profile: "you", settings: "you", notes: "you", redeem: "you", mail: "you", admin: "you",
 };
 
 /** On a computer the header is a side menu, so its list of pages stays open. */
@@ -9981,6 +9995,11 @@ els.profileBody?.addEventListener("click", async (e) => {
     setView("social", { handle: dm.dataset.openDm });
     return;
   }
+  const rep = e.target.closest("[data-report]");
+  if (rep) {
+    import("./report-sheet.js?v=1").then(({ openReport }) => openReport(rep.dataset.report, { api, esc, toast })).catch(() => toast("Couldn't open the report. Try again."));
+    return;
+  }
   const add = e.target.closest("[data-friend-add]");
   const accept = e.target.closest("[data-friend-accept]");
   const remove = e.target.closest("[data-friend-remove]");
@@ -11464,19 +11483,19 @@ document.getElementById("site-notice")?.addEventListener("click", (e) => {
   if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); navigateTo(a.getAttribute("href")); }
 });
 loadSiteNotice(true);
-setInterval(() => { if (!document.hidden) loadSiteNotice(); }, 5 * 60_000);
+setInterval(() => { if (!document.hidden) { loadSiteNotice(); if (cloudUser) mailPage.refresh(); } }, 5 * 60_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSiteNotice(); });
 
 /* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
    the server answers only the owner anyway (worker/admin.js). */
-const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|site|beta|test|log))?$/;
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|site|mail|reports|beta|test|log))?$/;
 let adminPath = "/admin";
 let adminPage = null;
 let adminLoading = null;
 function showAdmin() {
   if (adminPage) return adminPage.show(adminPath);
   els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
-  adminLoading ||= Promise.all([import("./admin-page.js?v=2"), import("./search-rules.js?v=1")])
+  adminLoading ||= Promise.all([import("./admin-page.js?v=3"), import("./search-rules.js?v=1")])
     .then(([{ initAdmin }, rules]) => {
       adminPage = initAdmin({
         root: els.viewAdmin,
@@ -11504,6 +11523,33 @@ function showAdmin() {
       if (view === "admin") els.viewAdmin.innerHTML = `<div class="ad-page"><p class="rt-empty">Couldn't load the panel. Try again.</p></div>`;
     });
 }
+
+/* poke-pack.rip/mail: messages and gifts from Poke Pack (js/mail-page.js, worker/admin-mail.js). */
+// var, not let: renderHeader can run before this part of the file has (then mailPage is still undefined and it waits).
+var mailCheckedFor = "";
+var mailToldAbout = 0;
+function paintMailCount(n) {
+  document.querySelectorAll("[data-mail-count]").forEach((el) => { el.textContent = n > 9 ? "9+" : String(n); el.hidden = !n; });
+  document.querySelectorAll("[data-mail-dot]").forEach((el) => { el.hidden = !n; });
+  if (n > mailToldAbout && view !== "mail") toast(n === 1 ? "You have a message from Poke Pack." : `You have ${n} messages from Poke Pack.`);
+  mailToldAbout = n;
+}
+var mailPage = initMail({
+  root: els.viewMail,
+  api,
+  esc,
+  toast,
+  signedIn: () => Boolean(cloudUser),
+  signIn: () => openAuth("signin"),
+  applySave: (save) => {
+    if (!cloudUser || !save) return;
+    afterEconomy(save);
+    renderHeader();
+  },
+  onCount: paintMailCount,
+  navigate: (path) => navigateTo(path),
+});
+if (cloudUser) { mailCheckedFor = cloudUser.id; mailPage.refresh(); }
 
 /* poke-pack.rip/redeem: promo codes (js/redeem-page.js, worker/promos.js). */
 let redeemPath = "/redeem";

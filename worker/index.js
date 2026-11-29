@@ -92,6 +92,7 @@ import { handleEvents, maintainEvents, clearEventStmts } from "./events.js";
 import { makeRecoveryCode, recoverAccount, hasRecoveryCode } from "./recovery.js";
 import { sanctionOf, sanctionMessage, sanctionKindFor, anySanction } from "./sanctions.js";
 import { publicSite, siteGate } from "./site-state.js";
+import { handleMail } from "./admin-mail.js";
 import { handleSecurity, signinBlocked, signinFailed, signinSucceeded, makeSigninTicket, totpOn, logEvent, tagSession, touchSession, ensureSecuritySchema, discordReady, TOO_MANY } from "./security.js";
 
 const SESSION_DAYS = 30;
@@ -291,6 +292,12 @@ export async function handleApi(request, env, url) {
   // Promo codes (worker/promos.js): poke-pack.rip/redeem.
   if (path === '/api/redeem') {
     return handleRedeem(request, env, {
+      json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
+    });
+  }
+  // Messages from the owner (with gifts) and player reports (worker/admin-mail.js).
+  if (path === '/api/mail' || path.startsWith('/api/mail/') || path === '/api/report') {
+    return handleMail(path, method, request, env, {
       json, requireUser, readJson, openPacks, loadSetCards, findCatalogCard, loadSealed, loadProducts, loadSave, ripPack, withRandom, sellValue, ensureSecuritySchema,
     });
   }
