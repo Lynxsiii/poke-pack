@@ -11422,16 +11422,61 @@ function showTcg() {
     });
 }
 
+/* The owner's banner and maintenance notice (set in /admin/site, served by GET /api/site, worker/site-state.js).
+   A closed banner stays closed on this device until a new one goes up; the maintenance notice can't be closed. */
+const SITE_NOTICE_SEEN = "pp-site-notice-closed";
+let siteNoticeAt = 0;
+async function loadSiteNotice(force = false) {
+  const box = document.getElementById("site-notice");
+  if (!box || (!force && Date.now() - siteNoticeAt < 60_000)) return;
+  siteNoticeAt = Date.now();
+  let site = null;
+  try {
+    const res = await fetch("/api/site", { credentials: "same-origin" });
+    if (res.ok) site = await res.json();
+  } catch { site = null; }
+  let closed = "";
+  try { closed = localStorage.getItem(SITE_NOTICE_SEEN) || ""; } catch { closed = ""; }
+  const maint = site?.maintenance?.on;
+  const b = site?.banner;
+  if (!maint && (!b || b.id === closed)) { box.hidden = true; box.innerHTML = ""; return; }
+  const safeLink = (l) => (/^\/[A-Za-z0-9/_\-?=&#.]*$/.test(l) || /^https:\/\/[^\s"'<>]+$/.test(l) ? l : "");
+  if (maint) {
+    box.className = "site-notice is-maint";
+    box.innerHTML = `<p>${esc(site.maintenance.message || "The site is down for a quick fix. Back soon.")}</p>`;
+  } else {
+    const link = safeLink(b.link || "");
+    box.className = `site-notice is-${b.tone === "warn" ? "warn" : b.tone === "party" ? "party" : "info"}`;
+    box.innerHTML = `<p>${esc(b.text)}${link ? ` <a href="${esc(link)}"${link.startsWith("http") ? ' target="_blank" rel="noopener"' : " data-site-notice-link"}>${esc(b.linkLabel || "Take a look")}</a>` : ""}</p>
+      <button type="button" aria-label="Close" data-site-notice-close>&times;</button>`;
+    box.dataset.id = b.id;
+  }
+  box.hidden = false;
+}
+document.getElementById("site-notice")?.addEventListener("click", (e) => {
+  const box = e.currentTarget;
+  if (e.target.closest("[data-site-notice-close]")) {
+    try { localStorage.setItem(SITE_NOTICE_SEEN, box.dataset.id || ""); } catch {}
+    box.hidden = true;
+    return;
+  }
+  const a = e.target.closest("[data-site-notice-link]");
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); navigateTo(a.getAttribute("href")); }
+});
+loadSiteNotice(true);
+setInterval(() => { if (!document.hidden) loadSiteNotice(); }, 5 * 60_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSiteNotice(); });
+
 /* The owner's admin panel (/admin). Its code loads the first time it is opened, so nobody else downloads it;
    the server answers only the owner anyway (worker/admin.js). */
-const ADMIN_ROUTE = /^\/admin(?:\/(?:promos|beta|test|log)(?:\/[a-f0-9]{18})?)?$/;
+const ADMIN_ROUTE = /^\/admin(?:\/(?:promos(?:\/[a-f0-9]{18})?|players(?:\/[a-z0-9_]{1,16})?|casino|site|beta|test|log))?$/;
 let adminPath = "/admin";
 let adminPage = null;
 let adminLoading = null;
 function showAdmin() {
   if (adminPage) return adminPage.show(adminPath);
   els.viewAdmin.innerHTML = `<div class="ad-page"><div class="rt-skel ad-skel">Loading</div></div>`;
-  adminLoading ||= Promise.all([import("./admin-page.js?v=1"), import("./search-rules.js?v=1")])
+  adminLoading ||= Promise.all([import("./admin-page.js?v=2"), import("./search-rules.js?v=1")])
     .then(([{ initAdmin }, rules]) => {
       adminPage = initAdmin({
         root: els.viewAdmin,
@@ -11440,6 +11485,7 @@ function showAdmin() {
         toast,
         isOwner: () => Boolean(cloudUser?.owner),
         reload: () => location.reload(),
+        refreshSite: () => loadSiteNotice(true),
         navigate: (path) => {
           if (!ADMIN_ROUTE.test(path)) return navigateTo(path);
           adminPath = path;

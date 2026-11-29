@@ -89,3 +89,16 @@ textarea.ad-input { height: auto; padding: 10px 12px; font: 600 15px/1.5 var(--f
 .ad-prize, .ad-part, .ad-new { grid-template-columns: minmax(0, 1fr); }
 .ad-prize { min-inline-size: 0; }
 @media (max-width: 719px) { .ad-tabs .rt-word { padding-inline: 8px; font-size: 13.5px; } }
+
+/* Drop 2: players, casino watch, site switches */
+.ad-flag { color: var(--bad); font-weight: 700; }
+.ad-up { color: var(--ok); font-variant-numeric: tabular-nums; }
+.ad-down { color: var(--bad); font-variant-numeric: tabular-nums; }
+.ad-tag { font: 700 12px var(--font-h); letter-spacing: .04em; text-transform: uppercase; color: var(--k-2); border: var(--line-w) solid var(--rule); padding: 2px 6px; }
+.ad-rows .rt-row.is-flag { box-shadow: inset 3px 0 0 var(--bad); }
+.ad-sanctions { margin-bottom: 12px; }
+.ad-days { width: auto; min-width: 0; }
+.ad-rows .rt-row-val { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+@media (max-width: 560px) {
+  .ad-tabs { flex-wrap: wrap; }
+}

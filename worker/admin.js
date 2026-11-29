@@ -23,10 +23,12 @@
      POST /api/admin/promos/codes/off        { code, off }
      GET  /api/admin/redemptions             the last 100 redemptions
      GET  /api/admin/catalog?set=<id>        a set's sealed products, the sleeves and coins, the binder editions (for the prize picker)
-     GET  /api/admin/card?id=<id>            one card's name, for the prize picker */
+     GET  /api/admin/card?id=<id>            one card's name, for the prize picker
+   Players, site switches and casino watch: worker/admin-players.js (routes listed there). */
 import { PLAYABLE_SETS, sealedOffers, promoOffers } from '../js/catalog.js';
 import { BINDER_EDITIONS } from '../js/binder-looks.js';
 import { isTestAdmin } from './test-mode.js';
+import { searchPlayers, playerDetail, adjustPlayer, setSanction, liftSanction, siteView, setBanner, setMaintenance, setPaused, casinoWatch } from './admin-players.js';
 import { ensureBetaSchema, cleanCode, randInt } from './beta.js';
 import { loadGearCatalog } from './gear.js';
 import {
@@ -244,6 +246,47 @@ export async function handleAdmin(path, method, request, env, deps) {
       return json(await promoDetail(env, one[1]));
     }
     if (sub === 'redemptions' && method === 'GET') return json({ log: await recentRedemptions(env, 100) });
+
+    // Players
+    if (sub === 'players' && method === 'GET') return json({ players: await searchPlayers(env, url.searchParams.get('q') || '') });
+    const pl = sub.match(/^players\/([a-z0-9_]{1,16})(?:\/(adjust|sanction|lift))?$/);
+    if (pl && !pl[2] && method === 'GET') return json(await playerDetail(env, pl[1]));
+    if (pl && pl[2] === 'adjust' && method === 'POST') {
+      const done = await adjustPlayer(env, pl[1], body, { ...deps, request });
+      await audit('player.adjust', `@${done.handle}`, { reason: done.reason, coins: done.coins, cards: done.cards, coinsBefore: done.coinsBefore, coinsAfter: done.coinsAfter });
+      return json({ done, ...(await playerDetail(env, done.handle)) });
+    }
+    if (pl && pl[2] === 'sanction' && method === 'POST') {
+      const done = await setSanction(env, user, pl[1], body);
+      await audit(`player.${done.kind}`, `@${done.handle}`, { until: done.until, reason: done.reason });
+      return json(await playerDetail(env, done.handle));
+    }
+    if (pl && pl[2] === 'lift' && method === 'POST') {
+      const done = await liftSanction(env, pl[1], body);
+      await audit(`player.${done.kind}.lift`, `@${done.handle}`);
+      return json(await playerDetail(env, done.handle));
+    }
+
+    // Site switches
+    if (sub === 'site' && method === 'GET') return json(await siteView(env));
+    if (sub === 'site/banner' && method === 'POST') {
+      const done = await setBanner(env, body);
+      await audit(done.cleared ? 'site.banner.clear' : 'site.banner', null, done.cleared ? null : { text: done.text, tone: done.tone, link: done.link, until: done.until });
+      return json(await siteView(env));
+    }
+    if (sub === 'site/maintenance' && method === 'POST') {
+      const done = await setMaintenance(env, body);
+      await audit(done.on ? 'site.maintenance.on' : 'site.maintenance.off', null, done.on ? { message: done.message } : null);
+      return json(await siteView(env));
+    }
+    if (sub === 'site/paused' && method === 'POST') {
+      const done = await setPaused(env, body);
+      await audit(done.paused ? 'site.pause' : 'site.unpause', done.key);
+      return json(await siteView(env));
+    }
+
+    // Casino watch
+    if (sub === 'casino' && method === 'GET') return json(await casinoWatch(env, Number(url.searchParams.get('days')) || 1));
 
     // Prize picker lookups
     if (sub === 'catalog' && method === 'GET') {
