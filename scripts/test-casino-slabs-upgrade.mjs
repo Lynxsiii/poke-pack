@@ -12,6 +12,7 @@ import { resetCasinoSchemaCache } from '../worker/casino.js';
 import { resetJackpotSchemaCache, maintainJackpots } from '../worker/jackpot.js';
 import { resetGradingSchemaCache } from '../worker/grading.js';
 import { resetXpSchemaCache } from '../worker/xp.js';
+import { resetBinderLockCache } from '../worker/binder-lock.js';
 import { SLABS_DDL, SLABS_COLUMNS, BOT_SLABS_DDL, BOT_BL_DDL, BOT_V4_DDL, JACKPOT_COINS_DDL } from '../worker/casino-ddl.js';
 import { SLABS_MARKER, SLABS_REQUIRED, SLABS_V2_REQUIRED, SLABS_V4_REQUIRED } from '../worker/casino-slabs.js';
 import { certNumber } from '../js/grading-rules.js';
@@ -30,11 +31,13 @@ const OLD_FILES = migrationFiles.filter(f => f < '0022'); // everything that exi
 assert.ok(OLD_FILES.includes('0020_grading_shown.sql') && !OLD_FILES.includes('0022_casino_slabs.sql'));
 
 const rig = { coin: null, fraction: null };
-Object.defineProperty(globalThis.crypto, 'getRandomValues', { configurable: true, writable: true, value(array) {
-  if (rig.coin && array instanceof Uint8Array && array.length === 1) { array[0] = rig.coin === 'host' ? 1 : 0; return array; }
-  if (rig.fraction != null && array instanceof Uint32Array && array.length === 2) { array[0] = Math.min(0xffffffff, Math.floor(rig.fraction * 2 ** 32)); array[1] = 0; return array; }
-  return randomFillSync(array);
-} });
+// Coinflips and jackpots draw from the provably fair stream (js/fair.js fairStream), so the rig goes through its test
+// hook, globalThis.__fairRig(n): a coin is int(2) (0 = host, js/fair.js flipWinner), a jackpot ticket is int(total).
+globalThis.__fairRig = n => {
+  if (rig.coin && n === 2) return rig.coin === 'host' ? 0 : 1;
+  if (rig.fraction != null) return Math.min(n - 1, Math.floor(rig.fraction * n));
+  return undefined;
+};
 const unrig = () => { rig.coin = null; rig.fraction = null; };
 const realNow = Date.now; let now = realNow(); Date.now = () => now;
 
@@ -454,7 +457,8 @@ await check('a slab an old Worker cracked while it sat in a flip (before the tri
   assert.equal(w.db.prepare('SELECT status FROM coinflips WHERE id = ?').get(flipId).status, 'cancelled');
   assert.equal(w.db.prepare('SELECT locked FROM graded_cards WHERE id = ?').get(keep).locked, null); assert.equal(w.db.prepare('SELECT locked FROM graded_cards WHERE id = ?').get(hurt).locked, null);
   assert.equal(rawLedger(w.db), ledger); void wids;
-  assert.equal((await a('/api/me/reset', 'POST', {}, 'o6')).status, 200);
+  resetBinderLockCache(); // this world is new to the binder lock (the module remembers an earlier world's), so the reset finds the binders table
+  const reset = await a('/api/me/reset', 'POST', {}, 'o6'); assert.equal(reset.status, 200, JSON.stringify(reset));
   assert.equal(w.db.prepare("SELECT COUNT(*) n FROM graded_cards WHERE user_id = 'o6'").get().n, 0);
 });
 
