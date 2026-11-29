@@ -35,7 +35,7 @@ const api = (user, path, method, body) => req(path, method, body, user);
 const sell = (user, cardId) => api(user, '/api/cards/sell', 'POST', { cardId });
 
 await check('the migration file holds the same triggers the Worker applies', async () => {
-  const sql = readFileSync(new URL('../worker/migrations/0044_binders.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../worker/migrations/0045_binders.sql', import.meta.url), 'utf8');
   for (const stmt of BINDER_LOCK_DDL) assert.ok(sql.includes(stmt), stmt.slice(0, 60));
 });
 

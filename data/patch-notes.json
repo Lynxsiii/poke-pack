@@ -17,6 +17,20 @@
     "linkLabel": "See your master sets"
   },
   {
+    "id": "2026-11-29-bulk-grading",
+    "date": "2026-11-29",
+    "kind": "new",
+    "big": 2,
+    "title": "Bulk grading",
+    "summary": "Send a whole pile of cards to grading at once. Tick them, set a spending limit if you like, and every slab comes back on one screen.",
+    "items": [
+      "Find it on the Grading page under Send a bunch, or from Send a card.",
+      "Pick up to 100 cards, plain or reverse holo, and choose how many copies of each. Spares only keeps one of every card raw.",
+      "Each card pays its usual fee and gets the usual odds, one roll each.",
+      "The results show how many 10s, 9s and Black Labels you got, and what the slabs are worth next to the raw cards and the fees."
+    ]
+  },
+  {
     "id": "2026-11-28-sound-effects",
     "date": "2026-11-28",
     "kind": "new",

@@ -2,7 +2,7 @@
 
    The first binder stays where it always was (profiles.binder, look in
    users.binder_look). Every other binder is a row in `binders`
-   (worker/binder-lock.js BINDERS_DDL, migration 0044):
+   (worker/binder-lock.js BINDERS_DDL, migration 0045):
    - kind 'free': a binder the player names, dresses and fills, like the first.
    - kind 'set':  a locked master set. One pocket for every card of the set, in
      set order, written once by POST /api/binders/lock-set. Its pockets can't

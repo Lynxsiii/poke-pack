@@ -18,7 +18,7 @@
      races and for every path that moves cards inside other triggers (casino
      escrow, trades, sell-all winnings), and for any path added later.
    Applied once per isolate (no session can run remote migrations); every
-   statement is IF NOT EXISTS, purely additive. Migrations 0043 and 0044 hold the same. */
+   statement is IF NOT EXISTS, purely additive. Migrations 0043 and 0045 hold the same. */
 
 export const BINDER_LOCKED = 'binder-locked';
 export const LOCKED_MESSAGE = "That card is locked in your binder. Take it out of the binder first.";
