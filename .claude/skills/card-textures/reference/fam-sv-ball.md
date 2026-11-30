@@ -41,3 +41,15 @@ reverses carry small Poké Balls in the cobblestone, which is sv-reverse / me-re
   (Poké Ball). Render them with `site_cards.mjs --ids <id>@masterball`.
 - A hard-light colour lighter than about L 60% washes a light body to white: keep the lit spectrum near L 50-58%.
 - Not done: no flat photo of an English Black Bolt ball print could be fetched; English is drawn as the Japanese sheet.
+
+## Darkness types (2026-11-30, from the card-by-card review)
+
+Three reviewers flagged every dark teal card: balls painted over the white name and attack lettering and the red
+Ability name, a grey stencil at rest, and every lit row reading blue. Fixes, both by family:
+- `make_ball_maps.py` `white_ink()`: where the body is dark (median luminance under 0.36) white lettering and the red
+  Ability name are knocked out like black ink (49 maps).
+- `svb-dark` (set in js/fam/sv-ball.js from `types`): a lit spectrum above mid grey, so hard light screens it onto the
+  teal, and a resting wash just over mid grey. Much lighter than this and the shine gate's lit score drops below
+  master's; `--svb-strength: 1.08` makes up the rest.
+The shine gate's remaining flags are the 50 Japanese 151 Rare faces, which lose the holo wash their stale `foilMap`
+put over the art; the real mirror has no holo picture.

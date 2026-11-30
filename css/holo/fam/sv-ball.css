@@ -32,6 +32,19 @@ body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-bal
   --svb-veil: url("/assets/foil/fam/sv-ball/masterball-veil-v1.webp");
 }
 
+/* Darkness types (dark teal body). Hard light multiplies below mid grey, so the standard spectrum sank into the teal
+   and every row read blue, while the pale resting wash stood out as a grey stencil. Here the lit colours sit above
+   mid grey (they screen onto the ink, each hue its own) and the resting wash sits just over it. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.svb-dark {
+  --svb-rest: hsl(205, 30%, 61%) 0%, hsl(160, 26%, 60%) 22%, hsl(60, 30%, 61%) 44%, hsl(22, 34%, 62%) 66%,
+    hsl(330, 30%, 62%) 84%, hsl(265, 30%, 62%) 100%;
+  --svb-lit: hsl(272, 100%, 68%) 0%, hsl(218, 100%, 64%) 8%, hsl(186, 100%, 56%) 17%, hsl(140, 96%, 54%) 25%,
+    hsl(58, 100%, 56%) 33%, hsl(30, 100%, 60%) 41%, hsl(356, 100%, 64%) 48%, hsl(318, 98%, 66%) 50%,
+    hsl(272, 100%, 68%) 52%, hsl(218, 100%, 64%) 58%, hsl(186, 100%, 56%) 67%, hsl(140, 96%, 54%) 75%,
+    hsl(58, 100%, 56%) 83%, hsl(30, 100%, 60%) 91%, hsl(356, 100%, 64%) 100%;
+  --svb-strength: 1.08;
+}
+
 /* Where the sheet shows: the scan's own outline and the card's zone map. */
 body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil,
 body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .glare {

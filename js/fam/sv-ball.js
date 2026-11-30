@@ -13,6 +13,7 @@
  *
  *   svb-pokeball / svb-masterball   which sheet (assets/foil/fam/sv-ball/<ball>-v1.webp and <ball>-veil-v1.webp, drawn by
  *                                   .claude/skills/card-textures/scripts/fam/sv-ball/make_ball_tiles.py)
+ *   svb-dark                        a Darkness type's dark teal body: lighter spectrum, quieter rest (sv-ball.css)
  *   --svb-map                       the card's foil zones and ink knockout (assets/foil/fam/sv-ball/<set>/<n>-v1.webp,
  *                                   make_ball_maps.py): body 1, border 0.55, picture 0.14, black ink 0
  *   --svb-x, --svb-y                where the sheet sits on this card. Real cards are cut from a big sheet, so no two
@@ -66,5 +67,7 @@ export function famExtras(card, url) {
     `--svb-x:${Math.round(px * 614)}%`,
     `--svb-y:${Math.round(py * 646)}%`,
   ].join(";");
-  return { classes: `fam-sv-ball svb-${kind}`, style, cure: false };
+  // Darkness types print on a dark teal body: the same sheet needs a lighter spectrum to read as colour there.
+  const dark = (card.types || []).includes("Darkness") ? " svb-dark" : "";
+  return { classes: `fam-sv-ball svb-${kind}${dark}`, style, cure: false };
 }

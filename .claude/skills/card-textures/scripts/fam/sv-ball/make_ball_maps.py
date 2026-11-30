@@ -70,6 +70,23 @@ def ink(scan):
     return np.asarray(m).astype(np.float32) / 255
 
 
+def white_ink(scan, zone_a):
+    """White lettering and the red Ability name on a dark frame (Darkness types): opaque ink over the foil, so it is knocked out too.
+    Only where the body itself is dark; a pale card's white stock is bare foil, not ink."""
+    a = np.asarray(scan).astype(np.float32) / 255
+    lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    chroma = a.max(2) - a.min(2)
+    body = zone_a >= BODY - 0.01
+    if not body.any() or np.median(lum[body]) > 0.36:
+        return np.zeros(lum.shape, np.float32)
+    white = (lum > 0.74) & (chroma < 0.16)
+    # the red Ability name is ink over the foil as well, and red on teal is the first thing a ball makes unreadable
+    red = (a[..., 0] > 0.55) & (a[..., 1] < 0.3) & (a[..., 2] < 0.32)
+    k = (body & (white | red)).astype(np.uint8) * 255
+    m = Image.fromarray(k, "L").filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
+    return np.asarray(m).astype(np.float32) / 255
+
+
 def wanted(card, set_id):
     if card.get("pattern"):
         return True
@@ -109,7 +126,8 @@ def main():
             scan = Image.open(os.path.join(root, c["image"])).convert("RGB")
             if scan.size != (600, 838):
                 scan = scan.resize((600, 838), Image.LANCZOS)
-            a = zone(c, scan.size, evo) * (1 - ink(scan))
+            za = zone(c, scan.size, evo)
+            a = za * (1 - ink(scan)) * (1 - white_ink(scan, za))
             alpha = Image.fromarray((a * 255).astype(np.uint8), "L")
             rgba = Image.new("RGBA", scan.size, (255, 255, 255, 255))
             rgba.putalpha(alpha)
