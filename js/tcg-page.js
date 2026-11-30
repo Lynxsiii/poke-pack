@@ -181,7 +181,7 @@ export function initTcg(deps) {
   function hpBar(left, max) {
     const pct = max ? Math.round((left / max) * 100) : 0;
     const tone = pct > 50 ? "" : pct > 20 ? " mid" : " low";
-    return `<span class="tg-hp${tone}"><i style="transform:scaleX(${(pct / 100).toFixed(3)})"></i></span>`;
+    return `<span class="tg-hp${tone}"><u style="transform:scaleX(${(pct / 100).toFixed(3)})"></u><i style="transform:scaleX(${(pct / 100).toFixed(3)})"></i></span>`;
   }
 
   /* ====================================================================
@@ -1756,11 +1756,44 @@ export function initTcg(deps) {
     fxLayer(true);
     // Looping motion (a Special Condition on a card) picks up where it was, however often the table is repainted.
     root.style.setProperty("--tg-now", `-${Math.round(performance.now() % 12000)}ms`);
+    const oldSheet = root.querySelector(".tg-sheet");
     root.innerHTML = tableHtml();
     const hand = root.querySelector(".tg-hand");
     if (hand) hand.scrollLeft = scroll;
+    settle(oldSheet);
     if (match.opening && !match.openingRun) runOpening();
     else if (match.opening && match.openingDone) openingLanded();
+  }
+
+  /**
+   * After a repaint: a sheet or the coach that was already up doesn't arrive a second time, a sheet that
+   * has gone slides away (a copy of it, in the layer above), and a new table deals itself in once.
+   */
+  let lastSheet = "";
+  let lastCoach = -1;
+  const sheetKey = (el) => (el ? `${el.className}|${el.querySelector("h2, h3")?.textContent || ""}` : "");
+  function settle(oldSheet) {
+    const sheet = root.querySelector(".tg-sheet");
+    const key = sheetKey(sheet);
+    if (sheet && key === lastSheet) {
+      sheet.classList.add("is-still");
+      root.querySelector(".tg-sheet-bg")?.classList.add("is-still");
+    } else if (!sheet && oldSheet && fxTop && !still() && !oldSheet.classList.contains("tg-over")) {
+      const gone = oldSheet.cloneNode(true);
+      gone.classList.remove("is-still");
+      gone.classList.add("is-leaving");
+      fxTop.appendChild(gone);
+      setTimeout(() => gone.remove(), 200);
+    }
+    lastSheet = key;
+    const coach = root.querySelector(".tg-coach");
+    const step = coach ? match.lesson : -1;
+    if (coach && step === lastCoach) coach.classList.add("is-still");
+    lastCoach = step;
+    if (match && !match.arrived) {
+      match.arrived = true;
+      cue(".tg-table", "arrive", 1100);
+    }
   }
 
   async function runOpening() {
@@ -1905,13 +1938,15 @@ export function initTcg(deps) {
   function cue(selector, cls, ms = 520) {
     const el = root.querySelector(selector);
     if (!el) return;
-    el.classList.remove(cls);
+    const list = cls.split(" ");
+    el.classList.remove(...list);
     void el.offsetWidth;
-    el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), ms);
+    el.classList.add(...list);
+    setTimeout(() => el.classList.remove(...list), ms);
   }
 
   function popDamage(p, text, tone = "", at = ACTIVE) {
+    if (number(p, text, tone, at)) return;
     const spot = root.querySelector(at === ACTIVE || at === -1 ? `.tg-spot[data-p="${p}"]` : `.tg-bench .tg-mon[data-p="${p}"][data-spot="${at}"]`);
     if (!spot) return;
     const el = document.createElement("span");
@@ -1967,34 +2002,50 @@ export function initTcg(deps) {
     el.src = src;
     el.style.cssText = `left:${b.x - w / 2}px;top:${b.y - h / 2}px;width:${w}px;height:${h}px`;
     fx.appendChild(el);
-    const from0 = `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${Math.max(0.16, Math.min(1.4, from.width / w)).toFixed(3)})`;
+    const s0 = Math.max(0.16, Math.min(1.4, from.width / w));
+    const from0 = `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${s0.toFixed(3)})`;
+    // A card in flight has weight: it rises off a straight line, leans into the way it is going and comes down flat.
+    const far = Math.hypot(a.x - b.x, a.y - b.y);
+    const rise = Math.min(far * 0.16, h * 0.42);
+    const lean = far < 12 ? 0 : Math.max(-9, Math.min(9, ((b.x - a.x) / far) * 9 + (b.y < a.y ? -3 : 3)));
+    const over = (t, grow = 1.06) => `translate(${((a.x - b.x) * (1 - t)).toFixed(1)}px, ${((a.y - b.y) * (1 - t) - rise * 4 * t * (1 - t)).toFixed(1)}px) scale(${((s0 + (1 - s0) * t) * grow).toFixed(3)}) rotate(${(lean * (1 - t)).toFixed(1)}deg)`;
     if (flip) {
-      // Leaves the pile face down, turns over on the way and lands face up.
-      const mid = `translate(${(a.x - b.x) * 0.45}px, ${(a.y - b.y) * 0.45 - h * 0.18}px) scale(1.12)`;
+      // Leaves the pile face down, lifts, turns over at the top of its path and lands face up.
+      const mid = `perspective(${Math.round(w * 6)}px) translate(${(a.x - b.x) * 0.45}px, ${(a.y - b.y) * 0.45 - h * 0.2}px) scale(1.14)`;
       el.src = "assets/cards/shared/card-back-sm.webp";
-      el.animate([{ transform: from0 }, { transform: `${mid} rotateY(90deg)` }], { duration: ms * 0.5, delay, easing: "cubic-bezier(0.4, 0, 0.7, 0.4)", fill: "both" }).finished.catch(() => {}).then(() => {
+      el.animate([{ transform: from0 }, { transform: `${mid} rotateY(90deg) rotate(${(lean * 0.6).toFixed(1)}deg)` }], { duration: ms * 0.46, delay, easing: "cubic-bezier(0.3, 0, 0.6, 0.6)", fill: "both" }).finished.catch(() => {}).then(() => {
         el.src = src;
-        return el.animate([{ transform: `${mid} rotateY(-90deg)` }, { transform: "none" }], { duration: ms * 0.5, easing: EASE, fill: "both" }).finished;
+        return el.animate([{ transform: `${mid} rotateY(-90deg) rotate(${(lean * 0.6).toFixed(1)}deg)` }, { transform: "scale(1.05)", offset: 0.72 }, { transform: "none" }], { duration: ms * 0.54, easing: EASE, fill: "both" }).finished;
       }).then(() => {
         // Shown, held for a beat, then on to where it belongs.
         if (!opts.then) return null;
         const c = centre(opts.then.to);
-        return el.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.04)", opacity: 1, offset: 0.12 }, { transform: `translate(${c.x - b.x}px, ${c.y - b.y}px) scale(${(opts.then.to.width / w).toFixed(3)})`, opacity: 0.4 }], { duration: 380, delay: opts.then.hold, easing: "cubic-bezier(0.5, 0, 0.7, 0.3)", fill: "both" }).finished;
+        return el.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.06) rotate(-2deg)", opacity: 1, offset: 0.16 }, { transform: `translate(${c.x - b.x}px, ${c.y - b.y}px) scale(${(opts.then.to.width / w).toFixed(3)}) rotate(6deg)`, opacity: 0.5 }], { duration: 360, delay: opts.then.hold, easing: "cubic-bezier(0.5, 0, 0.7, 0.3)", fill: "both" }).finished;
       }).catch(() => {}).then(() => el.remove());
       return;
     }
     if (opts.toss) {
       // Thrown to a pile: the card keeps its own size, shrinks and greys as it goes.
       el.style.cssText = `left:${a.x - w / 2}px;top:${a.y - h / 2}px;width:${w}px;height:${h}px`;
-      el.animate([{ transform: "none", opacity: 1, filter: "grayscale(1) brightness(0.7)" }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${(to.width / w).toFixed(3)}) rotate(18deg)`, opacity: 0.2, filter: "grayscale(1) brightness(0.7)" }], { duration: ms, delay, easing: "cubic-bezier(0.5, 0, 0.8, 0.5)", fill: "both" }).finished.catch(() => {}).then(() => el.remove());
+      // It hops up first, then drops into the pile.
+      const grey = "grayscale(1) brightness(0.7)";
+      const end = to.width / w;
+      const turn = opts.turn ?? 18;
+      if (opts.clip) el.style.clipPath = opts.clip;
+      el.animate([
+        { transform: opts.from || "none", opacity: 1, filter: grey },
+        { transform: `translate(${((b.x - a.x) * 0.42).toFixed(1)}px, ${((b.y - a.y) * 0.42 - rise * 1.1).toFixed(1)}px) scale(${(1 + (end - 1) * 0.35).toFixed(3)}) rotate(${(turn * 0.5).toFixed(1)}deg)`, opacity: 1, filter: grey, offset: 0.45, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+        { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${end.toFixed(3)}) rotate(${turn}deg)`, opacity: 0.25, filter: grey },
+      ], { duration: ms, delay, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)", fill: "both" }).finished.catch(() => {}).then(() => el.remove());
       return;
     }
+    const out = "cubic-bezier(0.3, 0.1, 0.5, 1)";
     const frames = show
       ? [{ transform: from0, opacity: 1 }, { transform: "none", opacity: 1, offset: 0.28 }, { transform: "none", opacity: 1, offset: 0.82 }, { transform: "scale(1.06)", opacity: 0 }]
       : absorb
-      ? [{ transform: from0, opacity: 1 }, { transform: "scale(0.9)", opacity: 1, offset: 0.7 }, { transform: "scale(0.4)", opacity: 0 }]
-      : [{ transform: from0, opacity: 1 }, { transform: "none", opacity: 1 }];
-    el.animate(frames, { duration: ms, delay, easing: EASE, fill: "both" }).finished.catch(() => {}).then(() => el.remove());
+      ? [{ transform: `${from0} rotate(${lean.toFixed(1)}deg)`, opacity: 1, easing: out }, { transform: over(0.5), opacity: 1, offset: 0.42, easing: "cubic-bezier(0.5, 0, 0.9, 0.7)" }, { transform: "scale(0.92)", opacity: 1, offset: 0.74 }, { transform: "scale(0.35)", opacity: 0 }]
+      : [{ transform: `${from0} rotate(${lean.toFixed(1)}deg)`, opacity: 1, easing: out }, { transform: over(0.55), opacity: 1, offset: 0.5, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)" }, { transform: "scale(1.04)", opacity: 1, offset: 0.9 }, { transform: "none", opacity: 1 }];
+    el.animate(frames, { duration: ms, delay, easing: show ? EASE : "linear", fill: "both" }).finished.catch(() => {}).then(() => el.remove());
   }
 
   /**
@@ -2064,7 +2115,33 @@ export function initTcg(deps) {
     const arena = rectOf(".tg-arena");
     if (arena) el.style.top = `${arena.top + arena.height / 2}px`;
     fx.appendChild(el);
-    setTimeout(() => el.remove(), 1200);
+    setTimeout(() => el.remove(), 960);
+  }
+
+  /**
+   * An attack is called out on a plate at the attacker's own edge of the mat, so the name can be read
+   * while the two Pokémon between them stay in view.
+   */
+  function callout(p, text, sub = "") {
+    const at = rectOf(`.tg-spot[data-p="${p}"]`);
+    if (!at || !fx || still()) return;
+    fx.querySelector(".tg-call")?.remove();
+    const el = document.createElement("div");
+    el.className = `tg-call ${p === ME ? "me" : "foe"}`;
+    el.innerHTML = `<b>${sub ? `<small>${esc(sub)}</small>` : ""}${esc(text)}</b>`;
+    const x = Math.max(120, Math.min(window.innerWidth - 120, at.left + at.width / 2));
+    el.style.cssText = `left:${x}px;top:${p === ME ? at.bottom - at.height * 0.1 : at.top + at.height * 0.1}px`;
+    fx.appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+  }
+
+  /** A number that punches in over a Pokémon and lifts away. It lives above the table, so a repaint doesn't cut it. */
+  function number(p, text, tone = "", at = ACTIVE) {
+    const r = rectOf(`${monSel(p, at >= 0 ? at : ACTIVE)} > img`);
+    if (!r || !fx || still()) return false;
+    const el = fxEl(`tg-f-num ${tone}`, r.left + r.width / 2, r.top + r.height * 0.36, "", `--w:${Math.round(Math.max(r.width, 70))}px`, 1000);
+    if (el) el.textContent = text;
+    return !!el;
   }
 
   /** The flash where an attack lands, in the attacker's colour. */
@@ -2242,10 +2319,29 @@ export function initTcg(deps) {
   }
 
   /** The HP bar on a name plate runs down (or up) from where it stood. */
-  function slideHp(p, before, after, max) {
-    const bar = root.querySelector(`.tg-hud[data-p="${p}"] .tg-hp i`);
-    if (!bar || !max || still()) return;
-    bar.animate([{ transform: `scaleX(${(before / max).toFixed(3)})` }, { transform: `scaleX(${(after / max).toFixed(3)})` }], { duration: 460, easing: EASE });
+  function slideHp(p, before, after, max, spot = ACTIVE) {
+    if (!max || still()) return;
+    const bars = [...root.querySelectorAll(spot >= 0 ? `${monSel(p, spot)} .tg-hp` : `.tg-hud[data-p="${p}"] .tg-hp, ${monSel(p, ACTIVE)} .tg-hp`)];
+    const a = `scaleX(${(before / max).toFixed(3)})`;
+    const b = `scaleX(${(after / max).toFixed(3)})`;
+    for (const bar of bars) {
+      const lost = after < before;
+      bar.querySelector("i")?.animate([{ transform: a }, { transform: b }], { duration: lost ? 180 : 460, easing: EASE });
+      // What was lost stays pale for a beat, then runs down after it.
+      if (lost) bar.querySelector("u")?.animate([{ transform: a, opacity: 1 }, { transform: a, opacity: 1, offset: 0.42 }, { transform: b, opacity: 1 }], { duration: 760, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
+    }
+  }
+
+  /** A Knocked Out card breaks in two along a slant, and both halves drop into the discard pile. */
+  function breakAway(pic, bin) {
+    const at = pic.getBoundingClientRect();
+    const src = pic.currentSrc || pic.src;
+    const to = { left: bin.left + bin.width / 2 - 12, top: bin.top + bin.height / 2 - 17, width: 24, height: 34 };
+    if (still() || !fx) return;
+    (pic.closest(".tg-mon") || pic).style.opacity = "0";
+    const w = at.width;
+    ghost(src, at, to, { ms: 520, width: w, toss: true, clip: "polygon(0 0, 100% 0, 100% 38%, 0 62%)", from: `translate(${(-w * 0.05).toFixed(1)}px, ${(-w * 0.07).toFixed(1)}px) rotate(-5deg)`, turn: -24 });
+    ghost(src, at, to, { ms: 520, width: w, toss: true, clip: "polygon(0 62%, 100% 38%, 100% 100%, 0 100%)", from: `translate(${(w * 0.05).toFixed(1)}px, ${(w * 0.07).toFixed(1)}px) rotate(4deg)`, turn: 22, delay: 50 });
   }
 
   const handSpot = (p) => (p === ME ? rectOf(".tg-hand") : rectOf(".tg-foe-hand"));
@@ -2357,22 +2453,25 @@ export function initTcg(deps) {
     if (event.t === "draw" || (event.t === "search" && event.to === "hand")) {
       if (!event.uids.length) return 0;
       if (event.p === BOT) {
-        cue(".tg-foe-hand", "bump", 400);
+        const pile = deckSpot(BOT);
+        const theirs = handSpot(BOT);
+        if (pile && theirs && event.t === "draw") event.uids.slice(0, 4).forEach((_, i) => ghost("assets/cards/shared/card-back-sm.webp", pile, theirs, { ms: 300, width: pile.width, absorb: true, delay: i * 70 }));
+        setTimeout(() => cue(".tg-foe-hand", "bump", 400), event.t === "draw" ? 240 : 0);
         cue(`.tg-deckpile[data-p="${BOT}"] .tg-pile-n`, "bump", 400);
         return 0;
       }
       // The hand is sorted, so the cards that just arrived are found by name, not by place.
       const cards = event.uids.map((uid) => root.querySelector(`.tg-hand [data-hand="${uid}"]`)).filter(Boolean);
       const fromDeck = event.t === "draw" || event.from !== "discard";
-      cards.forEach((card, i) => flyIn(deckSpot(ME), card, { ms: 460, delay: i * 110, flip: fromDeck }));
+      cards.forEach((card, i) => flyIn(deckSpot(ME), card, { ms: 440, delay: i * 90, flip: fromDeck }));
       if (fromDeck) cue(`.tg-deckpile[data-p="${ME}"] .tg-pile-n`, "bump", 400);
-      return 460 + (cards.length - 1) * 110;
+      return 440 + (cards.length - 1) * 90;
     }
     const src = from || (event.from === "deck" ? deckSpot(event.p) : handSpot(event.p));
     if (event.t === "bench") {
-      flyIn(src, root.querySelector(monSel(event.p, event.spot)), { ms: 300 });
-      setTimeout(() => land(event.p, event.spot), 290);
-      return 420;
+      flyIn(src, root.querySelector(monSel(event.p, event.spot)), { ms: 340 });
+      setTimeout(() => land(event.p, event.spot), 330);
+      return 440;
     }
     if (event.t === "evolve") {
       const el = root.querySelector(monSel(event.p, event.spot));
@@ -2398,7 +2497,7 @@ export function initTcg(deps) {
       const label = event.t === "stadium" ? "Stadium" : { supporter: "Supporter", item: "Item", tool: "Pokémon Tool" }[def?.sub] || (def?.kind === "trainer" ? "Trainer" : "");
       // It leaves for where it really goes: the discard pile, or the Stadium's place on the mat.
       const out = event.t === "stadium" ? rectOf(".tg-stadium img") : rectOf(`.tg-deckpile[data-p="${event.p}"] .tg-bin`);
-      showing = showCard(img(match.state.cards[event.uid]), src, to, event.p === ME ? 1300 : 2600, { label, out, stadium: event.t === "stadium", p: event.p });
+      showing = showCard(img(match.state.cards[event.uid]), src, to, event.p === ME ? 1200 : 2000, { label, out, stadium: event.t === "stadium", p: event.p });
       return 0;
     }
     if (event.t === "move-energy") {
@@ -2429,9 +2528,9 @@ export function initTcg(deps) {
       return 460;
     }
     if (event.t === "promote" || event.t === "retreat" || event.t === "switch") {
-      flyIn(benchSpot(event.p), root.querySelector(monSel(event.p, ACTIVE)), { ms: 320 });
-      setTimeout(() => land(event.p, ACTIVE), 310);
-      return 440;
+      flyIn(benchSpot(event.p), root.querySelector(monSel(event.p, ACTIVE)), { ms: 340 });
+      setTimeout(() => land(event.p, ACTIVE), 330);
+      return 460;
     }
     if (event.t === "prize") {
       const to = handSpot(event.p);
@@ -2444,11 +2543,11 @@ export function initTcg(deps) {
         event.uids.forEach((uid, i) => {
           const left = arena.left + arena.width / 2 + (i - (n - 1) / 2) * (w + 8) - w / 2;
           const mid = { left, top: arena.top + arena.height / 2 - w * 0.7, width: w, height: w * 1.4 };
-          ghost(img(match.state.cards[uid]), at, mid, { ms: 520, width: w, flip: true, delay: i * 110, then: to ? { to: { left: to.left + to.width / 2 - w * 0.25, top: to.top, width: w * 0.5, height: w * 0.7 }, hold: 520 } : null });
+          ghost(img(match.state.cards[uid]), at, mid, { ms: 520, width: w, flip: true, delay: i * 110, then: to ? { to: { left: to.left + to.width / 2 - w * 0.25, top: to.top, width: w * 0.5, height: w * 0.7 }, hold: 440 } : null });
           setTimeout(() => { rings(centre(mid), w * 1.5, "Lightning"); bits(centre(mid), 8, "Lightning", { shape: "star", reach: w * 0.8, size: 10, ms: 620 }); }, 500 + i * 110);
         });
         cue(`.tg-prizes[data-p="${ME}"] .tg-pile-n`, "bump", 420);
-        return 1300 + (n - 1) * 110;
+        return 1200 + (n - 1) * 110;
       }
       if (to && at) {
         const width = event.p === ME ? to.height / 1.6 : 26;
@@ -2559,6 +2658,12 @@ export function initTcg(deps) {
       if (text) logLine(text, event.t === "turn" ? "turn" : event.p === ME ? "me" : event.p === BOT ? "foe" : "");
     };
 
+    // The attacker is still out at the end of its lunge when the table is redrawn: it holds there a moment, then goes home.
+    const comeHome = () => {
+      if (match.struck == null) return;
+      cue(`.tg-spot[data-p="${match.struck}"] .tg-mon`, match.struck === ME ? "recoil-up" : "recoil-down", 440);
+      match.struck = null;
+    };
     if (before) {
       const p = action.player;
       match.shownState = before;
@@ -2570,18 +2675,20 @@ export function initTcg(deps) {
         const used = user && defOf(before, user.uid, defs);
         const called = user && attacksOf(before, user, defs)[action.index];
         const kind = used?.types?.[0] || "Colorless";
+        // Three beats: it gathers itself and pulls back, it strikes, and the hit holds for a moment where it lands.
         if (called) {
-          banner(called.name, p === ME ? "me" : "foe", used.name);
+          callout(p, called.name, used.name);
           soundFor({ t: "attack", p });
           windUp(p, kind);
-          await wait(430);
+          cue(`.tg-spot[data-p="${p}"] .tg-mon`, p === ME ? "brace-up" : "brace-down", 400);
+          await wait(340);
         }
-        cue(`.tg-spot[data-p="${p}"] .tg-mon`, p === ME ? "lunge-up" : "lunge-down", 420);
-        // The attack crosses the centre line as the attacker reaches the top of its lunge.
+        cue(`.tg-spot[data-p="${p}"] .tg-mon`, p === ME ? "lunge-up" : "lunge-down", 300);
         const mine = rectOf(`.tg-spot[data-p="${p}"]`);
         const theirs = rectOf(`.tg-spot[data-p="${other(p)}"]`);
-        if (mine && theirs && events.some((e) => e.t === "damage" && e.p !== p && !(e.spot >= 0))) setTimeout(() => streak(centre(mine), centre(theirs), kind), 170);
-        await wait(380);
+        if (mine && theirs && events.some((e) => e.t === "damage" && e.p !== p && !(e.spot >= 0))) setTimeout(() => streak(centre(mine), centre(theirs), kind), 40);
+        await wait(130);
+        match.struck = p;
       }
       for (const flips of events.filter((e) => e.t === "flip")) {
         say(flips);
@@ -2597,7 +2704,9 @@ export function initTcg(deps) {
           if (slot) slot.damage = Math.max(0, slot.damage + (event.t === "heal" ? -event.n : event.n));
           say(event);
           paintTable();
-          if (slot && !benched) slideHp(event.p, was, Math.max(0, max - slot.damage), max);
+          // The attacker is still out at the end of its lunge when the table is redrawn: it holds there, then goes home.
+          comeHome();
+          if (slot) slideHp(event.p, was, Math.max(0, max - slot.damage), max, benched ? event.spot : ACTIVE);
           popDamage(event.p, event.t === "heal" ? `+${event.n}` : `-${event.n}`, `${event.t === "heal" ? "heal" : event.weak ? "weak" : ""}${event.n >= 200 ? " huge" : event.n >= 100 ? " big" : ""}`, event.spot);
           if (event.t === "heal") mend(event.p, event.spot);
           if (event.t === "heal") soundFor(event);
@@ -2610,36 +2719,50 @@ export function initTcg(deps) {
               const at = rectOf(`${monSel(event.p, event.spot)} > img`);
               if (at) bits(centre(at), 6, kind, { shape: "shard", reach: at.width * 0.8, size: 6, ms: 420 });
             }
-            cue(monSel(event.p, benched ? event.spot : ACTIVE), "hit", 420);
+            // The hit: knocked back away from the attacker, held white for a moment, then it shakes out.
+            const target = root.querySelector(monSel(event.p, benched ? event.spot : ACTIVE));
+            target?.style.setProperty("--kb", event.self ? "0" : event.p === ME ? "1" : "-1");
+            cue(monSel(event.p, benched ? event.spot : ACTIVE), heavy ? "hit heavy" : "hit", 520);
             if (!benched) cue(`.tg-hud[data-p="${event.p}"]`, "jolt", 420);
-            if (heavy) cue(".tg-table", "shake", 420);
+            if (event.weak && !benched) {
+              const at = rectOf(`${monSel(event.p, ACTIVE)} > img`);
+              if (at) word(at, "Weakness", "weak");
+            }
+            // The table shakes by how hard it was hit.
+            if (!benched && (heavy || event.n >= 30)) {
+              root.querySelector(".tg-table")?.style.setProperty("--sh", `${Math.round(Math.max(2, Math.min(10, event.n / 14)) * (event.weak ? 1.4 : 1))}px`);
+              cue(".tg-table", "shake", 460);
+            }
             deps.buzz?.(event.weak ? [18, 30, 18] : 14);
           }
-          await wait(620);
+          await wait(event.t === "damage" ? 640 : 560);
         } else if (event.t === "miss" || event.t === "blocked") {
           say(event);
           soundFor(event);
           paintTable();
+          comeHome();
           await wait(520);
         } else if (event.t === "ko") {
           say(event);
           paintTable();
           const fallen = monSel(event.p, event.spot === ACTIVE ? ACTIVE : event.spot);
-          cue(fallen, "ko", 900);
+          comeHome();
+          cue(fallen, "ko", 1200);
           soundFor(event);
           shatter(event.p, event.spot);
-          cue(".tg-table", "shake", 420);
+          root.querySelector(".tg-table")?.style.setProperty("--sh", "9px");
+          cue(".tg-table", "shake", 460);
           banner("Knocked Out", event.p === ME ? "foe" : "me");
           deps.buzz?.([24, 40, 24]);
-          await wait(520);
-          // The card leaves for its owner's discard pile.
+          await wait(500);
+          // The card breaks and leaves for its owner's discard pile.
           const pic = root.querySelector(`${fallen} > img`);
           const bin = rectOf(`.tg-deckpile[data-p="${event.p}"] .tg-bin`);
           if (pic && bin) {
-            ghost(pic.currentSrc || pic.src, pic.getBoundingClientRect(), { left: bin.left + bin.width / 2 - 12, top: bin.top - 8, width: 24, height: 34 }, { ms: 380, width: pic.getBoundingClientRect().width, toss: true });
-            setTimeout(() => cue(`.tg-deckpile[data-p="${event.p}"] .tg-bin`, "bump", 400), 340);
+            breakAway(pic, bin);
+            setTimeout(() => cue(`.tg-deckpile[data-p="${event.p}"] .tg-bin`, "bump", 400), 500);
           }
-          await wait(still() ? 160 : 400);
+          await wait(still() ? 160 : 520);
           // It leaves the table as it stood, so the beats that follow don't bring it back.
           if (event.spot === ACTIVE) before.players[event.p].active = null;
           else before.players[event.p].bench[event.spot] = null;
@@ -2651,10 +2774,18 @@ export function initTcg(deps) {
         }
       }
       match.shownState = null;
+      match.struck = null;
     }
 
     const toHand = (e) => (e.t === "draw" || e.t === "prize" || (e.t === "search" && e.to === "hand")) && e.p === ME;
     match.unseen = new Set(events.filter(toHand).flatMap((e) => e.uids));
+    // Setup is done: both players turn their cards face up.
+    if (action.type === "place" && match.state.phase !== "setup" && !still()) {
+      paintTable();
+      cue(".tg-table", "reveal", 900);
+      setTimeout(() => [ME, BOT].forEach((who) => land(who, ACTIVE)), 430);
+      await wait(700);
+    }
     for (const event of events) {
       if (toHand(event)) event.uids.forEach((uid) => match.unseen.delete(uid));
       if (before && ["attack", "flip", "damage", "heal", "miss", "blocked", "ko", "prize"].includes(event.t) && !["poisoned", "burned"].includes(event.why)) continue;
@@ -2664,7 +2795,7 @@ export function initTcg(deps) {
       const moving = animate(event, event.p === ME ? played : null);
       if (event.t === "turn") {
         cue(".tg-table", event.p === ME ? "turn-me" : "turn-foe", 900);
-        await wait(still() ? 520 : 760);
+        await wait(still() ? 520 : 640);
       } else if (event.why === "poisoned" || event.why === "burned" || event.t === "cure" || event.t === "condition" || event.t === "mark" || event.t === "discard-energy" || event.t === "mill") {
         if (event.t === "damage") {
           cue(`.tg-spot[data-p="${event.p}"] .tg-mon`, "hit", 420);
@@ -2684,7 +2815,7 @@ export function initTcg(deps) {
         showing = null;
         await shown;
       } else if (event.t === "search") {
-        await wait(event.p === BOT ? 900 : Math.max(420, moving + 100));
+        await wait(event.p === BOT ? 700 : Math.max(420, moving + 100));
       } else if (event.t === "shuffle-hand" || event.t === "discard-hand") {
         await wait(event.p === BOT ? 620 : 380);
       } else if (event.t === "damage") {
@@ -2693,7 +2824,7 @@ export function initTcg(deps) {
         popDamage(event.p, `-${event.n}`, event.weak ? "weak" : "", event.spot);
         await wait(560);
       } else if (event.p === BOT || event.t === "promote" || event.t === "switch") {
-        await wait(Math.max(480, moving + 120));
+        await wait(Math.max(400, moving + 90));
       } else if (moving) {
         await wait(moving);
       }
@@ -2759,7 +2890,7 @@ export function initTcg(deps) {
       if (!action) return;
       match.busy = true;
       paintTable();
-      await sleep(deps.reduceMotion() ? 150 : 560);
+      await sleep(deps.reduceMotion() ? 150 : 380);
       if (mine !== match) return;
       match.busy = false;
       // run() calls back into botTurn when it is done, so one step is enough here.

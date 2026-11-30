@@ -48,7 +48,7 @@ import { dexId, dexIds, foldCopies, homeSetId, isBoxPromoId, promoHomeOf } from 
 import { createCardPicker } from "./card-picker.js?v=3";
 import { HIT_RARITIES, applyOdds, canPullReverse, isHit, tallyRarity } from "./engine.js";
 import { initRadio } from "./radio.js?v=5";
-import { sfx, configureSfx } from "./sfx.js?v=3";
+import { sfx, configureSfx } from "./sfx.js?v=4";
 import { createTear } from "./tear.js?v=2";
 import { initSocial, notifySignedIn, faceHtml, levelTag, sendChat, refreshLounge, currentFriends, paintLounge } from "./social.js?v=7";
 import { hubHeadHtml, socialTabFromPath, showEventsTab } from "./social-hub.js?v=4";
@@ -11415,7 +11415,7 @@ let tcgLoading = null;
 function showTcg() {
   if (tcgPage) return tcgPage.show(tcgPath);
   els.viewTcg.innerHTML = `<div class="tg-page"><div class="rt-skel tg-loading">Loading</div></div>`;
-  tcgLoading ||= import("./tcg-page.js?v=54")
+  tcgLoading ||= import("./tcg-page.js?v=55")
     .then(({ initTcg }) => {
       tcgPage = initTcg({
         root: els.viewTcg,
