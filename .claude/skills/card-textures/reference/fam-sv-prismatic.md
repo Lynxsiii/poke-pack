@@ -37,3 +37,11 @@ reverse) — not Prismatic pattern prints.
 - Art-window background sheen on Master Ball prints (low-confidence audit item) not added.
 - `scripts/test-prismatic-evolutions.mjs` fails on master and here at an sv-reverse assertion (has-rev-map classes),
   before it reaches anything of this family.
+
+## Japan's Terastal Festival ex joins the family (2026-11-30)
+jsv8a's 245 ball mirrors drew the classic outlined tile; the real print is this finish (Umbreon 092/187 photo in
+/mnt/project-files/ball-patterns/refs/). Live has no Japanese maps and only 56 of the 144 printed cards have a
+Prismatic twin, so `scripts/fam/sv-prismatic/make_jp_maps.py` draws each card a map from its frame at Live's strengths
+(name bar 1, body 0.8, border 0.54), takes the picture from the English twin's map where there is one (matte
+otherwise) and cuts an ink knockout from the Japanese scan. The module adds `has-foil-map`, `--foil-map` and
+`--prism-ink` itself (`svpr-jp`); nothing is written to data.
