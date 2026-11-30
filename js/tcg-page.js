@@ -67,6 +67,9 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function initTcg(deps) {
   const { root, esc, toast } = deps;
+  /** Sounds (js/sfx.js, the tg* set): one audio context for the whole site, so through the window. */
+  const snd = (name, opts) => window.ppSfx?.(name, opts);
+  let energyNote = 0;
 
   let rules = null;
   let defs = null;
@@ -989,6 +992,7 @@ export function initTcg(deps) {
     match = { state, deckId: null, botSet: LESSON_SET, lesson: 0, sel: null, sheet: "", busy: false, line: "", setup: { active: null, bench: [] }, opening: false, over: false };
     apply(state, botAction(state, BOT, defs), defs);
     saveMatch();
+    snd("tgDeal");
     if (route.name === "match") paint();
     else deps.navigate("/play/match");
   }
@@ -1010,6 +1014,7 @@ export function initTcg(deps) {
     const step = lessonStep();
     if (!step || step.free || action.type === "promote" || action.type === "pick") return true;
     if (step.want?.(action)) return true;
+    snd("tgNo");
     toast(step.want || step.pick ? step.nudge : "Tap Next when you've read it.");
     return false;
   }
@@ -1763,10 +1768,12 @@ export function initTcg(deps) {
     const coin = root.querySelector(".tg-opening .cf-coin");
     const mine = (match.state.flipWinner ?? match.state.first) === ME;
     await sleep(350);
+    if (!deps.reduceMotion()) snd("coinToss", { dur: 1.7 });
     // Heads is yours: the coin lands on the side of whoever goes first.
     await flipCoin(coin, mine ? "heads" : "tails", { ms: 1700, motion: !deps.reduceMotion() });
     if (!match?.opening) return;
     match.openingDone = true;
+    snd("coinLand");
     openingLanded();
     coinLanded(root.querySelector(".tg-opening .cf-coin"), mine);
   }
@@ -2251,8 +2258,97 @@ export function initTcg(deps) {
     return { left: r.left + r.width / 2 - w / 2, top: r.top, width: w, height: r.height };
   }
 
+  /** What one event sounds like. Delays match the flights in animate(); `heavy` comes from the attack's beat. */
+  function soundFor(event, heavy = false) {
+    const foe = event.p !== ME;
+    switch (event.t) {
+      case "turn":
+        energyNote = 0;
+        snd(foe ? "tgTurnFoe" : "tgTurnMe");
+        break;
+      case "draw":
+      case "search":
+        if (event.uids?.length && (event.t === "draw" || event.to === "hand")) snd("tgDraw", { n: event.uids.length, foe });
+        break;
+      case "bench":
+      case "promote":
+      case "retreat":
+      case "switch":
+        snd("tgSlide", { foe });
+        snd("tgPlace", { foe, delay: 0.3 });
+        break;
+      case "evolve":
+        snd("tgSlide", { foe });
+        snd("tgEvolve", { delay: 0.1 });
+        break;
+      case "form":
+      case "ability":
+        snd("tgAbility");
+        break;
+      case "play":
+        snd("tgTrainer", { foe });
+        break;
+      case "stadium":
+        snd("tgStadium");
+        break;
+      case "attach":
+      case "move-energy":
+        snd("tgEnergy", { step: energyNote++, foe, delay: 0.2 });
+        break;
+      case "tool":
+        snd("tgTool", { delay: 0.2 });
+        break;
+      case "attack":
+        snd("tgWindUp");
+        break;
+      case "damage":
+        if (event.n > 0) snd(event.why || event.spot >= 0 || event.self ? "tgHitBench" : event.weak ? "tgHitWeak" : heavy || event.n >= 100 ? "tgHitHeavy" : "tgHit");
+        break;
+      case "miss":
+      case "blocked":
+        snd("tgMiss");
+        break;
+      case "ko":
+        snd("tgKo");
+        break;
+      case "prize":
+        snd("tgPrize", { foe });
+        break;
+      case "heal":
+      case "cure":
+        snd("tgHeal");
+        break;
+      case "condition":
+        snd("tgCondition");
+        break;
+      case "shuffle":
+      case "recycle":
+      case "shuffle-hand":
+      case "shuffle-in":
+      case "energy-to-deck":
+      case "hand-to-deck":
+        snd("tgShuffle");
+        break;
+      case "mill":
+      case "discard-energy":
+      case "discard-hand":
+      case "discard-tool":
+      case "stadium-gone":
+        snd("tgDiscard");
+        break;
+      case "bounce":
+      case "devolve":
+      case "ko-hand":
+      case "energy-to-hand":
+        snd("tgSlide", { foe });
+        break;
+      default:
+    }
+  }
+
   /** How one event moves, once the table shows what it led to. Returns how long to let it play. */
   function animate(event, from) {
+    soundFor(event);
     if (still()) return 0;
     if (event.t === "turn") {
       banner(event.p === ME ? "Your turn" : `${foeName()}'s turn`, event.p === ME ? "me" : "foe", match.state.turn > 0 ? `Turn ${match.state.turn}` : "");
@@ -2408,10 +2504,12 @@ export function initTcg(deps) {
       match.sheet = "flip";
       paintTable();
       const coin = root.querySelector(".tg-flip .cf-coin");
+      if (!deps.reduceMotion()) snd("coinToss", { dur: 1.1 });
       await flipCoin(coin, heads ? "heads" : "tails", { ms: 1100, motion: !deps.reduceMotion() });
       const text = root.querySelector("#tg-flip-text");
       if (text) text.textContent = heads ? "Heads" : "Tails";
       root.querySelector(".tg-flip")?.classList.add("is-landed");
+      snd("coinLand");
       coinLanded(coin, heads);
       await sleep(420);
     }
@@ -2439,6 +2537,7 @@ export function initTcg(deps) {
     } catch (err) {
       if (err instanceof RuleError) toast(err.message);
       else throw err;
+      snd("tgNo");
       return false;
     }
     return playBack(action, events, before, played);
@@ -2473,6 +2572,7 @@ export function initTcg(deps) {
         const kind = used?.types?.[0] || "Colorless";
         if (called) {
           banner(called.name, p === ME ? "me" : "foe", used.name);
+          soundFor({ t: "attack", p });
           windUp(p, kind);
           await wait(430);
         }
@@ -2500,8 +2600,10 @@ export function initTcg(deps) {
           if (slot && !benched) slideHp(event.p, was, Math.max(0, max - slot.damage), max);
           popDamage(event.p, event.t === "heal" ? `+${event.n}` : `-${event.n}`, `${event.t === "heal" ? "heal" : event.weak ? "weak" : ""}${event.n >= 200 ? " huge" : event.n >= 100 ? " big" : ""}`, event.spot);
           if (event.t === "heal") mend(event.p, event.spot);
+          if (event.t === "heal") soundFor(event);
           if (event.t === "damage") {
             const heavy = !benched && (event.weak || (max && event.n * 2 >= max));
+            soundFor(event, heavy);
             const kind = defOf(before, before.players[p].active.uid, defs).types?.[0];
             if (!event.self && !event.why && !benched) strike(event.p, kind, heavy);
             else if (benched) {
@@ -2516,6 +2618,7 @@ export function initTcg(deps) {
           await wait(620);
         } else if (event.t === "miss" || event.t === "blocked") {
           say(event);
+          soundFor(event);
           paintTable();
           await wait(520);
         } else if (event.t === "ko") {
@@ -2523,6 +2626,7 @@ export function initTcg(deps) {
           paintTable();
           const fallen = monSel(event.p, event.spot === ACTIVE ? ACTIVE : event.spot);
           cue(fallen, "ko", 900);
+          soundFor(event);
           shatter(event.p, event.spot);
           cue(".tg-table", "shake", 420);
           banner("Knocked Out", event.p === ME ? "foe" : "me");
@@ -2607,6 +2711,7 @@ export function initTcg(deps) {
     if (match.over) return true;
     match.over = true;
     match.busy = false;
+    if (match.state.winner != null) snd(match.state.winner === ME ? "tgWin" : "tgLose", { delay: 0.45 });
     // A match against a friend is kept by the Worker, and no record or reward comes of it here.
     if (match.online) {
       paintTable();
@@ -2787,6 +2892,7 @@ export function initTcg(deps) {
       online.sending = false;
       if (mine !== match) return false;
       toast(err.message || "That didn't go through.");
+      snd("tgNo");
       paintTable();
       pollSoon(200);
       return false;
@@ -2834,6 +2940,7 @@ export function initTcg(deps) {
       el.classList.toggle("is-mine", clock.mine);
       el.classList.toggle("is-low", clock.low);
       el.title = clock.title;
+      if (clock.mine && clock.secs > 0 && clock.secs <= 10) snd("tgClock", { last: clock.secs <= 3 });
       if (!clock.secs) pollSoon(400);
     }, 1000);
   }
@@ -3252,10 +3359,12 @@ export function initTcg(deps) {
       if (!match.setup.active) match.setup.active = uid;
       else if (match.setup.bench.length < state.rules.bench) match.setup.bench.push(uid);
       else return toast("Your Bench is full.");
+      snd("tgPlace");
       return paintTable();
     }
     if (!myTurn()) return openLook(state.cards[uid]);
     match.sel = match.sel?.kind === "hand" && match.sel.uid === uid ? null : { kind: "hand", uid };
+    if (match.sel) snd("tgPick");
     paintTable();
   }
 
@@ -3288,10 +3397,12 @@ export function initTcg(deps) {
       }
       if (spot === ACTIVE && myTurn() && !sel) {
         match.sheet = "attacks";
+        snd("tgSheet");
         return paintTable();
       }
       if (spot !== ACTIVE && myTurn() && !sel && !waiting && (d(slot.uid).ability?.use || d(slot.uid).fossil?.drop)) {
         match.sheet = "ability";
+        snd("tgSheet");
         match.sheetSpot = spot;
         return paintTable();
       }
@@ -3475,6 +3586,7 @@ export function initTcg(deps) {
 
   function tableAct(act) {
     const state = match.state;
+    if (act === "go-first" || act === "go-second" || act === "opened") snd("tgDeal");
     if ((act === "go-first" || act === "go-second") && match.online) {
       match.opening = false;
       match.line = act === "go-first" ? "You go first." : `${foeName()} goes first.`;
@@ -3566,6 +3678,7 @@ export function initTcg(deps) {
     if (act === "pick-skip") return run({ type: "pick", player: ME, spot: null });
     if (act.startsWith("option-")) return run({ type: "option", player: ME, index: Number(act.slice(7)) });
     if (act === "start") return run({ type: "place", player: ME, active: match.setup.active, bench: match.setup.bench });
+    if (act === "end") snd("tgEndTurn");
     if (act === "end") return run({ type: "end", player: ME });
     if (act === "look" && match.sel?.kind === "hand") return openLook(state.cards[match.sel.uid]);
     if (act === "look-active") return lookAtSlot(state.players[ME].active);
