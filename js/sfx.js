@@ -545,6 +545,120 @@ const SOUNDS = {
     k.arp(t + 0.3, [N.D5, N.A5, N.D6], 0.07, { g: 0.11, dur: 0.6, wet: 0.25 });
   }],
   tradeNo: [0, (k, t, o) => { k.paper(t, 0.2, 0.09, { pan: 0.6, pan1: -0.4, f0: 2000, f1: 800 }); k.arp(t + 0.18, [N.A4, N.Fs4], 0.1, { g: 0.08, dur: 0.3, bright: 0.3 }); }],
+  /* ---- The card game (/play, js/tcg-page.js) ----------------------------------------------------------
+   * Cards on a table: paper, a soft knock on the mat, and the mallet for the moments that count. A match
+   * plays dozens of these, so they are short and quiet. "Hits only" keeps a heavy or Weakness hit, a Knock
+   * Out, a prize card, and the result. Coin flips use coinToss and coinLand. */
+  tgDraw: [0, (k, t, o) => {
+    // o.n cards, 0.11s apart like their flights; o.foe is the other side of the table (further, darker)
+    const n = Math.min(4, o.n || 1), far = o.foe ? 0.6 : 1;
+    for (let i = 0; i < n; i++) {
+      k.paper(t + i * 0.11, 0.1, 0.12 * far, { f0: o.foe ? 800 : 1100, f1: o.foe ? 2000 : 3000, pan: 0.5, pan1: o.foe ? 0.3 : 0, a: 0.5 });
+      if (!o.foe) k.clack(t + i * 0.11 + 0.1, { f: 2100, g: 0.07, body: 0.4, pan: 0.05 });
+    }
+  }],
+  tgSlide: [0, (k, t, o) => k.paper(t, 0.16, 0.1, { f0: 1000, f1: 2300, pan: o.foe ? 0.2 : -0.2, pan1: 0, a: 0.5 })],
+  tgPlace: [0, (k, t, o) => {
+    k.clack(t, { f: 1150, g: o.foe ? 0.09 : 0.13, body: 1 }); k.thump(t, { f: 105, g: o.foe ? 0.07 : 0.11, dur: 0.07 });
+    k.nz(t, { dur: 0.06, type: "lowpass", f0: 700, g: 0.05, a: 0.001 });
+  }],
+  tgEnergy: [0, (k, t, o) => {
+    // climbs a note for each Energy attached in a turn
+    const f = PENTA[Math.min(PENTA.length - 5, o.step || 0)];
+    k.paper(t, 0.07, 0.05, { f0: 1600, f1: 3200 });
+    k.pluck(t + 0.06, f, { g: o.foe ? 0.06 : 0.09, dur: 0.3, wet: 0.2 }); k.tone(t + 0.06, { f: f * 2, dur: 0.22, g: 0.018, a: 0.002, wet: 0.3 });
+  }],
+  tgTool: [0, (k, t, o) => { k.paper(t, 0.07, 0.05, { f0: 1600, f1: 3200 }); k.clack(t + 0.06, { f: 2600, q: 5, g: 0.1, body: 0.3 }); k.pluck(t + 0.07, N.E5, { g: 0.05, dur: 0.16, bright: 0.6 }); }],
+  tgEvolve: [0, (k, t, o) => {
+    k.whoosh(t, 0.26, 500, 4200, 0.07, { pan: -0.4, pan1: 0.4, wet: 0.1 });
+    k.arp(t + 0.2, [N.D5, N.A5, N.D6], 0.07, { g: 0.1, dur: 0.5, wet: 0.3 }); k.run(t + 0.36, 4, 0.045, 0.016);
+    k.thump(t + 0.2, { f: 100, g: 0.12, dur: 0.12 });
+  }],
+  tgTrainer: [0, (k, t, o) => {
+    k.paper(t, 0.14, 0.08, { f0: 900, f1: 2600, pan: -0.3, pan1: 0 }); k.clack(t + 0.14, { f: 1500, g: 0.08, body: 0.7 });
+    k.arp(t + 0.15, [N.A5, N.E6], 0.07, { g: o.foe ? 0.05 : 0.07, dur: 0.3, wet: 0.2 });
+  }],
+  tgStadium: [0, (k, t, o) => {
+    k.paper(t, 0.16, 0.08, { f0: 800, f1: 2200 }); k.thump(t + 0.16, { f: 80, g: 0.2, dur: 0.22, wet: 0.2 });
+    k.pad(t + 0.16, [N.D4, N.A4, N.Fs5], 0.9, 0.022, 0.5);
+  }],
+  tgAbility: [0, (k, t, o) => { k.arp(t, [N.Fs5, N.B5], 0.08, { g: 0.08, dur: 0.4, wet: 0.3 }); k.shimmer(t + 0.06, 0.3, 0.018, 0.3); }],
+  tgWindUp: [0, (k, t, o) => {
+    k.whoosh(t, 0.4, 260, 1700, 0.06, { pan: 0, pan1: 0, q: 1.4 }); k.tone(t, { f: 82, f1: 150, dur: 0.4, g: 0.05, a: 0.34 });
+  }],
+  tgHit: [0, (k, t, o) => {
+    k.thump(t, { f: 130, g: 0.26, dur: 0.1 }); k.clack(t, { f: 1700, g: 0.18, body: 0.6 });
+    k.nz(t, { dur: 0.07, f0: 900, f1: 400, q: 0.9, g: 0.1, a: 0.001 });
+  }],
+  tgHitHeavy: [1, (k, t, o) => {
+    k.thump(t, { f: 85, g: 0.36, dur: 0.2, wet: 0.15 }); k.clack(t, { f: 1400, g: 0.2, body: 0.8 });
+    k.nz(t, { dur: 0.14, f0: 1100, f1: 300, q: 0.8, g: 0.16, a: 0.001, wet: 0.1 }); k.pluck(t, N.D4, { g: 0.07, dur: 0.25, bright: 0.5 });
+  }],
+  tgHitWeak: [1, (k, t, o) => {
+    k.thump(t, { f: 85, g: 0.36, dur: 0.2, wet: 0.15 }); k.clack(t, { f: 2900, q: 5, g: 0.22, body: 0.5 });
+    k.nz(t, { dur: 0.12, f0: 3200, f1: 700, q: 1.2, g: 0.16, a: 0.001, wet: 0.1 });
+    k.arp(t + 0.01, [N.D6, N.A5], 0.06, { g: 0.1, dur: 0.3, wet: 0.2 });
+  }],
+  tgHitBench: [0, (k, t, o) => { k.thump(t, { f: 150, g: 0.12, dur: 0.07 }); k.clack(t, { f: 2000, g: 0.08, body: 0.4 }); }],
+  tgMiss: [0, (k, t, o) => {
+    k.whoosh(t, 0.2, 2600, 700, 0.09, { pan: -0.5, pan1: 0.6, q: 1.6 }); k.pluck(t + 0.16, N.Fs4, { g: 0.07, dur: 0.2, bright: 0.25 });
+  }],
+  tgKo: [1, (k, t, o) => {
+    k.thump(t, { f: 65, g: 0.4, dur: 0.32, wet: 0.2 }); k.clack(t, { f: 1200, g: 0.2, body: 0.9 });
+    k.nz(t + 0.02, { dur: 0.34, f0: 2400, f1: 500, q: 0.8, g: 0.14, curve: grainy(60, 0.05, 0.7), pan: -0.3, pan1: 0.3 });
+    k.pluck(t + 0.05, N.A4, { g: 0.1, dur: 0.3, bright: 0.4, wet: 0.2 }); k.pluck(t + 0.2, N.D4, { g: 0.11, dur: 0.5, bright: 0.35, wet: 0.25 });
+  }],
+  tgPrize: [1, (k, t, o) => {
+    if (o.foe) { k.paper(t, 0.14, 0.07, { f0: 2200, f1: 900, pan: -0.4, pan1: 0 }); k.pluck(t + 0.12, N.E4, { g: 0.07, dur: 0.3, bright: 0.3 }); return; }
+    flip(k, t, 0.9);
+    k.arp(t + 0.42, [N.A5, N.D6, N.Fs6], 0.07, { g: 0.11, dur: 0.6, wet: 0.3 }); k.run(t + 0.58, 3, 0.045, 0.016);
+  }],
+  tgHeal: [0, (k, t, o) => {
+    k.tone(t, { f: N.A5, f1: N.D6, dur: 0.22, g: 0.05, a: 0.03, wet: 0.35 }); k.pluck(t + 0.16, N.Fs6, { g: 0.05, dur: 0.35, wet: 0.35 });
+    k.shimmer(t + 0.05, 0.3, 0.014, 0.3);
+  }],
+  tgCondition: [0, (k, t, o) => {
+    // a sour wobble: two low notes a whisker apart, and a hiss
+    k.tone(t, { f: N.B3, f1: N.A3, dur: 0.36, g: 0.07, type: "triangle", a: 0.02, wet: 0.2, pan: -0.2 });
+    k.tone(t, { f: N.B3 * 1.03, f1: N.A3 * 1.035, dur: 0.36, g: 0.06, type: "triangle", a: 0.02, wet: 0.2, pan: 0.2 });
+    k.nz(t, { dur: 0.3, type: "highpass", f0: 4200, q: 0.6, g: 0.035, a: 0.1 });
+  }],
+  tgShuffle: [0, (k, t, o) => {
+    k.nz(t, { dur: 0.34, f0: 1500, f1: 3000, q: 0.8, g: 0.12, curve: grainy(46, 0.1, 0.15), pan: 0.5, pan1: 0.2 });
+    k.nz(t + 0.2, { dur: 0.3, f0: 1700, f1: 3400, q: 0.8, g: 0.11, curve: grainy(46, 0.1, 0.15), pan: 0.2, pan1: 0.5 });
+    k.clack(t + 0.54, { f: 1250, g: 0.11, body: 1, pan: 0.35 });
+  }],
+  tgDiscard: [0, (k, t, o) => { k.paper(t, 0.12, 0.1, { f0: 2400, f1: 900, pan: 0.2, pan1: 0.6, a: 0.3 }); k.clack(t + 0.3, { f: 1000, g: 0.08, body: 0.8, pan: 0.5 }); }],
+  tgTurnMe: [0, (k, t, o) => {
+    k.whoosh(t, 0.22, 600, 2400, 0.045, { pan: -0.6, pan1: 0.6 }); k.arp(t + 0.12, [N.A5, N.D6], 0.09, { g: 0.1, dur: 0.5, wet: 0.25 });
+  }],
+  tgTurnFoe: [0, (k, t, o) => {
+    k.whoosh(t, 0.22, 2000, 500, 0.04, { pan: 0.6, pan1: -0.6 }); k.arp(t + 0.12, [N.E5, N.B4], 0.1, { g: 0.07, dur: 0.4, bright: 0.45, wet: 0.2 });
+  }],
+  tgPick: [0, (k, t, o) => k.paper(t, 0.08, 0.09, { f0: 1000, f1: 2800, a: 0.6 })],
+  tgNo: [0, (k, t, o) => {
+    [0, 0.09].forEach((d) => { k.thump(t + d, { f: 160, g: 0.13, dur: 0.06 }); k.nz(t + d, { dur: 0.025, type: "lowpass", f0: 650, g: 0.07, a: 0.001 }); });
+  }],
+  tgSheet: [0, (k, t, o) => { k.whoosh(t, 0.12, 500, 1700, 0.07, { pan: 0, pan1: 0 }); k.paper(t + 0.03, 0.08, 0.06); }],
+  tgEndTurn: [0, (k, t, o) => { k.clack(t, { f: 1350, g: 0.14, body: 0.9 }); k.pluck(t + 0.01, N.D5, { g: 0.09, dur: 0.2, bright: 0.6 }); }],
+  tgDeal: [0, (k, t, o) => {
+    // seven cards each, dealt across the table, then the decks squared up
+    for (let i = 0; i < 7; i++) {
+      k.paper(t + i * 0.085, 0.08, 0.07, { f0: 1200, f1: 2800, pan: 0.5, pan1: i % 2 ? -0.5 : 0.1 });
+      k.clack(t + i * 0.085 + 0.08, { f: i % 2 ? 1900 : 1500, g: 0.045, body: 0.5, pan: i % 2 ? -0.4 : 0.1 });
+    }
+    k.clack(t + 0.72, { f: 1200, g: 0.13, body: 1 }); k.pluck(t + 0.73, N.D5, { g: 0.07, dur: 0.4, wet: 0.2 });
+  }],
+  tgWin: [1, (k, t, o) => {
+    k.thump(t, { f: 75, g: 0.3, dur: 0.3, wet: 0.2 }); k.arp(t, [N.D5, N.Fs5, N.A5, N.D6], 0.085, { g: 0.13, dur: 0.7, wet: 0.3 });
+    [N.D4, N.A4, N.Fs5, N.A5].forEach((f, i) => k.pluck(t + 0.42, f, { g: 0.08, dur: 1.4, wet: 0.4, pan: -0.45 + i * 0.3 }));
+    k.shimmer(t + 0.42, 0.9, 0.03, 0.35); k.run(t + 0.44, 5, 0.05, 0.02);
+  }],
+  tgLose: [1, (k, t, o) => {
+    k.arp(t, [N.A4, N.Fs4, N.D4], 0.14, { g: 0.11, dur: 0.45, bright: 0.3, wet: 0.2 }); k.thump(t + 0.3, { f: 62, g: 0.15, dur: 0.3, wet: 0.2 });
+    k.paper(t + 0.34, 0.22, 0.05, { f0: 2200, f1: 700, pan: -0.2, pan1: 0.5 });
+  }],
+  tgClock: [0, (k, t, o) => { k.clack(t, { f: 1500, g: 0.14, body: 0.6 }); k.pluck(t, o.last ? N.D5 : N.A4, { g: 0.1, dur: 0.14, bright: 0.5 }); }],
   /* Driven by the site rather than played whole */
   tearGrain: [1, (k, t, o) => {
     const p = Math.min(1, Math.max(0, o.at || 0));

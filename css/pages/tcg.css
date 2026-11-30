@@ -367,7 +367,7 @@ body.no-motion .tg-meter-track i, body.no-motion .tg-meter-cut, body.no-motion .
   padding: 18px 18px max(20px, calc(env(safe-area-inset-bottom) + 12px));
   border: var(--line-w) solid var(--k); border-bottom-width: 0; border-radius: 14px 14px 0 0;
   background: var(--box); color: var(--k);
-  animation: tg-sheet-up 0.34s var(--ease-out);
+  animation: tg-sheet-up 0.28s var(--ease-out);
 }
 .rt-dark .tg-sheet { border-color: var(--on-k); color: var(--on-k); }
 .tg-sheet h2 { margin: 0; font: italic 800 34px/1.05 var(--font-xc); letter-spacing: -0.025em; }
@@ -451,7 +451,7 @@ body.no-motion .tg-meter-track i, body.no-motion .tg-meter-cut, body.no-motion .
 body.tg-playing { overflow: hidden; }
 .tg-table {
   --u: min(1vw, 0.54dvh, 5.4px);
-  --mat-near: var(--slab); --mat-far: color-mix(in oklab, var(--slab) 74%, #000); --mat-line: var(--w0);
+  --mat-near: var(--slab); --mat-far: color-mix(in oklab, var(--slab) 74%, #000); --mat-edge: color-mix(in oklab, var(--slab) 46%, #000); --mat-line: var(--w0);
   position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; gap: calc(var(--u) * 0.6);
   padding: max(6px, env(safe-area-inset-top)) max(8px, calc(50vw - var(--u) * 50)) max(8px, env(safe-area-inset-bottom));
   background: var(--bg) var(--dots) 0 0 / 22px 22px; color: var(--on-k); overflow: hidden;
@@ -475,10 +475,12 @@ body.tg-playing { overflow: hidden; }
 .tg-half {
   position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 1.6);
   padding: calc(var(--u) * 1.6) calc(var(--u) * 1.3); border: calc(var(--u) * 0.7) solid var(--mat-line);
-  background: radial-gradient(rgb(255 255 255 / 0.15) calc(var(--u) * 0.32), transparent calc(var(--u) * 0.36)) 0 0 / calc(var(--u) * 4.2) calc(var(--u) * 4.2);
+  background:
+    radial-gradient(rgb(255 255 255 / 0.15) calc(var(--u) * 0.32), transparent calc(var(--u) * 0.36)) 0 0 / calc(var(--u) * 4.2) calc(var(--u) * 4.2),
+    repeating-linear-gradient(104deg, transparent 0 calc(var(--u) * 9), rgb(0 0 0 / 0.07) calc(var(--u) * 9) calc(var(--u) * 18));
 }
 .tg-half-foe { background-color: var(--mat-far); border-bottom-width: calc(var(--u) * 0.35); border-radius: calc(var(--u) * 3.6) calc(var(--u) * 3.6) 0 0; }
-.tg-half-me { background-color: var(--mat-near); border-top-width: calc(var(--u) * 0.35); border-radius: 0 0 calc(var(--u) * 3.6) calc(var(--u) * 3.6); }
+.tg-half-me { background-color: var(--mat-near); border-top-width: calc(var(--u) * 0.35); border-radius: 0 0 calc(var(--u) * 3.6) calc(var(--u) * 3.6); box-shadow: 0 calc(var(--u) * 1.5) 0 var(--mat-edge), 0 calc(var(--u) * 3.4) 0 rgb(0 0 0 / 0.35); }
 /* The centre mark, where the two Active Pokémon meet. */
 .tg-half-me::before {
   content: ""; position: absolute; left: 50%; top: 0; width: calc(var(--u) * 20); height: calc(var(--u) * 20); border: calc(var(--u) * 0.7) solid var(--mat-line); border-radius: 50%;
@@ -497,10 +499,10 @@ body.tg-playing { overflow: hidden; }
 .tg-mon, .tg-card { padding: 0; border: 0; background: none; cursor: pointer; }
 .tg-mon > img, .tg-card > img, .tg-back > img { display: block; width: 100%; height: 100%; border-radius: 4.5%/3.2%; object-fit: cover; pointer-events: none; }
 .tg-hole, .tg-place {
-  display: grid; place-items: center; border: calc(var(--u) * 0.4) dashed rgb(255 255 255 / 0.7); border-radius: calc(var(--u) * 1.1);
-  background: rgb(0 0 0 / 0.12); color: var(--w0); font: 600 calc(var(--u) * 2.9) var(--font-h); text-align: center;
+  display: grid; place-items: center; border: calc(var(--u) * 0.35) solid rgb(255 255 255 / 0.5); border-radius: 4.5%/3.2%;
+  background: rgb(0 0 0 / 0.16); color: var(--w0); font: 600 calc(var(--u) * 2.9) var(--font-h); text-align: center;
 }
-.tg-place { opacity: 0.7; }
+.tg-place { border-color: rgb(255 255 255 / 0.3); }
 /* Yellow means one thing on the table: the card you chose, and where it can go. */
 .tg-mon.is-target > img { outline: calc(var(--u) * 0.9) solid var(--yel); outline-offset: calc(var(--u) * 0.5); }
 .tg-card.is-chosen > img { outline: calc(var(--u) * 0.8) solid var(--yel); outline-offset: calc(var(--u) * 0.3); }
@@ -543,7 +545,21 @@ body.tg-playing { overflow: hidden; }
 .tg-mini .tcg { width: 100%; border-radius: calc(var(--u) * 0.6); pointer-events: none; }
 .tg-mini .tcg img, .tg-mini .tg-back img { display: block; width: 100%; border-radius: calc(var(--u) * 0.6); }
 .tg-mini .foil, .tg-mini .glare { display: none; }
-.tg-bin { margin-top: calc(var(--u) * 1.6); color: var(--w0); font: 600 calc(var(--u) * 2.7) / 1.1 var(--font-h); white-space: nowrap; }
+/* The discard pile lies beside the deck, a little turned, its top card face up. Empty, it is a place printed on the mat. */
+.tg-deckpile { align-items: flex-start; }
+.tg-bin {
+  position: relative; display: block; width: calc(var(--u) * 5.8); aspect-ratio: 5 / 7; margin: calc(var(--u) * -4.6) 0 0 calc(var(--u) * 3.6);
+  border-radius: calc(var(--u) * 0.5); transform: rotate(6deg);
+}
+.tg-bin.e { border: calc(var(--u) * 0.3) solid rgb(255 255 255 / 0.4); background: rgb(0 0 0 / 0.16); }
+.tg-bin img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; box-shadow: 0 0 0 calc(var(--u) * 0.22) var(--k0), calc(var(--u) * 0.5) calc(var(--u) * 0.6) 0 rgb(0 0 0 / 0.3); }
+.tg-bin b {
+  position: absolute; right: calc(var(--u) * -1.2); bottom: calc(var(--u) * -1.4); min-width: calc(var(--u) * 4.4); padding: 0 calc(var(--u) * 0.8); border: calc(var(--u) * 0.45) solid var(--k0); border-radius: calc(var(--u) * 1);
+  background: var(--k0); color: var(--w0); font: 700 calc(var(--u) * 2.9) / 1.3 var(--font-n); font-variant-numeric: tabular-nums; text-align: center; transform: rotate(-7deg) skewX(-10deg);
+}
+.tg-bin.e b { display: none; }
+/* The computer's side panels stay away on a phone. */
+.tg-ledger, .tg-reader { display: none; }
 
 /* The two Active Pokémon, face to face, each with its name plate beside it. A plate never covers a card. */
 .tg-spot { position: relative; width: var(--w); aspect-ratio: 5 / 7; }
@@ -754,10 +770,17 @@ body.tg-playing { overflow: hidden; }
 }
 
 /* Cues. */
-.tg-mon.lunge-up { animation: tg-lunge-up 0.4s var(--ease-out); }
-.tg-mon.lunge-down { animation: tg-lunge-down 0.4s var(--ease-out); }
-.tg-mon.hit { animation: tg-hit 0.4s linear; }
-.tg-mon.ko { animation: tg-ko 0.9s var(--ease-out) forwards; }
+/* An attack in three beats. The attacker pulls back and holds (brace), goes out fast and stays out (lunge), and
+   comes home once the hit has landed (recoil, set again after the table is redrawn at the moment of impact). */
+.tg-mon.brace-up, .tg-mon.brace-down, .tg-mon.lunge-up, .tg-mon.lunge-down, .tg-mon.recoil-up, .tg-mon.recoil-down { --dir: -1; z-index: 4; }
+.tg-mon.brace-down, .tg-mon.lunge-down, .tg-mon.recoil-down { --dir: 1; }
+.tg-mon.brace-up, .tg-mon.brace-down { animation: tg-brace 0.4s cubic-bezier(0.3, 0, 0.3, 1) both; }
+.tg-mon.lunge-up, .tg-mon.lunge-down { animation: tg-lunge 0.13s cubic-bezier(0.7, 0, 0.9, 0.4) both; }
+.tg-mon.recoil-up, .tg-mon.recoil-down { animation: tg-recoil 0.42s cubic-bezier(0.3, 0.9, 0.3, 1) both; }
+/* What it hits is knocked back (--kb: 1 down, -1 up), held white for the hit-stop, then shakes out. */
+.tg-mon.hit { animation: tg-hit 0.5s linear; }
+.tg-mon.hit.heavy { animation-name: tg-hit-heavy; }
+.tg-mon.ko { animation: tg-ko 1.2s linear forwards; }
 .tg-pop {
   position: absolute; z-index: 3; left: 50%; top: 30%; padding: 2px 12px 4px; border: var(--line-w) solid var(--k0); border-radius: var(--r-tag);
   background: var(--hp-low); color: var(--w0); font: 700 calc(var(--w) * 0.24) / 1.2 var(--font-n); white-space: nowrap; pointer-events: none;
@@ -769,7 +792,7 @@ body.tg-playing { overflow: hidden; }
 .tg-pop.burned { background: var(--hp-low); }
 .tg-mon.evolved { animation: tg-evolved 0.68s var(--ease-out); }
 .tg-mon.charged { animation: tg-charged 0.46s var(--ease-out); }
-.tg-table.shake { animation: tg-shake 0.4s linear; }
+.tg-table.shake { animation: tg-shake 0.44s linear; }
 .tg-count.bump, .tg-cond.bump { animation: tg-bump 0.4s var(--ease-pop); }
 .tg-pile-n.bump { animation: tg-bump-n 0.4s var(--ease-pop); }
 .tg-bin.bump { animation: tg-bump 0.4s var(--ease-pop); }
@@ -793,7 +816,7 @@ body.tg-playing { overflow: hidden; }
 .tg-banner { position: absolute; left: 0; right: 0; display: grid; place-items: center; height: 0; }
 .tg-banner b {
   display: grid; justify-items: center; width: 130vw; padding: 9px 0 12px; border-block: 3px solid var(--k0); background: var(--w0); color: var(--k0); box-shadow: 0 7px 0 var(--yel);
-  font: italic 800 34px/1.05 var(--font-xc); letter-spacing: -0.03em; white-space: nowrap; animation: tg-sweep 1.15s var(--ease-out) both;
+  font: italic 800 34px/1.05 var(--font-xc); letter-spacing: -0.03em; white-space: nowrap; animation: tg-sweep 0.92s cubic-bezier(0.25, 0.9, 0.25, 1) both;
 }
 .tg-banner small { font: 700 13px/1.3 var(--font-h); font-style: normal; letter-spacing: 0; opacity: 0.7; }
 .tg-banner.foe b { background: var(--k0); color: var(--w0); border-color: var(--w0); box-shadow: 0 7px 0 var(--slab); }
@@ -822,7 +845,7 @@ body.tg-playing { overflow: hidden; }
 .tg-f-bit.shard { clip-path: polygon(50% 0, 100% 62%, 30% 100%, 0 38%); }
 .tg-f-bit.leaf { border-radius: 0 80% 0 80%; }
 .tg-f-bit.drop { border-radius: 50% 50% 50% 0; }
-.tg-f-bit.star { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.tg-f-bit.star { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .tg-f-bit.plus { clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%, 64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%); }
 .tg-f-bit.z { background: none; width: auto; height: auto; color: var(--w0); font: italic 800 calc(var(--s) * 1.3) / 1 var(--font-xc); -webkit-text-stroke: 1px var(--k0); }
 .tg-f-bit.z::before { content: "Z"; }
@@ -845,7 +868,7 @@ body.tg-playing { overflow: hidden; }
 .tg-f-word.heal { background: var(--hp); }
 /* Three stars circling a confused Pokémon's head. */
 .tg-f-orbit { width: var(--s); height: calc(var(--s) * 0.34); margin: calc(var(--s) * -0.17) 0 0 calc(var(--s) / -2); animation: tg-orbit 1.2s linear both; }
-.tg-f-orbit::before, .tg-f-orbit::after { content: ""; position: absolute; top: 20%; width: 22%; aspect-ratio: 1; background: var(--en); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: tg-orbit-star 0.6s ease-in-out infinite alternate; }
+.tg-f-orbit::before, .tg-f-orbit::after { content: ""; position: absolute; top: 20%; width: 22%; aspect-ratio: 1; background: var(--en); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: tg-orbit-star 0.6s ease-in-out infinite alternate; }
 .tg-f-orbit::before { left: 0; }
 .tg-f-orbit::after { right: 0; animation-delay: -0.3s; }
 /* Light fans out behind a Pokémon as it evolves. */
@@ -866,7 +889,7 @@ body.tg-playing { overflow: hidden; }
 .tg-pop.huge { font-size: calc(var(--w) * 0.36); }
 .tg-hud.jolt { animation: tg-jolt 0.36s linear; }
 .tg-hud.jolt .tg-hp { animation: tg-hp-blink 0.36s steps(2); }
-.tg-mon.thud { animation: tg-thud 0.36s var(--ease-out); }
+.tg-mon.thud { animation: tg-thud 0.4s var(--ease-out); }
 .tg-stack.riffle .tg-mini { animation: tg-riffle 0.6s var(--ease-out); }
 .tg-hand.bump, .tg-foe-hand.bump { animation: tg-bump 0.4s var(--ease-pop); }
 /* A new Stadium: the whole mat takes a breath. */
@@ -909,7 +932,7 @@ body.tg-playing { overflow: hidden; }
 @keyframes tg-band-out { to { transform: translateX(104%) skewY(-8deg); } }
 @keyframes tg-jolt { 20% { transform: translateX(-3%); } 45% { transform: translateX(2.5%); } 70% { transform: translateX(-1%); } }
 @keyframes tg-hp-blink { 50% { opacity: 0.35; } }
-@keyframes tg-thud { from { transform: scale(1.1); } 45% { transform: scale(0.95, 0.97); } }
+@keyframes tg-thud { from { transform: scale(1.16); } 40% { transform: scale(0.93, 0.95); } 70% { transform: scale(1.03); } }
 @keyframes tg-riffle { 15% { transform: translate(-9%, 3%) rotate(-7deg); } 35% { transform: translate(9%, -3%) rotate(7deg); } 55% { transform: translate(-6%, 2%) rotate(-4deg); } 78% { transform: translate(4%, 0) rotate(3deg); } }
 @keyframes tg-mat-pulse { 30% { filter: brightness(1.22); } }
 @keyframes tg-hand-wave { from { transform: translateY(calc(var(--t, 0) * var(--t, 0) * var(--u) * 1.8 + var(--lift, 0px) + var(--u) * 4)) rotate(calc(var(--t, 0) * 3.5deg)); } 55% { transform: translateY(calc(var(--t, 0) * var(--t, 0) * var(--u) * 1.8 + var(--lift, 0px) - var(--u) * 2.2)) rotate(calc(var(--t, 0) * 3.5deg)); } }
@@ -923,21 +946,100 @@ body.tg-playing { overflow: hidden; }
 @keyframes tg-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(0.96); } }
 @keyframes tg-rise-card { from { opacity: 0; transform: translateY(18px); } }
 @keyframes tg-nudge { from { transform: translateY(0); } to { transform: translateY(-3px); } }
-@keyframes tg-lunge-up { 28% { transform: translateY(7%) rotate(-2deg); } 52% { transform: translateY(-36%) scale(1.06) rotate(3deg); } }
-@keyframes tg-lunge-down { 28% { transform: translateY(-7%) rotate(2deg); } 52% { transform: translateY(36%) scale(1.06) rotate(-3deg); } }
-@keyframes tg-hit { 20% { transform: translateX(-5%); filter: brightness(1.7); } 45% { transform: translateX(4%); } 70% { transform: translateX(-2%); } }
-@keyframes tg-ko { 25% { transform: rotate(-5deg) scale(0.97); filter: grayscale(1) brightness(0.75); } 58% { opacity: 1; transform: rotate(-7deg) scale(0.95); filter: grayscale(1) brightness(0.7); } 60%, to { opacity: 0; transform: rotate(-7deg) scale(0.95); filter: grayscale(1) brightness(0.7); } }
+@keyframes tg-brace { 70%, to { transform: translateY(calc(var(--dir) * -9%)) scale(0.95) rotate(calc(var(--dir) * 2deg)); filter: brightness(1.18); } }
+@keyframes tg-recoil { from, 22% { transform: translateY(calc(var(--dir) * 44%)) scale(1.1) rotate(calc(var(--dir) * -3deg)); } 70% { transform: translateY(calc(var(--dir) * -3%)); } }
+@keyframes tg-lunge { from { transform: translateY(calc(var(--dir) * -9%)) scale(0.95) rotate(calc(var(--dir) * 2deg)); } to { transform: translateY(calc(var(--dir) * 44%)) scale(1.1) rotate(calc(var(--dir) * -3deg)); } }
+@keyframes tg-hit-heavy { from, 20% { transform: translateY(calc(var(--kb, 0) * 12%)) scale(0.93) rotate(calc(var(--kb, 0) * -3deg)); filter: brightness(3) saturate(0); } 36% { transform: translate(-6%, calc(var(--kb, 0) * 5%)) rotate(-2deg); filter: brightness(1.4); } 52% { transform: translateX(5%) rotate(1.5deg); } 68% { transform: translateX(-3%); } 84% { transform: translateX(1.5%); } }
+@keyframes tg-hit { from, 18% { transform: translateY(calc(var(--kb, 0) * 7%)) scale(0.97); filter: brightness(2.6) saturate(0.2); } 34% { transform: translate(-4.5%, calc(var(--kb, 0) * 3%)); filter: brightness(1.3); } 52% { transform: translateX(3.5%); } 70% { transform: translateX(-2%); } 86% { transform: translateX(1%); } }
+@keyframes tg-ko { from, 9% { transform: scale(1.08); filter: brightness(3) saturate(0); } 20% { transform: rotate(-3deg) scale(1); filter: grayscale(1) brightness(0.85); } 27% { transform: rotate(-3deg) translateX(-4%); filter: grayscale(1) brightness(0.8); } 34% { transform: rotate(-4deg) translateX(3%); filter: grayscale(1) brightness(0.8); } 42%, to { transform: rotate(-6deg) translateY(3%) scale(0.97); filter: grayscale(1) brightness(0.72); } }
 @keyframes tg-number { from { opacity: 0; transform: translate(-50%, 30%) skewX(var(--skew)) scale(0.7); } 22% { opacity: 1; transform: translate(-50%, 0) skewX(var(--skew)) scale(1.08); } 80% { opacity: 1; transform: translate(-50%, -40%) skewX(var(--skew)); } to { opacity: 0; transform: translate(-50%, -70%) skewX(var(--skew)); } }
 @keyframes tg-evolved { 30% { transform: scale(1.12); filter: brightness(2.2) saturate(0.4); } 60% { transform: scale(0.98); filter: brightness(1.2); } }
 @keyframes tg-charged { 40% { transform: scale(1.05); filter: brightness(1.45); } }
-@keyframes tg-shake { 15% { transform: translate(-5px, 2px); } 35% { transform: translate(5px, -2px); } 55% { transform: translate(-3px, 1px); } 75% { transform: translate(2px, 0); } }
+@keyframes tg-shake { 15% { transform: translate(calc(var(--sh, 5px) * -1), calc(var(--sh, 5px) * 0.4)); } 35% { transform: translate(var(--sh, 5px), calc(var(--sh, 5px) * -0.4)); } 55% { transform: translate(calc(var(--sh, 5px) * -0.6), calc(var(--sh, 5px) * 0.2)); } 75% { transform: translate(calc(var(--sh, 5px) * 0.35), 0); } }
 @keyframes tg-bump { 40% { transform: scale(1.3); } }
 @keyframes tg-landed { from { opacity: 0; transform: scale(0); } 45% { opacity: 0; transform: scale(0); } 75% { opacity: 1; transform: scale(1.5); } to { transform: scale(1); } }
 @keyframes tg-bump-n { from { transform: skewX(-10deg); } 40% { transform: skewX(-10deg) scale(1.45); } to { transform: skewX(-10deg); } }
-@keyframes tg-sweep { from { transform: translateX(-104%) skewY(-8deg); } 20%, 76% { transform: translateX(0) skewY(-8deg); } to { transform: translateX(104%) skewY(-8deg); } }
+@keyframes tg-sweep { from { transform: translateX(-104%) skewY(-8deg); } 16%, 72% { transform: translateX(0) skewY(-8deg); } to { transform: translateX(104%) skewY(-8deg); } }
 @keyframes tg-burst-core { from { opacity: 1; transform: scale(0.2); } to { opacity: 0; transform: scale(1.15); } }
 @keyframes tg-burst-star { from { opacity: 1; transform: scale(0.25) rotate(-18deg); } 60% { opacity: 1; } to { opacity: 0; transform: scale(1.1) rotate(14deg); } }
 @keyframes tg-turn { from { transform: translateX(-14px) skewX(var(--skew)); opacity: 0.2; } }
+
+/* ---- Motion pass (2026-11-30). Weight, impact and arrivals; transform, opacity and filter only. ---- */
+/* The HP bar: what was just lost stays pale behind the green for a beat, then runs down after it. */
+.tg-hp { position: relative; }
+.tg-hp u { position: absolute; inset: calc(var(--u) * 0.35); border-radius: calc(var(--u) * 0.7); background: var(--w0); transform-origin: 0 50%; }
+.tg-hp i { position: relative; }
+/* The attack's name, on a plate at the attacker's own edge. */
+.tg-call { position: absolute; width: 0; height: 0; }
+.tg-call b {
+  position: absolute; left: 0; top: 0; display: grid; justify-items: center; padding: 5px 22px 8px; border: 3px solid var(--k0); background: var(--w0); color: var(--k0);
+  box-shadow: 5px 5px 0 var(--yel); font: italic 800 28px/1.05 var(--font-xc); letter-spacing: -0.03em; white-space: nowrap; animation: tg-call 0.98s linear both;
+}
+.tg-call small { font: 700 12px/1.3 var(--font-h); font-style: normal; letter-spacing: 0; opacity: 0.7; }
+.tg-call.foe b { background: var(--k0); color: var(--w0); border-color: var(--w0); box-shadow: 5px 5px 0 var(--slab); }
+@keyframes tg-call { from { opacity: 0; transform: translate(-50%, -50%) skewX(var(--skew)) scale(1.5); } 11% { opacity: 1; transform: translate(-50%, -50%) skewX(var(--skew)) scale(0.95); } 18%, 80% { opacity: 1; transform: translate(-50%, -50%) skewX(var(--skew)); } to { opacity: 0; transform: translate(-20%, -50%) skewX(var(--skew)); } }
+/* Damage and healing: a number that punches in over the Pokémon. Bigger hits and Weakness are bigger. */
+.tg-f-num {
+  padding: 0 0.42em 0.06em; border: 3px solid var(--k0); background: var(--hp-low); color: var(--w0); box-shadow: 4px 4px 0 var(--k0);
+  font: 700 calc(var(--w) * 0.3) / 1.2 var(--font-n); white-space: nowrap; animation: tg-num 0.96s linear both; will-change: transform, opacity;
+}
+.tg-f-num.weak { background: var(--yel); color: var(--k0); font-size: calc(var(--w) * 0.4); }
+.tg-f-num.big { font-size: calc(var(--w) * 0.4); } .tg-f-num.weak.big { font-size: calc(var(--w) * 0.46); }
+.tg-f-num.huge { font-size: calc(var(--w) * 0.5); }
+.tg-f-num.heal { background: var(--hp); color: var(--k0); }
+.tg-f-num.poisoned { background: #8a56d8; } .tg-f-num.burned { background: var(--hp-low); }
+@keyframes tg-num { from { opacity: 0; transform: translate(-50%, -50%) skewX(var(--skew)) scale(2.5); } 9% { opacity: 1; transform: translate(-50%, -50%) skewX(var(--skew)) scale(0.86); } 15% { transform: translate(-50%, -50%) skewX(var(--skew)) scale(1.1); } 21%, 62% { opacity: 1; transform: translate(-50%, -50%) skewX(var(--skew)); } to { opacity: 0; transform: translate(-50%, -150%) skewX(var(--skew)); } }
+.tg-f-word.weak { background: var(--yel); }
+/* Setup is done: the cards turn face up, theirs a moment after yours. */
+.tg-table.reveal .tg-mon > img { animation: tg-reveal 0.44s var(--ease-out) backwards; }
+.tg-table.reveal .tg-half-foe .tg-mon > img { animation-delay: 0.14s; }
+@keyframes tg-reveal { from { transform: perspective(700px) rotateY(88deg) scale(1.12); filter: brightness(1.9); } 60% { filter: brightness(1.25); } }
+/* A new table deals itself in: the two halves of the mat meet, the piles drop, prize cards are laid out, your hand rises. */
+.tg-table.arrive .tg-half-foe { animation: tg-arr-far 0.46s var(--ease-out) backwards; }
+.tg-table.arrive .tg-half-me { animation: tg-arr-near 0.46s var(--ease-out) backwards; }
+.tg-table.arrive .tg-stack { animation: tg-arr-pile 0.34s var(--ease-pop) 0.3s backwards; }
+.tg-table.arrive .tg-prize-grid i { animation: tg-arr-prize 0.3s var(--ease-out) 0.34s backwards; }
+.tg-table.arrive .tg-prize-grid i:nth-child(2) { animation-delay: 0.39s; } .tg-table.arrive .tg-prize-grid i:nth-child(3) { animation-delay: 0.44s; }
+.tg-table.arrive .tg-prize-grid i:nth-child(4) { animation-delay: 0.49s; } .tg-table.arrive .tg-prize-grid i:nth-child(5) { animation-delay: 0.54s; }
+.tg-table.arrive .tg-prize-grid i:nth-child(6) { animation-delay: 0.59s; }
+.tg-table.arrive .tg-pile-n, .tg-table.arrive .tg-bin { animation: tg-fade 0.25s ease-out 0.62s backwards; }
+.tg-table.arrive .tg-hand .tg-card { animation: tg-hand-in 0.42s var(--ease-out) 0.48s backwards; }
+.tg-table.arrive .tg-hand .tg-card:nth-child(2) { animation-delay: 0.53s; } .tg-table.arrive .tg-hand .tg-card:nth-child(3) { animation-delay: 0.58s; }
+.tg-table.arrive .tg-hand .tg-card:nth-child(4) { animation-delay: 0.63s; } .tg-table.arrive .tg-hand .tg-card:nth-child(5) { animation-delay: 0.68s; }
+.tg-table.arrive .tg-hand .tg-card:nth-child(6) { animation-delay: 0.73s; } .tg-table.arrive .tg-hand .tg-card:nth-child(n + 7) { animation-delay: 0.78s; }
+.tg-table.arrive .tg-bar, .tg-table.arrive .tg-prompt { animation: tg-fade 0.3s ease-out 0.2s backwards; }
+@keyframes tg-arr-far { from { opacity: 0; transform: translateY(-7%); } }
+@keyframes tg-arr-near { from { opacity: 0; transform: translateY(7%); } }
+@keyframes tg-arr-pile { from { opacity: 0; transform: translateY(-40%) scale(1.25); } }
+@keyframes tg-arr-prize { from { opacity: 0; transform: translate(70%, -50%) rotate(14deg) scale(1.2); } }
+@keyframes tg-hand-in { from { opacity: 0; transform: translateY(calc(var(--u) * 26)) rotate(calc(var(--t, 0) * 10deg)); } }
+/* The hand under a pointer: the card lifts clear and stands straight; the others stay where they are. */
+@media (hover: hover) {
+  .tg-hand .tg-card:hover:not(.is-dragging, .is-chosen) { z-index: 4; transform: translateY(calc(var(--u) * -6.5)) scale(1.16); transition-duration: 0.14s; filter: brightness(0.8) saturate(0.9); }
+  .tg-hand .tg-card.can:hover:not(.is-dragging, .is-chosen) { filter: none; }
+  .tg-hand .tg-card.stk:hover:not(.is-dragging, .is-chosen) { transform: translateY(calc(var(--t, 0) * var(--t, 0) * var(--u) * 1.8 + var(--lift, 0px))) rotate(calc(var(--t, 0) * 3.5deg)); z-index: auto; }
+  .tg-mon { transition: transform 0.14s var(--ease-out); }
+  .tg-bench-me .tg-mon:hover, .tg-spot-me .tg-mon:hover { transform: translateY(-2%); }
+}
+.tg-hand .tg-card.is-chosen > img { animation: tg-chosen 0.24s var(--ease-pop); }
+@keyframes tg-chosen { from { transform: scale(0.9); } }
+/* Where a chosen card can go: a slow, even breath instead of a hop. */
+.tg-mon.is-target, .tg-hole.is-target { animation: tg-target 1.1s ease-in-out infinite alternate; }
+@keyframes tg-target { from { transform: scale(1); } to { transform: scale(1.045); } }
+/* A sheet or the coach that is only being repainted keeps still; a sheet that has gone slides away. */
+.tg-sheet.is-still, .tg-sheet-bg.is-still, .tg-sheet.is-still .tg-rows > *, .tg-coach.is-still { animation: none; }
+.tg-sheet.is-leaving { animation: tg-sheet-down 0.18s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+.tg-opening.is-leaving, .tg-flip.is-leaving { animation: tg-stage-out 0.16s ease-in both; }
+.tg-sheet.is-leaving * { animation: none !important; }
+@keyframes tg-sheet-down { to { transform: translateY(100%); } }
+@keyframes tg-stage-out { to { opacity: 0; transform: scale(0.96); } }
+/* The result lands: the slab cuts in, the title slams, the card drops onto the page. */
+.tg-over h2 { animation: tg-title-slam 0.5s var(--ease-out) 0.1s backwards; }
+.tg-over-card img { animation: tg-card-drop 0.56s var(--ease-out) 0.28s backwards; }
+@keyframes tg-title-slam { from { opacity: 0; transform: translateX(-40px) skewX(-10deg) scale(1.3); } 55% { opacity: 1; transform: translateX(4px) scale(0.98); } }
+@keyframes tg-card-drop { from { opacity: 0; transform: translateY(-46px) rotate(9deg) scale(1.3); } 55% { opacity: 1; transform: rotate(-6deg) scale(0.96); } 78% { transform: rotate(-3.4deg) scale(1.02); } }
+body.no-flash .tg-f-flash { display: none; }
+body.no-flash .tg-mon.hit, body.no-flash .tg-mon.ko { filter: none !important; }
 
 @media (max-width: 520px) {
   .tg-deck { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
@@ -1043,3 +1145,99 @@ body.no-motion .tg-quick-scan i { animation: none !important; }
 
 /* What a win against the house bot paid, or why it paid nothing. */
 .tg-over-note { margin: 0; color: var(--k-2); font: 500 13px/1.4 var(--font); }
+
+/* ---- The table on a computer ---------------------------------------------------------------------------------
+   The mat keeps the middle and grows as wide as the screen's height lets it. At its left: who you are playing, the
+   prize cards each side has left, whose turn it is and what has happened. At its right: the card you point at,
+   large enough to read, with the coach and the bar that says what to do under it. The hand rises from the bottom
+   edge. Sheets that belong to one Pokémon open in the right column, so the mat stays in view. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .tg-table {
+    --rail: clamp(250px, 22vw, 400px); --gap: 28px;
+    --u: min(0.665dvh, calc((100vw - var(--rail) * 2 - var(--gap) * 2 - 32px) / 118));
+    --mat-w: calc(var(--u) * 118);
+    --edge: max(16px, calc((100vw - var(--rail) * 2 - var(--mat-w) - var(--gap) * 2) / 2));
+    display: grid; grid-template-columns: var(--rail) var(--mat-w) var(--rail); grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "bar field reader" "ledger field reader" "ledger field coach" "ledger hand prompt";
+    justify-content: center; gap: 12px var(--gap); padding: 18px 16px 16px;
+  }
+  .tg-bar-foe { grid-area: bar; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding-bottom: 12px; border-bottom: var(--line-w) solid var(--on-k); }
+  .tg-bar-foe .tg-leave { order: 3; margin-left: auto; }
+  .tg-bar-foe .tg-who { flex: 1 1 100%; order: 0; font-size: 30px; letter-spacing: -0.025em; white-space: normal; }
+  .tg-bar-foe .tg-who small { display: block; margin: 4px 0 0; font-size: 13.5px; }
+  .tg-bar-foe .tg-count { order: 1; font-size: 15px; }
+  .tg-bar-foe .tg-count::after { content: "in hand"; margin-left: 2px; color: var(--k-2); font: 600 13px var(--font-h); }
+  .tg-bar-foe .tg-clock { order: 2; }
+
+  .tg-field { grid-area: field; align-self: stretch; }
+  .tg-row { grid-template-columns: calc(var(--u) * 15) minmax(0, 1fr) calc(var(--u) * 15); }
+  .tg-bench { --w: min(calc(var(--u) * 14), calc((var(--u) * 80 - (var(--slots, 5) - 1) * var(--u) * 1.8) / var(--slots, 5))); gap: calc(var(--u) * 1.8); }
+  .tg-prize-grid { grid-template-columns: repeat(2, calc(var(--u) * 6.6)); padding-bottom: calc(var(--u) * 4.9); }
+  .tg-prize-grid i { margin-bottom: calc(var(--u) * -4.9); }
+  .tg-stack { width: calc(var(--u) * 9.6); }
+  .tg-bench-foe { --w: min(calc(var(--u) * 11.6), calc((var(--u) * 80 - (var(--slots, 5) - 1) * var(--u) * 1.8) / var(--slots, 5))); }
+  .tg-bin { width: calc(var(--u) * 7.4); margin: calc(var(--u) * -4.8) 0 0 calc(var(--u) * 5.6); }
+  .tg-spot-foe { --w: calc(var(--u) * 22); }
+  .tg-spot-me { --w: calc(var(--u) * 25); }
+  /* Behind the mat the table carries one slanted band of the slab's colour, deep enough to stay out of the way. */
+  .tg-table::before { content: ""; position: absolute; z-index: -1; top: -10%; bottom: -10%; left: 50%; width: calc(var(--mat-w) * 0.78); background: color-mix(in oklab, var(--slab) 20%, var(--bg)); transform: translateX(-50%) skewX(var(--skew)); pointer-events: none; }
+
+  /* The hand stands up out of the bottom edge; a card you can play stands a little taller. */
+  .tg-hand { grid-area: hand; --w: calc(var(--u) * 19); min-height: calc(var(--w) * 1.4); padding-top: calc(var(--u) * 2.6); margin-bottom: calc(var(--w) * -0.56); }
+
+  /* Left: the score and the match so far. */
+  .tg-ledger { grid-area: ledger; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .tg-score { display: grid; }
+  .tg-score-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 1.4em; gap: 10px; align-items: center; padding: 9px 0 10px; border-bottom: 1px solid var(--rule-2); }
+  .tg-score-row b { font: 700 15px/1.2 var(--font-h); }
+  .tg-score-row .num { font: 700 17px/1 var(--font-n); font-variant-numeric: tabular-nums; text-align: right; }
+  .tg-score-pips { display: flex; gap: 4px; }
+  .tg-score-pips i { width: 11px; height: 15px; border: 1.5px solid var(--on-k); border-radius: 2px; background: var(--slab); }
+  .tg-score-pips i.t { border-color: var(--rule-2); background: none; }
+  .tg-turnno { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 6px 12px 8px; border: var(--line-w) solid var(--on-k); font: italic 800 19px/1.1 var(--font-xc); }
+  .tg-turnno.mine { background: var(--on-k); color: var(--bg); }
+  .tg-turnno small { font: 600 12.5px/1 var(--font-n); font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.75; }
+  .tg-log, .tg-log ol { margin: 0; padding: 0; list-style: none; }
+  .tg-log { flex: 1; min-height: 0; display: grid; align-content: start; gap: 12px; overflow: hidden; }
+  .tg-log-turn > b { display: block; margin-bottom: 3px; color: var(--k-2); font: 700 12.5px/1.3 var(--font-h); }
+  .tg-log-turn:first-child > b { color: var(--on-k); }
+  .tg-log-turn ol { border-left: 3px solid var(--rule-2); }
+  .tg-log-turn.me ol { border-left-color: var(--on-k); }
+  .tg-log-turn ol li { padding: 4px 0 4px 11px; color: var(--k-2); font: 500 13px/1.35 var(--font); }
+  .tg-log-turn:first-child ol li { color: var(--on-k); }
+  .tg-log li.last { font-weight: 700; animation: tg-log-in 0.26s var(--ease-out); }
+  .tg-log li.none { color: var(--k-2); font: 500 13px/1.35 var(--font); }
+  @keyframes tg-log-in { from { opacity: 0; transform: translateX(-10px); } }
+
+  /* Right: the card reader. */
+  .tg-reader { grid-area: reader; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-height: 0; overflow: hidden auto; scrollbar-width: none; color: var(--on-k); }
+  .tg-reader::-webkit-scrollbar { display: none; }
+  .tg-reader-face { flex: none; display: block; width: min(74%, 32dvh); aspect-ratio: 5 / 7; border-radius: 4.5%/3.2%; object-fit: cover; filter: drop-shadow(5px 7px 0 rgb(0 0 0 / 0.45)); animation: tg-reader-in 0.2s var(--ease-out); }
+  .tg-reader-text { width: 100%; gap: 8px; animation: tg-fade 0.2s var(--ease-out); }
+  .tg-reader-text h3 { margin: 0; font: italic 800 27px/1.05 var(--font-xc); letter-spacing: -0.02em; }
+  .tg-reader-live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font: 600 13.5px/1.3 var(--font-h); }
+  .tg-reader-live b { padding: 1px 9px 2px; background: var(--on-k); color: var(--bg); font: 700 12px/1.4 var(--font-h); }
+  .tg-reader-live .num { font: 700 15px/1 var(--font-n); font-variant-numeric: tabular-nums; }
+  .tg-reader-live .tg-pips { font-size: 16px; } .tg-reader-live small { color: var(--k-2); }
+  .tg-reader-none { margin: 0; color: var(--k-2); font: 600 14px/1.4 var(--font-h); }
+  .tg-reader .tg-look-facts { border-color: var(--rule-2); }
+  @keyframes tg-reader-in { from { opacity: 0; transform: translateX(12px) rotate(2deg); } }
+
+  /* The coach and the bar that says what to do sit under the reader, with the key the full width. */
+  .tg-coach { position: relative; grid-area: coach; top: auto; left: auto; right: auto; grid-template-columns: minmax(0, 1fr); }
+  .tg-coach .solid { justify-self: stretch; }
+  .tg-table.has-coach .tg-half-foe .tg-row { visibility: visible; }
+  .tg-prompt { grid-area: prompt; flex-direction: column; align-items: stretch; gap: 10px; min-height: 96px; padding: 12px 14px 14px; }
+  .tg-say p { font-size: 16px; }
+  .tg-track { font-size: 12.5px; }
+  .tg-keys:empty { display: none; }
+  .tg-keys > * { flex: 1; }
+
+  /* A Pokémon's attacks, an Ability, the Stadium: in the right column, the mat left in view. */
+  .tg-table > .tg-sheet-bg:has(+ .tg-attacks), .tg-table > .tg-sheet-bg:has(+ .tg-stadium-sheet) { background: rgb(13 15 18 / 0.3); }
+  .tg-table > .tg-sheet.tg-attacks, .tg-table > .tg-sheet.tg-stadium-sheet {
+    left: auto; right: var(--edge); bottom: 16px; width: var(--rail); margin: 0; max-height: calc(100dvh - 34px); padding: 16px 14px 18px;
+    border-bottom-width: var(--line-w); border-radius: var(--r); animation-name: tg-sheet-side;
+  }
+  @keyframes tg-sheet-side { from { opacity: 0; transform: translateX(24px); } }
+}

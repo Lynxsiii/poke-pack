@@ -54,6 +54,23 @@ const rip = async (page) => {
   await clickFirst(page, ["#skip-btn"], "Reveal all");
   await settle(page, 2500);
 };
+// The card game's table: the lesson, set up and one Energy attached, then the attack sheet open.
+const tcgClick = (page, sel, ms = 900) => page.evaluate((s) => document.querySelector(s)?.click(), sel).then(() => settle(page, ms));
+const tcgTable = async (page) => {
+  await tcgClick(page, "[data-lesson]", 5000);
+  if (!(await page.locator(".tg-table").count())) throw new Error("skip: the lesson didn't open");
+  await tcgClick(page, '[data-act="coach-next"]');
+  await tcgClick(page, '.tg-hand [data-hand][aria-label="Hitmonchan"]');
+  await tcgClick(page, '.tg-hand [data-hand][aria-label="Machop"]');
+  await tcgClick(page, '[data-act="start"]', 7000);
+  await tcgClick(page, '[data-act="coach-next"]');
+};
+const tcgAttacks = async (page) => {
+  await tcgTable(page);
+  await tcgClick(page, '.tg-hand [data-hand][aria-label="Fighting Energy"]', 500);
+  await tcgClick(page, ".tg-spot-me .tg-mon", 1800);
+  await tcgClick(page, ".tg-spot-me .tg-mon");
+};
 const tab = (sel) => async (page) => {
   await clickFirst(page, [sel], sel);
   await settle(page);
@@ -100,6 +117,7 @@ export const ROUTES = [
   { path: "/privacy" },
   { path: "/legal" },
   { path: "/home", guest: true, quick: true },
+  { path: "/play", quick: true, states: { table: tcgTable, attacks: tcgAttacks } },
   { path: "/signin", guest: true, quick: true },
   { path: "/signup", guest: true },
   { path: "/packs/me5", guest: true },
