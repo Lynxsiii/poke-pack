@@ -137,6 +137,12 @@ async function runJob(browser, job) {
   try {
     await page.goto(BASE + r.path, { waitUntil: "load", timeout: 30000 });
     await page.waitForTimeout(1500);
+    // The loading screen (three flipping cards) can still be up on a slow run;
+    // its mid-flip letters read as clipped. Wait for it to go, plus its fade.
+    if (await page.evaluate(() => !document.body.classList.contains("is-ready"))) {
+      await page.waitForFunction(() => document.body.classList.contains("is-ready"), null, { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(500);
+    }
     let scope = null;
     if (state) {
       try { scope = await r.states[state](page, { phone: Boolean(sz.phone), engine, size }); }
