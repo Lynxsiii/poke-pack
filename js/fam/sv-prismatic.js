@@ -14,15 +14,28 @@
  * Research and what changed: .claude/skills/card-textures/reference/fam-sv-prismatic.md.
  */
 
+/** Japan's Terastal Festival ex (jsv8a) is the same finish (2026-11-30): until then its 245 ball mirrors drew the
+ *  classic outlined ball tile. TCG Live has no Japanese maps, so the family brings its own foil map and ink knockout
+ *  per card, drawn by .claude/skills/card-textures/scripts/fam/sv-prismatic/make_jp_maps.py. */
+const JP = /^jsv8a-/;
+const JP_VERSION = 1;
+
 /** Whether a card face is this family's. */
 export function claims(card) {
-  if (!card || card.reverse || !card.pattern || !card.foilMap) return false;
-  return /^sv8pt5-/.test(String(card.id || ""));
+  if (!card || card.reverse || !card.pattern) return false;
+  const id = String(card.id || "");
+  return JP.test(id) || (Boolean(card.foilMap) && /^sv8pt5-/.test(id));
 }
 
 export function famExtras(card, url, base) {
   if (!claims(card, base)) return null;
   const n = String(card.number || "").split("-")[0];
+  if (JP.test(String(card.id))) {
+    const dir = "assets/foil/fam/sv-prismatic/jsv8a";
+    const style = `--foil-map:url('${url(`${dir}/${n}-map-v${JP_VERSION}.webp`)}');--prism-ink:url('${url(`${dir}/${n}-ink-v${JP_VERSION}.webp`)}')`;
+    // has-foil-map: prismatic.css keys its whole recipe on it (data carries no map for these faces).
+    return { classes: "has-foil-map fam-sv-prismatic svpr-ink svpr-jp", style, cure: false };
+  }
   const style = n ? `--prism-ink:url('${url(`assets/foil/fam/sv-prismatic/${n}-ink.webp`)}')` : "";
   return { classes: n ? "fam-sv-prismatic svpr-ink" : "fam-sv-prismatic", style, cure: false };
 }

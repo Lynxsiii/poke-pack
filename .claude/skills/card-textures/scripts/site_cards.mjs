@@ -13,7 +13,7 @@
 //
 //   --set    the set whose /packs/<set> page to open (its cards must be loaded)
 //   --ids    card ids to draw, in order
-//   --rev    ids to draw as a pulled reverse holo
+//   --rev    ids to draw as a pulled reverse holo (or write an id as <id>@pokeball / <id>@masterball in --ids)
 //   --poses  rows: "rest" or x:y in 0-100 (default rest,30:25,50:50,75:70)
 //   --w      card width in px (default 260); --vw viewport width (default 1600)
 //   --scale  device pixel ratio (default 1)
@@ -96,8 +96,11 @@ try {
     for (const id of ids) {
       // The app opens its inspector from any [data-inspect] click in #spread.
       const button = document.createElement("button");
-      button.dataset.inspect = id;
-      if (rev.includes(id)) button.dataset.reverse = "1";
+      // "<id>@<kind>" draws the reverse of that kind (pokeball, masterball) whatever the set deals by default.
+      const [cardId, kind] = id.split("@");
+      button.dataset.inspect = cardId;
+      if (rev.includes(id) || kind) button.dataset.reverse = "1";
+      if (kind) button.dataset.reverseKind = kind;
       document.getElementById("spread").appendChild(button);
       button.click();
       await new Promise((r) => setTimeout(r, 50));

@@ -886,6 +886,11 @@ Shared finishes:
 - [reference/me-holo-fixes.md](reference/me-holo-fixes.md): Mega Evolution
   Double Rare, holo Rare and Mega Attack Rare (TCG Live maps, two Double
   Rare foils, `css/holo/me-finishes.css`, `era-me`).
+- [reference/fam-sv-ball.md](reference/fam-sv-ball.md): the Poké Ball and
+  Master Ball mirror sheets (Japanese 151, Black Bolt and White Flare in both
+  languages; `css/holo/fam/sv-ball.css`), and which sets print ball mirrors at
+  all. Prismatic Evolutions and Japan's Terastal Festival carry one big ball
+  instead (fam-sv-prismatic.md).
 - [reference/promos.md](reference/promos.md): cosmos (smooth and pixel),
   shiny promos, stamped prints and `stamp_knockout.py`.
 - [reference/svp-promos.md](reference/svp-promos.md): the SV Black Star

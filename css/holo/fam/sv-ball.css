@@ -1,0 +1,143 @@
+/* Holo family sv-ball (2026-11-30): every rule is scoped to .fam-sv-ball.
+   The Poké Ball and Master Ball mirror prints whose foil is a sheet of balls: Japanese 151, Black Bolt and White
+   Flare in both languages (js/fam/sv-ball.js). Judged against photos of the real prints
+   (/mnt/project-files/ball-patterns/refs/, reference/fam-sv-ball.md):
+   - the sheet is solid foil balls in two sizes on a square lattice, a Master Ball sheet with a few Poké Balls mixed
+     in; it lies under the whole face, full on the body, fainter on the border, a ghost over the picture;
+   - flat light: the balls are paler than the ink round them, with a faint tint; the ink between them is the print;
+   - under a lamp each ball is one strong colour and the colour steps down the card by row (blue, green, yellow,
+     orange, red), sliding as the card tilts, with a white glint crossing the balls nearest the light;
+   - black ink is printed over the foil and stays black (the knockout is in --svb-map).
+   `.foil` is hard-lit onto the card: its ground is mid grey (the veil tile, hard-light's identity), so only the balls
+   paint, lifting dark ink and tinting white stock alike. The five-fold class outranks the classic ball reverse
+   (finishes.css, rarities.css), the window masks and, on 151's Rares, the foil-map recipes. */
+
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball {
+  --svb-tile: url("/assets/foil/fam/sv-ball/pokeball-v1.webp");
+  --svb-veil: url("/assets/foil/fam/sv-ball/pokeball-veil-v1.webp");
+  --svb-size: 86% 86.6%;
+  --svb-at: var(--svb-x, 0%) var(--svb-y, 0%);
+  /* resting: pale, a hint of the colours to come */
+  --svb-rest: hsl(205, 34%, 72%) 0%, hsl(160, 30%, 71%) 22%, hsl(60, 34%, 72%) 44%, hsl(22, 38%, 73%) 66%,
+    hsl(330, 34%, 73%) 84%, hsl(265, 34%, 73%) 100%;
+  /* lit: one spectrum is 75% of the card's height, so each row of balls is its own colour */
+  --svb-lit: hsl(272, 92%, 60%) 0%, hsl(218, 96%, 56%) 8%, hsl(186, 96%, 46%) 17%, hsl(140, 88%, 46%) 25%,
+    hsl(58, 96%, 48%) 33%, hsl(30, 98%, 52%) 41%, hsl(356, 94%, 57%) 48%, hsl(318, 90%, 58%) 50%,
+    hsl(272, 92%, 60%) 52%, hsl(218, 96%, 56%) 58%, hsl(186, 96%, 46%) 67%, hsl(140, 88%, 46%) 75%,
+    hsl(58, 96%, 48%) 83%, hsl(30, 98%, 52%) 91%, hsl(356, 94%, 57%) 100%;
+  --svb-strength: 1;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.svb-masterball {
+  --svb-tile: url("/assets/foil/fam/sv-ball/masterball-v1.webp");
+  --svb-veil: url("/assets/foil/fam/sv-ball/masterball-veil-v1.webp");
+}
+
+/* Darkness types (dark teal body). Hard light multiplies below mid grey, so the standard spectrum sank into the teal
+   and every row read blue, while the pale resting wash stood out as a grey stencil. Here the lit colours sit above
+   mid grey (they screen onto the ink, each hue its own) and the resting wash sits just over it. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.svb-dark {
+  --svb-rest: hsl(205, 30%, 61%) 0%, hsl(160, 26%, 60%) 22%, hsl(60, 30%, 61%) 44%, hsl(22, 34%, 62%) 66%,
+    hsl(330, 30%, 62%) 84%, hsl(265, 30%, 62%) 100%;
+  --svb-lit: hsl(272, 100%, 68%) 0%, hsl(218, 100%, 64%) 8%, hsl(186, 100%, 56%) 17%, hsl(140, 96%, 54%) 25%,
+    hsl(58, 100%, 56%) 33%, hsl(30, 100%, 60%) 41%, hsl(356, 100%, 64%) 48%, hsl(318, 98%, 66%) 50%,
+    hsl(272, 100%, 68%) 52%, hsl(218, 100%, 64%) 58%, hsl(186, 100%, 56%) 67%, hsl(140, 96%, 54%) 75%,
+    hsl(58, 100%, 56%) 83%, hsl(30, 100%, 60%) 91%, hsl(356, 100%, 64%) 100%;
+  --svb-strength: 1.08;
+}
+
+/* Where the sheet shows: the scan's own outline and the card's zone map. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil,
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .glare {
+  clip-path: none;
+  border-radius: 0;
+  -webkit-mask-image: var(--art), var(--svb-map);
+  -webkit-mask-composite: source-in, source-over;
+  mask-image: var(--art), var(--svb-map);
+  mask-composite: intersect, add;
+  mask-mode: alpha;
+  -webkit-mask-size: contain, 100% 100%;
+  mask-size: contain, 100% 100%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* The balls at rest: the veil over a pale wash. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil {
+  background-color: hsl(0, 0%, 50%);
+  background-image: var(--svb-veil), linear-gradient(176deg, var(--svb-rest));
+  background-size: var(--svb-size), 100% 100%;
+  background-position: var(--svb-at), center;
+  background-repeat: repeat, no-repeat;
+  background-blend-mode: normal;
+  filter: none;
+  mix-blend-mode: hard-light;
+  opacity: calc(0.92 * var(--svb-strength) * var(--foil-strength, 1));
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball:not(.lit):not(.settling) .foil {
+  opacity: calc(0.62 * var(--svb-strength) * var(--foil-strength, 1));
+}
+/* Lit: the spectrum by row, strongest round the lamp. The grey pool that closes over it away from the light is
+   hard-light's identity, so far balls fall back towards the print instead of towards a wash. The gradient is two
+   spectra on a layer three cards tall: its position stays inside 0..100%, and a full tilt slides it about half a
+   spectrum (scripts/rainbow_speed.py). */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball:is(.lit, .settling) .foil {
+  background-image:
+    var(--svb-veil),
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      hsla(0, 0%, 50%, 0) 28%, hsla(0, 0%, 50%, 0.16) 62%, hsla(0, 0%, 50%, 0.34) 100%),
+    linear-gradient(172deg, var(--svb-lit));
+  background-size: var(--svb-size), 100% 100%, 100% 300%;
+  background-position: var(--svb-at), center, 50% calc(100% - var(--background-y));
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil::before,
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil::after {
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  mix-blend-mode: normal;
+  filter: none;
+  clip-path: none;
+  -webkit-mask-image: var(--svb-tile);
+  mask-image: var(--svb-tile);
+  mask-mode: alpha;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  -webkit-mask-size: var(--svb-size);
+  mask-size: var(--svb-size);
+  -webkit-mask-position: var(--svb-at);
+  mask-position: var(--svb-at);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  opacity: 1;
+}
+/* The glint: a soft white pool on the balls nearest the lamp. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil::before {
+  background-image: radial-gradient(circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 0.4) 0%, hsla(0, 0%, 100%, 0.12) 13%, hsla(0, 0%, 100%, 0) 26%);
+}
+/* A narrow bright band that crosses the balls as the card turns. The layer is three cards wide and never repeats. */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .foil::after {
+  background-image: linear-gradient(118deg,
+    hsla(0, 0%, 100%, 0) 45%, hsla(0, 0%, 100%, 0.3) 49%, hsla(0, 0%, 100%, 0.42) 50%, hsla(0, 0%, 100%, 0.3) 51%,
+    hsla(0, 0%, 100%, 0) 55%);
+  background-size: 300% 300%;
+  background-position: var(--background-x) var(--background-y);
+}
+/* The mirror between the balls: a small soft gleam that scales with the ink (black stays black). */
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .glare {
+  background-image: radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 0.5) 0%, hsla(0, 0%, 100%, 0.14) 28%, hsla(0, 0%, 50%, 0) 60%);
+  background-size: cover;
+  background-position: center;
+  filter: none;
+  mix-blend-mode: overlay;
+  opacity: calc(var(--card-opacity) * 0.6);
+}
+body.fx-holo.fx-holo.fx-holo .tcg.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball.fam-sv-ball .glare::after {
+  background: none;
+}
