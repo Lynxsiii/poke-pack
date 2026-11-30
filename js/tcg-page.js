@@ -878,12 +878,10 @@ export function initTcg(deps) {
 
   /* ---------- the close look at one card ---------- */
 
-  function lookHtml(id, extra = "") {
-    const def = defs(id);
-    const card = cardOf(id);
-    if (!def || !card) return "";
+  /** What a card does, as the close look and the computer's card reader both print it. */
+  function lookBody(def) {
     const side = (s) => (s ? `${pip(s.type)} ${s.op === "x" ? "×" : s.op}${s.n}` : "None");
-    const body = def.kind !== "pokemon" ? "" : `
+    return def.kind !== "pokemon" ? "" : `
       <dl class="tg-look-facts">
         <div><dt>Weakness</dt><dd>${side(def.weakness)}</dd></div>
         <div><dt>Resistance</dt><dd>${side(def.resistance)}</dd></div>
@@ -893,19 +891,28 @@ export function initTcg(deps) {
       ${def.attacks.length ? `<ul class="tg-look-attacks">${def.attacks.map((a) => `<li><span class="tg-pips">${a.cost.length ? pips(a.cost) : "Free"}</span><b>${esc(a.name)}</b><em>${a.damage || ""}</em>${a.text ? `<p${a.plain ? ' class="off"' : ""}>${a.plain ? "<b>Text not live yet:</b> only the printed damage lands. " : ""}${esc(a.text)}</p>` : ""}</li>`).join("")}</ul>` : ""}
       ${def.prizes > 1 ? `<p class="tg-look-note">Gives up ${def.prizes} prize cards when Knocked Out.</p>` : ""}
       ${def.notes.map((n) => `<p class="tg-look-note">${esc(n)}.</p>`).join("")}`;
+  }
+
+  function lookHtml(id, extra = "") {
+    const def = defs(id);
+    const card = cardOf(id);
+    if (!def || !card) return "";
+    const body = lookBody(def);
     return `<div class="tg-sheet-bg" data-close></div>
       <div class="tg-sheet tg-look" role="dialog" aria-label="${esc(def.name)}">
         <div class="tg-look-face">${deps.face(card)}</div>
         <div class="tg-look-side">
-          <h3>${esc(def.name)}</h3>
-          ${def.kind === "pokemon" ? `<p class="tg-look-meta">${stageName(def)}, ${def.hp} HP</p>` : ""}
-          ${def.kind === "trainer" ? `<p class="tg-look-meta">${{ item: "Item", supporter: "Supporter: one a turn", stadium: "Stadium", tool: "Pokémon Tool" }[def.sub]}</p>${def.text ? `<p class="tg-look-text">${esc(def.text)}</p>` : ""}${def.why ? `<p class="tg-look-note">${esc(def.why)}</p>` : ""}` : ""}
-          ${def.kind === "energy" && !def.basic ? `<p class="tg-look-meta">Special Energy</p>${def.text ? `<p class="tg-look-text">${esc(def.text)}</p>` : ""}${def.why ? `<p class="tg-look-note">${esc(def.why)}</p>` : ""}` : ""}
+          ${lookHead(def)}
           ${extra}${body}
           <div class="tg-links"><button type="button" class="tg-link" data-close>Close</button></div>
         </div>
       </div>`;
   }
+  /** A card's name and what kind of card it is: the top of the close look and of the computer's card reader. */
+  const lookHead = (def) => `<h3>${esc(def.name)}</h3>
+          ${def.kind === "pokemon" ? `<p class="tg-look-meta">${stageName(def)}, ${def.hp} HP</p>` : ""}
+          ${def.kind === "trainer" ? `<p class="tg-look-meta">${{ item: "Item", supporter: "Supporter: one a turn", stadium: "Stadium", tool: "Pokémon Tool" }[def.sub]}</p>${def.text ? `<p class="tg-look-text">${esc(def.text)}</p>` : ""}${def.why ? `<p class="tg-look-note">${esc(def.why)}</p>` : ""}` : ""}
+          ${def.kind === "energy" && !def.basic ? `<p class="tg-look-meta">Special Energy</p>${def.text ? `<p class="tg-look-text">${esc(def.text)}</p>` : ""}${def.why ? `<p class="tg-look-note">${esc(def.why)}</p>` : ""}` : ""}`;
 
   function openLook(id, extra = "") {
     closeLook();
@@ -1109,9 +1116,10 @@ export function initTcg(deps) {
   /** The deck, with its count, and the discard pile's count under it. */
   function deckHtml(state, p, back) {
     const side = state.players[p];
+    const top = side.discard[side.discard.length - 1];
     return `<span class="tg-pile tg-deckpile" data-p="${p}">
       <span class="tg-stack${side.deck.length ? "" : " e"}" title="${p === ME ? "Cards in your deck" : "Cards in their deck"}"><span class="tg-mini">${back}</span><b class="tg-pile-n">${side.deck.length}</b></span>
-      <small class="tg-bin" title="${p === ME ? "Cards in your discard pile" : "Cards in their discard pile"}">Discard ${side.discard.length}</small>
+      <span class="tg-bin${side.discard.length ? "" : " e"}" title="${p === ME ? "Cards in your discard pile" : "Cards in their discard pile"}">${top ? `<img src="${img(state.cards[top])}" alt="" draggable="false" decoding="async" />` : ""}<b>${side.discard.length}</b><i class="sr-only"> in the discard pile</i></span>
     </span>`;
   }
 
@@ -1202,6 +1210,86 @@ export function initTcg(deps) {
     };
   }
 
+  /* ---------- the computer's side panels: the score and what has happened at the left, the card reader at the right ---------- */
+
+  const WIDE = window.matchMedia("(min-width: 1100px) and (min-height: 560px)");
+  const LOG_MAX = 40;
+  /** One line of the match so far. A turn starts a new block. */
+  function logLine(text, who = "") {
+    const log = (match.log ||= []);
+    if (log.length && log[log.length - 1].text === text) return;
+    log.push({ text, who, turn: match.state.turn });
+    if (log.length > LOG_MAX) log.splice(0, log.length - LOG_MAX);
+  }
+  /** Prize cards as marks: the ones still to take stand, the taken ones are outlines. */
+  function scoreRowHtml(state, p) {
+    const left = state.phase === "setup" ? state.rules.prizes : state.players[p].prizes.length;
+    const all = Math.max(state.rules.prizes, left);
+    return `<div class="tg-score-row" data-p="${p}">
+      <b>${p === ME ? "Your prizes" : "Their prizes"}</b>
+      <span class="tg-score-pips" aria-hidden="true">${Array.from({ length: all }, (_, i) => `<i${i < left ? "" : ` class="t"`}></i>`).join("")}</span>
+      <span class="num">${left}<i class="sr-only"> left to take</i></span>
+    </div>`;
+  }
+  /** The match so far, the turn being played on top and each turn's lines in the order they happened. */
+  function ledgerHtml(state) {
+    const real = match.state;
+    const whose = real.phase === "setup" ? "Setting up" : real.phase === "over" ? "Match over" : real.current === ME ? "Your turn" : `${foeName()}'s turn`;
+    const turns = [];
+    for (const l of match.log || []) {
+      if (l.who === "turn" || !turns.length) turns.push({ head: l.who === "turn" ? l.text.replace(/\.$/, "") : "", who: l.who === "turn" && l.text.startsWith("Your") ? "me" : "foe", lines: [] });
+      if (l.who !== "turn") turns[turns.length - 1].lines.push(l);
+    }
+    const blocks = turns.slice(-5).reverse().map((t, i) => `<li class="tg-log-turn ${t.who}">${t.head ? `<b>${esc(t.head)}</b>` : ""}<ol>${t.lines.map((l, j) => `<li${i === 0 && j === t.lines.length - 1 ? ` class="last"` : ""}>${esc(l.text)}</li>`).join("")}</ol></li>`);
+    return `<aside class="tg-ledger" aria-label="The match so far">
+      <div class="tg-score">${scoreRowHtml(state, BOT)}${scoreRowHtml(state, ME)}</div>
+      <p class="tg-turnno${real.phase === "main" && real.current === ME ? " mine" : ""}"><b>${whose}</b>${real.phase === "main" ? `<small>Turn ${Math.max(1, real.turn)}</small>` : ""}</p>
+      <ol class="tg-log" aria-live="off">${blocks.length ? blocks.join("") : `<li class="none">Nothing has happened yet.</li>`}</ol>
+    </aside>`;
+  }
+  /** Which card the reader shows: the one last pointed at while it is still in sight, else the chosen hand card, else your Active Pokémon. */
+  function readerPick() {
+    const state = match.state;
+    const r = match.reader;
+    if (r?.hand && state.players[ME].hand.includes(r.hand)) return { uid: r.hand };
+    if (r?.id && !r.slot) return { id: r.id };
+    if (r?.slot) {
+      const slot = r.slot.spot === ACTIVE ? state.players[r.slot.p].active : state.players[r.slot.p].bench[r.slot.spot];
+      if (slot?.uid && state.phase !== "setup") return { uid: slot.uid, slot, p: r.slot.p };
+    }
+    if (match.sel?.kind === "hand") return { uid: match.sel.uid };
+    if (state.phase === "setup") return match.setup.active ? { uid: match.setup.active } : null;
+    const mine = state.players[ME].active;
+    return mine?.uid ? { uid: mine.uid, slot: mine, p: ME } : null;
+  }
+  function readerHtml() {
+    const state = match.state;
+    const pick = readerPick();
+    const id = pick && (pick.id || state.cards[pick.uid]);
+    const def = id && defs(id);
+    if (!def || !cardOf(id)) return `<p class="tg-reader-none">Point at a card to read it.</p>`;
+    const slot = pick.slot;
+    const energy = slot ? energyOf(state, slot, defs) : [];
+    const live = slot
+      ? `<p class="tg-reader-live"><b>${pick.p === ME ? "Yours" : "Theirs"}</b><span class="num">${hpLeft(state, slot, defs)}/${maxHp(state, slot, defs)} HP</span>${energy.length ? `<span class="tg-pips">${pipRow(energy, 6)}</span>` : `<small>No Energy</small>`}</p>${slot.tool ? `<p class="tg-look-note">Holding ${esc(defOf(state, slot.tool, defs).name)}.</p>` : ""}`
+      : "";
+    return `<img class="tg-reader-face" src="${img(id, true)}" alt="" draggable="false" decoding="async" />
+      <div class="tg-reader-text tg-look-side">${lookHead(def)}${live}${lookBody(def)}</div>`;
+  }
+  /** Pointing at a card on a computer puts it in the reader. Only the reader is repainted. */
+  function readerPoint(target) {
+    if (!match || !WIDE.matches || drag) return;
+    const hand = target.closest?.(".tg-hand [data-hand]");
+    const mon = !hand && target.closest?.(".tg-mon[data-p][data-spot]");
+    const stadium = !hand && !mon && target.closest?.(".tg-stadium");
+    const next = hand ? { hand: hand.dataset.hand } : mon ? { slot: { p: Number(mon.dataset.p), spot: Number(mon.dataset.spot) } } : stadium && match.state.stadium ? { id: match.state.cards[match.state.stadium.uid] } : null;
+    if (!next || JSON.stringify(next) === JSON.stringify(match.reader)) return;
+    if (next.slot && match.state.phase === "setup") return;
+    match.reader = next;
+    const box = root.querySelector(".tg-reader");
+    if (box) box.innerHTML = readerHtml();
+  }
+
   function tableHtml() {
     const state = S();
     const real = match.state;
@@ -1269,6 +1357,8 @@ export function initTcg(deps) {
         ${match.online && real.phase !== "over" ? clockHtml() : ""}
         <span class="tg-count tg-foe-hand" title="Cards in their hand"><i class="tg-ic hand"></i>${foe.hand.length}</span>
       </div>
+      ${ledgerHtml(state)}
+      <aside class="tg-reader" aria-label="Card reader">${readerHtml()}</aside>
       <div class="tg-field tg-arena">
         <div class="tg-half tg-half-foe">
           <div class="tg-row">
@@ -2367,6 +2457,7 @@ export function initTcg(deps) {
     const say = (event) => {
       const text = tell(event);
       if (text) match.line = text;
+      if (text) logLine(text, event.t === "turn" ? "turn" : event.p === ME ? "me" : event.p === BOT ? "foe" : "");
     };
 
     if (before) {
@@ -3368,6 +3459,7 @@ export function initTcg(deps) {
   }
 
   root.addEventListener("pointerdown", dragStart);
+  root.addEventListener("pointerover", (e) => readerPoint(e.target));
   // A long press would otherwise bring up the browser's own menu over the card.
   root.addEventListener("contextmenu", (e) => {
     if (e.target.closest?.(".tg-hand [data-hand]")) e.preventDefault();
