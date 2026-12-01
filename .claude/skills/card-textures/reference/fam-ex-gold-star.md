@@ -142,6 +142,34 @@ old cut where the photo's segments merged sky and Pokémon (Flareon's flames, Tr
 generator's own --debug-dir output for EVERY card, not the tracer's preview (a stale cut file once lost Rayquaza's head between the
 two). Shine gate 0 of 22 lost.
 
+## 2026-12-01 retouch: photo art, a dodged mirror, measured tone classes (maps v9)
+
+Noah rejected v8 ("Rayquaza still doesn't look good"). Diagnosis (bare scan vs each layer hidden, 7 cards, beside the slab photos;
+sheet `holo-retouch-1201/ex-gold-star/diagnosis-before-layers.jpg`): the cut was not the main fault.
+1. The scan. Every flat scan of these cards (scrydex = pokemontcg.io hires, byte-identical; TCGplayer = pkmncards; PriceCharting)
+   records the foil lit head-on by the scanner's lamp: a teal / green haze over the whole window, pale cyan and gold blobs where the
+   stars flared, lifted blacks (foil-ground 10th-percentile L* 16-32; Rayquaza's black body olive grey). A slab photo shows the card in
+   room light: dark ground (p10 4-29 L*), white-silver pixel stars, the Pokémon's ink at full contrast, rim lines printed (halftone).
+2. The lit recipe screened a pale pool and band over that window (fog), and `.cure` flashed the scan's flare colours (cyan, green,
+   gold confetti) because the dots file took 60% of each dot's scanned tint.
+Fix, all generated:
+- `make_star_art.py`: the art window of each card image is the registered slab photo (make_figure_cuts.py's crops), low-passed
+  (1.1 px at x3, against halftone moire), gain-only white balance fitted on the frame round the window (an offset fitted there put
+  the scan's haze back: gains 0.75 + offsets +40), feathered inside the era window. New `<n>-star-v1(-sm).webp`; data points at them.
+  Options compared on 7 cards (`art-options-7-cards.jpg`): a better flat scan (TCGplayer: sharper, same flare, Pikachu blown out),
+  the scan tone-mapped to the photo per region (blacks back, flare blobs and softness stay), the photo window (chosen).
+- maps v9: `make_ex_gold_star_maps.py` draws from the card's image when data points at a `-star-v` file: the dots are the print's
+  white stars (OWN_HUE_ART 0.8, PALETTE_ART 60% silver), and the ground's alpha falls to REGION_FLOOR (0.35) where the print smoothed
+  past its stars (15 px median) is light (REGION_L 0.28-0.62 of sRGB luma), so a dodge cannot clip Latias's sky, Pikachu's burst or Rayquaza's pale centre to a blob (0.4-0.8 left Rayquaza's centre at gain 0.8: a flat white disc at the lamp).
+- `make_tone_classes.py` writes js/fam/ex-gold-star-tone.js: median L* of each card's foil ground; dark < 27 (12 cards), pale > 44
+  (Suicune, Torchic, Flareon), mid between; the lines sit in the two widest gaps.
+- Sheet: `.foil` colour-dodges a grey pool at the lamp plus one silver gleam sliding against the tilt (a falloff keeps it local)
+  over black (the pitfall "a mirror under ink: dodge the light in"); grey per class (`--xg-pool` / `--xg-band`: dark 0.5 / 0.48,
+  mid 0.46 / 0.4, pale 0.5 / 0.44), gold tint on `xg-gold` (Suicune, Regice, Registeel, Vaporeon; saturation 22%, 38% dodged their red-brown skies neon orange). Rest: an even faint dodge
+  (`--xg-rest` 0.22 / 0.16 / 0.14). `.cure`: stars x (pale spectrum x gate x falloff) + the lamp's core, masked by the map's box only.
+- Where the art comes from changes every place the card is drawn (collection grids, binders, slabs, pack opening, search, tins):
+  the window is darker and crisper everywhere, which is the point; the frame and text are the scan's.
+
 ## Not done yet
 
 - The gold-foil star symbol after the name (needs a per-card mask; LegitApp shows it on Power Keepers).

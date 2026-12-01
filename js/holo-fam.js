@@ -31,7 +31,7 @@ export const FAMILIES = [
   ["wotc-aquapolis", 4],
   ["wotc-skyridge", 4],
   ["wotc-promos", 4],
-  ["ex-gold-star", 10],
+  ["ex-gold-star", 11],
   ["ex-delta-holon", 5],
   ["ex-pokemon-ex", 5],
   ["ex-cosmos-holo", 9],
