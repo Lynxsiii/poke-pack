@@ -1,4 +1,8 @@
 <!-- Family note for the holo family wotc-skyridge (older-era holo remaster, 2026-10-02). Research: /mnt/project-files/holo-remaster/wotc-skyridge/. -->
+> 2026-12-01 holo retouch round: the Rare Holo recipe below is SUPERSEDED by the generated e-Card holo shared by all three e-Card
+> sets (`scripts/fam/wotc-ecard-holo/make_ecard_holo.py`, notes in wotc-ecard-finish.md "Holo retouch round"). The research
+> (where the foil is, the pattern, the light) still holds.
+
 # wotc-skyridge working notes
 
 Family: Skyridge (ecard3, 2003) Rare Holo H1-H32 (32 faces, all `wotc-ecard`, all Pokémon, Basic/Stage 1/Stage 2 in the one

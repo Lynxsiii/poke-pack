@@ -1,0 +1,202 @@
+/* ==== e-Card holo (Expedition, Aquapolis, Skyridge): GENERATED, do not edit here ===========================================
+   Written into wotc-expedition.css, wotc-aquapolis.css and wotc-skyridge.css by
+   .claude/skills/card-textures/scripts/fam/wotc-ecard-holo/make_ecard_holo.py --css from recipe.css.tmpl beside it: edit the
+   template and re-run, so the three sets keep one recipe (they print on one foil, in one frame).
+
+   The real card (refs: /mnt/project-files/holo-retouch-1201/wotc-ecard/refs/SOURCES.txt): the foil shows where the print
+   drops its white underlay (the window's background, the ladder bars, the 13 slots, the e logo); the Pokemon, the frame,
+   the name bar and the text box are matte. Off the lamp the ground keeps the print's own colours and darks; the cosmos
+   elements (dots, plus and snowflake clusters, pixel discs) twinkle, each one colour, the colours running as a rainbow
+   down the window and sliding with the tilt. Under the lamp the flat foil mirrors it: the ground brightens in its own ink
+   colour toward silver, the elements flash.
+
+   Masks: every layer is cut to the scan (--art) and the card's foil area (--ec-area, alpha); the elements to light are
+   --ec-dots (alpha: the scan's own printed elements, plus a sparse seeded sprinkle where the scan shows none). Both are
+   per card, and so are the numbers (--ec-g, --ec-silver, --ec-spark, --ec-spark2, --ec-rest: js/fam/wotc-ecard-tune.js,
+   measured on the scan by the generator).
+     .foil          colour-dodge group over a BLACK ground: a grey lamp pool (core --ec-g, gone by about half a card)
+                    times a pale tint. Dodge divides the ink by (1 - grey): black stays black, the print brightens in its
+                    own colours, only near the lamp.
+     .foil::before  inside the group: the elements in a saturated rainbow ramp, in a wider pool (the scan's own dots
+                    flash in colour; nothing where the ink is black).
+     .foil::after   inside the group, screened: a soft band of the mirror sliding with the tilt, inside the pool.
+     .glare         screen: a small silver core at the lamp (a black sky answers the lamp too, as on the real card).
+     .glare::after  inside the glare: the elements in the ramp, screened, in the pool (coloured specks on a dark ground).
+     rest           .foil alone: a low dodge of the elements in a still ramp over a faint grey (the scan's dots a touch
+                    brighter, the ground a touch livelier); nothing else changes. */
+{{P}} {
+  --ec-lit: max(1, var(--foil-strength, 1));
+  --ec-g: 0.68;
+  --ec-silver: 0.3;
+  --ec-spark: 1;
+  --ec-spark2: 0.65;
+  --ec-rest: 0.45;
+  /* the elements' colours down the window (Cloyster / Gengar e-Card photos): violet-blue, cyan-green, yellow, orange,
+     pink; one cycle is 15% of a 300%-tall layer, about 0.45 card heights (one per art window) */
+  --ec-ramp: hsl(268, 92%, 70%) 0%, hsl(224, 92%, 66%) 2.1%, hsl(190, 95%, 58%) 4.3%, hsl(152, 88%, 54%) 6.4%,
+    hsl(60, 95%, 56%) 8.6%, hsl(30, 95%, 60%) 10.7%, hsl(336, 90%, 68%) 12.9%, hsl(268, 92%, 70%) 15%;
+  /* the mirror's own tint: near-neutral silver with a faint drift of hue */
+  --ec-tint: hsl(205, 30%, 90%) 0%, hsl(255, 26%, 91%) 22%, hsl(320, 24%, 91%) 40%, hsl(48, 30%, 89%) 60%,
+    hsl(160, 28%, 89%) 80%, hsl(205, 30%, 90%) 100%;
+  /* about 1.2 spectra slide past a point over a full tilt (rainbow_speed.py: a real holo shifts about one) */
+  --ec-ramp-pos: 50% clamp(0%, calc(((50% - var(--background-y)) * 0.8) + 50%), 100%);
+}
+
+/* ---- .foil: the mirror under the ink -------------------------------------------------------------------------------- */
+{{P}} .foil {
+  clip-path: none;
+  border-radius: 0;
+  -webkit-mask-image: var(--art), var(--ec-area);
+  mask-image: var(--art), var(--ec-area);
+  -webkit-mask-composite: source-in, source-over;
+  mask-composite: intersect, add;
+  mask-mode: alpha, alpha;
+  -webkit-mask-size: contain, 100% 100%;
+  mask-size: contain, 100% 100%;
+  -webkit-mask-position: center, center;
+  mask-position: center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  background-color: #000;
+  background-image:
+    radial-gradient(ellipse 60% 43% at var(--pointer-x) var(--pointer-y),
+      hsl(0, 0%, calc(var(--ec-g) * 100%)) 0%, hsl(0, 0%, calc(var(--ec-g) * 82%)) 18%, hsl(0, 0%, calc(var(--ec-g) * 52%)) 42%,
+      hsl(0, 0%, calc(var(--ec-g) * 20%)) 70%, hsl(0, 0%, 0%) 100%),
+    linear-gradient(118deg, var(--ec-tint));
+  background-size: 100% 100%, 240% 240%;
+  background-position:
+    center,
+    clamp(0%, calc(((50% - var(--background-x)) * 1.2) + 50%), 100%) clamp(0%, calc(((50% - var(--background-y)) * 1.2) + 50%), 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-blend-mode: multiply, normal;
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.92);
+  opacity: calc(var(--card-opacity) * var(--foil-strength, 1));
+  transform: none;
+  animation: none;
+}
+/* at rest: the printed elements a touch brighter in a still ramp, over a faint grey */
+{{P}}:not(.lit):not(.settling) .foil {
+  background-image:
+    repeating-linear-gradient(176deg, var(--ec-ramp)),
+    var(--ec-dots),
+    linear-gradient(hsl(0, 0%, 24%), hsl(0, 0%, 24%));
+  background-size: 100% 300%, 100% 100%, 100% 100%;
+  background-position: 50% 50%, center, center;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-blend-mode: multiply, normal, normal;
+  filter: brightness(0.92);
+  opacity: calc(var(--ec-rest) * var(--foil-strength, 1));
+}
+
+/* ---- .foil::before / ::after: inside the dodge group ---------------------------------------------------------------- */
+{{P}} .foil::before,
+{{P}} .foil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: none;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  mix-blend-mode: normal;
+  filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: none;
+  border-radius: 0;
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+/* the printed elements flash in the rainbow, in a pool wider than the mirror's */
+{{P}} .foil::before {
+  background-image: repeating-linear-gradient(176deg, var(--ec-ramp));
+  background-size: 100% 300%;
+  background-position: var(--ec-ramp-pos);
+  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 90% 64% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.85) 30%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0.5) 100%);
+  mask-image: var(--ec-dots), radial-gradient(ellipse 90% 64% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.85) 30%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0.5) 100%);
+  -webkit-mask-composite: source-in, source-over;
+  mask-composite: intersect, add;
+  mask-mode: alpha, alpha;
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  opacity: min(1, calc(var(--ec-spark) * var(--ec-lit)));
+}
+/* the flash: a soft band of the mirror that slides across the pool as the card tips (the window "flips" to silver) */
+{{P}} .foil::after {
+  background-image: linear-gradient(112deg, hsla(0, 0%, 0%, 0) 36%, hsl(0, 0%, calc(var(--ec-g) * 40%)) 46%,
+    hsl(0, 0%, calc(var(--ec-g) * 55%)) 50%, hsl(0, 0%, calc(var(--ec-g) * 40%)) 54%, hsla(0, 0%, 0%, 0) 64%);
+  background-size: 250% 250%;
+  background-position:
+    clamp(0%, calc(((50% - var(--background-x)) * 2.2) + 50%), 100%) clamp(0%, calc(((50% - var(--background-y)) * 2.2) + 50%), 100%);
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(ellipse 62% 44% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(ellipse 62% 44% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  opacity: min(1, calc((0.4 + var(--pointer-from-center) * 0.6) * var(--ec-lit)));
+}
+
+/* ---- .glare: the silver core and the screened elements -------------------------------------------------------------- */
+{{P}} .glare {
+  clip-path: none;
+  border-radius: 0;
+  -webkit-mask-image: var(--art), var(--ec-area);
+  mask-image: var(--art), var(--ec-area);
+  -webkit-mask-composite: source-in, source-over;
+  mask-composite: intersect, add;
+  mask-mode: alpha, alpha;
+  -webkit-mask-size: contain, 100% 100%;
+  mask-size: contain, 100% 100%;
+  -webkit-mask-position: center, center;
+  mask-position: center, center;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  background-image: radial-gradient(ellipse 42% 30% at var(--pointer-x) var(--pointer-y),
+    hsla(205, 45%, 93%, var(--ec-silver)) 0%, hsla(215, 40%, 86%, calc(var(--ec-silver) * 0.55)) 40%, hsla(220, 30%, 80%, 0) 100%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  background-color: transparent;
+  filter: none;
+  mix-blend-mode: screen;
+  opacity: min(1, calc(var(--card-opacity) * var(--ec-lit)));
+  transform: none;
+  animation: none;
+}
+{{P}} .glare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(176deg, var(--ec-ramp));
+  background-size: 100% 300%;
+  background-position: var(--ec-ramp-pos);
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  background-color: transparent;
+  mix-blend-mode: normal;
+  filter: none;
+  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 84% 60% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.8) 28%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.4) 100%);
+  mask-image: var(--ec-dots), radial-gradient(ellipse 84% 60% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.8) 28%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.4) 100%);
+  -webkit-mask-composite: source-in, source-over;
+  mask-composite: intersect, add;
+  mask-mode: alpha, alpha;
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  clip-path: none;
+  border-radius: 0;
+  opacity: var(--ec-spark2);
+  transform: none;
+  animation: none;
+}
+/* ==== end of the generated e-Card holo ================================================================================= */

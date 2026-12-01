@@ -68,3 +68,30 @@ Not done: the poke-holo.simey.me comparison (its host fails Chromium's certifica
 cards); the Crystal reverse prints (Skyridge Crystals as reverse) are not modelled; the reverse of an Expedition Rare Holo draws the
 holo scan, so its window keeps the printed cosmos (one scan per number). Classic mode paints the old engine's grey marble reverse over the
 text box of an e-Card reverse (css/app.css, outside this family).
+
+## Holo retouch round (2026-12-01): one generated e-Card holo for ecard1 / ecard2 / ecard3
+
+Why: Noah, on Skyridge Magneton H18: "doubled Pokemon and blotchy sparkle", never fixed. The cause was the whole look, not one card.
+The three sets ran three recipes on one foil: Expedition screened a spectrum and a silver floor over the whole window (a milky cyan
+wash, uniform white speckle); Aquapolis / Skyridge colour-dodged a flare that blew pale windows white (Magneton H16, Lanturn H15),
+did nothing on black ones (Alakazam H1, Zapdos H32) and made H18's PRINTED ghost Magnemites (the plain Magneton 19 print shows them;
+refs in /mnt/project-files/holo-retouch-1201/wotc-ecard/refs/) pop as a second Pokemon. The H18 scan is not a lit-foil photo:
+measured against its twin (dl 26, fine-detail ratio near the set median) its magenta / green is ink over foil.
+Now: `scripts/fam/wotc-ecard-holo/make_ecard_holo.py` draws per card `area` (foil, Pokemon out, falling off over pale ink) and
+`dots` (the scan's own elements + a seeded sprinkle where it shows none, faded out over black ink) as new -v1 files, measures each
+scan (ground lightness, white share, dl, baked) into `js/fam/wotc-ecard-tune.js`, and writes ONE recipe (`recipe.css.tmpl`) into
+the three family sheets between GENERATED markers. Recipe: a colour-dodge lamp pool (grey x pale tint) over a black group, the
+elements lit in a 7-hue ramp (about 1.2 spectra per full tilt) masked by `dots` and a wide pool, a screened band, a screened silver
+core and the screened elements on `.glare`; rest = the elements faintly over a 24% grey. The art keeps its colours, darks stay dark
+away from the lamp, the Pokemon stays matte. Re-run the script (not hand edits) to change any of it; bump ASSET suffix to -v2 if
+the maps change after they ship. Known weak cuts (Expedition): Golem 14 (the dark shell partly foil), Weezing 32 (part of the
+Koffing), Tyranitar 29 / Rapidash 26 edges. Aquapolis Magneton H16 gains little when lit (pale window, little foil: correct).
+No better scans exist (pokemontcg.io = scrydex = TCGplayer = pkmncards, one 600 x 825 scan per card).
+Shine gate (holo_check on origin/master vs this, 96 cards): 47 flagged, every one on the sheet with its reason
+(/mnt/project-files/holo-retouch-1201/wotc-ecard/shine-gate-*.jpg): all 32 Expedition (the wash; median darks lifted 24 -> 9 L*),
+10 Aquapolis and 5 Skyridge (mostly lit texture -15..-30%: the old flare blew the scan's grain white, "glitter over the art"
+0.33 -> 0.19). The lamp pool size is the knob: a 70% x 50% pool passed texture but lifted dark skies 3-7 L* over the old
+flare; 52% x 37% kept darks but read flat when lit; 60% x 43% with the elements twinkling at 40-50% outside the pool is
+the balance shipped. Still lifted more than before when lit: Aquapolis Vileplume H31 (18 -> 23 L*), Togetic H27, Skyridge
+Gengar H9 (+2-5). Crystals (wotc-crystal) still run the old full-window dodge (Crobat 147 blows white when lit, Celebi 145
+saturates): same cause, not rebuilt this round.
