@@ -3503,8 +3503,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex12/90.webp",
-    "imageSmall": "assets/cards/ex12/90-sm.webp",
+    "image": "assets/cards/ex12/90-star-v1.webp",
+    "imageSmall": "assets/cards/ex12/90-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Ice Barrier",
@@ -3544,8 +3544,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex12/91.webp",
-    "imageSmall": "assets/cards/ex12/91-sm.webp",
+    "image": "assets/cards/ex12/91-star-v1.webp",
+    "imageSmall": "assets/cards/ex12/91-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Dig Drain",
@@ -3585,8 +3585,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex12/92.webp",
-    "imageSmall": "assets/cards/ex12/92-sm.webp",
+    "image": "assets/cards/ex12/92-star-v1.webp",
+    "imageSmall": "assets/cards/ex12/92-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Barrier Attack",

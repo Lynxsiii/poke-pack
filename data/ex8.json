@@ -3911,8 +3911,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex8/105.webp",
-    "imageSmall": "assets/cards/ex8/105-sm.webp",
+    "image": "assets/cards/ex8/105-star-v1.webp",
+    "imageSmall": "assets/cards/ex8/105-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Healing Light",
@@ -3952,8 +3952,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex8/106.webp",
-    "imageSmall": "assets/cards/ex8/106-sm.webp",
+    "image": "assets/cards/ex8/106-star-v1.webp",
+    "imageSmall": "assets/cards/ex8/106-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Miraculous Light",
@@ -3993,8 +3993,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex8/107.webp",
-    "imageSmall": "assets/cards/ex8/107-sm.webp",
+    "image": "assets/cards/ex8/107-star-v1.webp",
+    "imageSmall": "assets/cards/ex8/107-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Spiral Rush",

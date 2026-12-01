@@ -3929,8 +3929,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex11/111.webp",
-    "imageSmall": "assets/cards/ex11/111-sm.webp",
+    "image": "assets/cards/ex11/111-star-v1.webp",
+    "imageSmall": "assets/cards/ex11/111-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Critical Collection",
@@ -3972,8 +3972,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex11/112.webp",
-    "imageSmall": "assets/cards/ex11/112-sm.webp",
+    "image": "assets/cards/ex11/112-star-v1.webp",
+    "imageSmall": "assets/cards/ex11/112-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Critical Collection",
@@ -4015,8 +4015,8 @@
     ],
     "hp": "90",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex11/113.webp",
-    "imageSmall": "assets/cards/ex11/113-sm.webp",
+    "image": "assets/cards/ex11/113-star-v1.webp",
+    "imageSmall": "assets/cards/ex11/113-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Critical Collection",

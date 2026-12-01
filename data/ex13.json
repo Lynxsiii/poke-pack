@@ -3796,8 +3796,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex13/103.webp",
-    "imageSmall": "assets/cards/ex13/103-sm.webp",
+    "image": "assets/cards/ex13/103-star-v1.webp",
+    "imageSmall": "assets/cards/ex13/103-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Energy Absorption",
@@ -3836,8 +3836,8 @@
     ],
     "hp": "60",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex13/104.webp",
-    "imageSmall": "assets/cards/ex13/104-sm.webp",
+    "image": "assets/cards/ex13/104-star-v1.webp",
+    "imageSmall": "assets/cards/ex13/104-star-v1-sm.webp",
     "attacks": [
       {
         "name": "Thundershock",
