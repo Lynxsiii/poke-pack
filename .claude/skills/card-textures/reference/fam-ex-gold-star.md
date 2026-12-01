@@ -165,10 +165,28 @@ Fix, all generated:
   (Suicune, Torchic, Flareon), mid between; the lines sit in the two widest gaps.
 - Sheet: `.foil` colour-dodges a grey pool at the lamp plus one silver gleam sliding against the tilt (a falloff keeps it local)
   over black (the pitfall "a mirror under ink: dodge the light in"); grey per class (`--xg-pool` / `--xg-band`: dark 0.5 / 0.48,
-  mid 0.46 / 0.4, pale 0.5 / 0.44), gold tint on `xg-gold` (Suicune, Regice, Registeel, Vaporeon; saturation 22%, 38% dodged their red-brown skies neon orange). Rest: an even faint dodge
+  mid 0.46 / 0.4, pale 0.5 / 0.44), gold tint on `xg-gold` (round 1 only; replaced in round 2, below). Rest: an even faint dodge
   (`--xg-rest` 0.22 / 0.16 / 0.14). `.cure`: stars x (pale spectrum x gate x falloff) + the lamp's core, masked by the map's box only.
 - Where the art comes from changes every place the card is drawn (collection grids, binders, slabs, pack opening, search, tins):
   the window is darker and crisper everywhere, which is the point; the frame and text are the scan's.
+
+### Round 2 (conductor's review of the round-1 sheets, maps v10)
+
+- Colour floods: a colour-dodge divides every channel by the same (1 - grey), so lit coloured ground got MORE saturated (Latias's
+  teal sky cyan blotches, Regice's and Registeel's red-brown skies neon orange). Real foil facing a lamp goes towards white-silver.
+  `.glare` (unused till now, lit / settling only, above .foil and .cure) blends a grey in `saturation` mode over the foil ground
+  (masked by the map) in an ellipse round the lamp, at `--xg-desat` = 0.5 + 0.02 x (median C* of the ground - 5), clipped
+  0.5-0.75 (make_tone_classes.py writes DESAT beside TONE). The cap keeps the print's hue faintly, so warm grounds (Regice,
+  Registeel, Suicune) read pale gold: the `xg-gold` hand list and the dodge's gold tint are gone (the hue is the print's own).
+- Low thumb: the pool, gleam falloff and the stars' core and falloff were `farthest-corner` circles at the raw pointer, so a pointer
+  on the text box (50:78) left the window at the pool's tail. All are now fixed-size ellipses centred on the pointer clamped into
+  the window (x 6-94%, y 14-42%); 50:78 reads like 30:25.
+- Torchic's disc: the ring was the dodged teal sky round its lighter mist going cyan; desaturated and with the pool's stops
+  feathered (seven stops to 100% of an 80% x 52% ellipse) it reads as a silver mist.
+- Weak cards: mid class now dodges as hard as dark (pool 0.5, gleam 0.48; the regional gain already protects light regions), pale
+  0.52 / 0.48. Maps v10: on a pale ground (median L* > 44: Suicune, Torchic, Flareon) the light regions ARE the foil, so their
+  floor is 0.55 instead of 0.35 (at 0.35 Flareon's streaks could lift ~0.1 at most). `--xg-dots` above 1 does nothing (opacity
+  clamps); left as is.
 
 ## Not done yet
 

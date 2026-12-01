@@ -62,9 +62,14 @@ CUT_VERSION = 8
 # v9 (2026-12-01 retouch): drawn from the card's new image (make_star_art.py: the art window is a sharp photo of the real card, so
 # the dots are the print's own white-silver stars instead of the scanner's cyan and gold flare blobs). A card whose data image is
 # a "-star-v" file takes v9; the Pokémon's cut is still cuts/<id>.png.
-ART_VERSION = 9
-REGION_L = (0.28, 0.62)  # v9: smoothed print lightness over which the ground's alpha falls ...
+# v10 (retouch round 2): on a PALE ground (median L* of the ground over PALE_L, make_tone_classes.py's line) the light regions
+# are the foil itself, so they keep more of the lamp (REGION_FLOOR_PALE): at 0.35 Flareon's light streaks could lift at most
+# about 0.1 and the card barely read as holo. v9 files stay on disk (never shipped).
+ART_VERSION = 10
+REGION_L = (0.28, 0.62)  # smoothed print lightness over which the ground's alpha falls ...
 REGION_FLOOR = 0.35  # ... to this share (see draw())
+REGION_FLOOR_PALE = 0.55
+PALE_L = 44.0  # = make_tone_classes.PALE_L
 PHOTO_ART = set()
 W, H = 600, 838
 # The map is drawn in scan space, then cropped to the art window's box and scaled to OUT_SIZE: WebKit decodes an image of
@@ -519,7 +524,10 @@ def draw(card, win, debug_dir, sam=None, out_dir=OUT_DIR):
         lum = rgb[y0:y1, x0:x1] @ np.array([0.2126, 0.7152, 0.0722], np.float32) / 255.0
         reg = ndi.median_filter(lum, size=15)
         t = np.clip((reg - REGION_L[0]) / (REGION_L[1] - REGION_L[0]), 0, 1)
-        gain = 1.0 - (1.0 - REGION_FLOOR) * t * t * (3 - 2 * t)
+        g_px = ground[y0:y1, x0:x1] > 0.3
+        L_ground = float(np.median(cv2.cvtColor(np.ascontiguousarray(rgb[y0:y1, x0:x1]).astype(np.uint8), cv2.COLOR_RGB2LAB)[..., 0][g_px])) * 100 / 255
+        floor = REGION_FLOOR_PALE if L_ground > PALE_L else REGION_FLOOR
+        gain = 1.0 - (1.0 - floor) * t * t * (3 - 2 * t)
         small_g = cv2.resize(np.ascontiguousarray(gain.astype(np.float32)), OUT_SIZE, interpolation=cv2.INTER_AREA)
         rgba[..., 3] = np.round(rgba[..., 3] * small_g).clip(0, 255).astype(np.uint8)
     # exact: keep RGB under alpha 0 as written (the encoder otherwise fills it with whatever compresses best: stray lines)
