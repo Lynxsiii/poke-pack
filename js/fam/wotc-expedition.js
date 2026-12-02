@@ -14,10 +14,12 @@
  *
  * What the faces get (research, photos and sheets: /mnt/project-files/holo-remaster/wotc-expedition/; the family note:
  * .claude/skills/card-textures/reference/fam-wotc-expedition.md):
- * - Expedition Rare Holo (ecard1 1-32), class `exp-holo`: its own foil map as `--foil-map`
- *   (assets/foil/fam/wotc-expedition/holo-ecard1-<n>-v1.webp, scripts/fam/wotc-expedition/make_holo_maps.py): alpha = where the
- *   print is foil (the window background the holo print drops or thins to bare foil, plus the ladder marks, the 13 strip
- *   slots and the gold e logo; the Pokemon cut out), RGB = the scan's own cosmos dots and clusters, lit by the CSS.
+ * - Expedition Rare Holo (ecard1 1-32), classes `exp-holo ec-holo`: the e-Card holo shared with Aquapolis and Skyridge
+ *   (holo retouch round, 2026-12-01): assets/foil/fam/wotc-expedition/holo-ecard1-<n>-area-v1.webp (alpha: where the print
+ *   is foil, the window's whole background (bare foil, or ink kept over the foil) plus the ladder marks, the 13 strip slots
+ *   and the e logo, the Pokemon cut out) as `--ec-area` and `--foil-map`, holo-ecard1-<n>-dots-v1.webp (the cosmos elements
+ *   to light) as `--ec-dots`, and the per-card numbers of js/fam/wotc-ecard-tune.js, all drawn by
+ *   .claude/skills/card-textures/scripts/fam/wotc-ecard-holo/make_ecard_holo.py from the scan.
  * - e-Card reverse (ecard1-ecard3), class `exp-rev`: the whole face but the art window, bottom strip included (the layout
  *   masks are picked in the CSS from foil-trainer / foil-energy; Basic Energy adds `exp-basic`, whose art runs down to the
  *   strip).
@@ -26,6 +28,7 @@
  *   face's picture for the holo frame with the twin's window (make_rev_scans.py).
  */
 import { isWotc, wotcPattern } from "../wotc-foil.js?v=6";
+import { ECARD_TUNE } from "./wotc-ecard-tune.js?v=1";
 
 const set = (card) => String(card?.id || "").split("-")[0];
 const has = (pattern, cls) => ` ${pattern || ""} `.includes(` ${cls} `);
@@ -56,5 +59,12 @@ export function famExtras(card, url, base) {
     };
   }
   if (!n) return { classes: "fam-wotc-expedition", style: "", cure: false };
-  return { classes: "fam-wotc-expedition exp-holo", style: `--foil-map:url('${url(`${DIR}holo-ecard1-${n}-v2.webp`)}')`, cure: false };
+  const area = url(`${DIR}holo-ecard1-${n}-area-v1.webp`);
+  const t = ECARD_TUNE[`ecard1-${n}`] || {};
+  const num = ["g", "silver", "spark", "spark2", "rest", "pop", "flash", "far"].map((k) => (typeof t[k] === "number" ? `;--ec-${k}:${t[k]}` : "")).join("");
+  return {
+    classes: "fam-wotc-expedition exp-holo ec-holo",
+    style: `--foil-map:url('${area}');--ec-area:url('${area}');--ec-dots:url('${url(`${DIR}holo-ecard1-${n}-dots-v1.webp`)}')${num}`,
+    cure: false,
+  };
 }
