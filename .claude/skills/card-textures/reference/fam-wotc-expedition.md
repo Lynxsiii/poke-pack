@@ -1,4 +1,8 @@
 <!-- Family note for the holo family wotc-expedition (older-era holo remaster, 2026-10-02). Research: /mnt/project-files/holo-remaster/wotc-expedition/. -->
+> 2026-12-01 holo retouch round: the Rare Holo recipe below is SUPERSEDED by the generated e-Card holo shared by all three e-Card
+> sets (`scripts/fam/wotc-ecard-holo/make_ecard_holo.py`, notes in wotc-ecard-finish.md "Holo retouch round"). The research
+> (where the foil is, the pattern, the light) still holds.
+
 # wotc-expedition: working notes
 
 Family scope: Expedition (ecard1) Rare Holo 1-32 and the reverse holo of every e-Card print (ecard1, ecard2, ecard3).

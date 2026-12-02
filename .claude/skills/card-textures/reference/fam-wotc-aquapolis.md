@@ -1,4 +1,8 @@
 <!-- Family note for the holo family wotc-aquapolis (older-era holo remaster, 2026-10-02). Research: /mnt/project-files/holo-remaster/wotc-aquapolis/. -->
+> 2026-12-01 holo retouch round: the Rare Holo recipe below is SUPERSEDED by the generated e-Card holo shared by all three e-Card
+> sets (`scripts/fam/wotc-ecard-holo/make_ecard_holo.py`, notes in wotc-ecard-finish.md "Holo retouch round"). The research
+> (where the foil is, the pattern, the light) still holds.
+
 # wotc-aquapolis: working notes
 
 Family agent, 2026-10-01. Scope: Aquapolis (ecard2) Rare Holo H1-H32, 32 faces (`claims()` = ecard2, `wotc-ecard`
