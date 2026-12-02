@@ -75,13 +75,7 @@ original work and not derived from pokemon-cards-css.
 ## Not third-party, but not ours either
 
 Card names, numbers, artists and scans match the public Pokémon TCG card
-database. The 22 cosmos Gold Star images (`assets/cards/<set>/<n>-star-v1.webp`)
-are those scans with the art window taken from a photo of a graded copy of the
-real card in a [Fanatics Collect](https://www.fanaticscollect.com) auction
-listing, lined up and colour-matched to the scan by
-`.claude/skills/card-textures/scripts/fam/ex-gold-star/make_star_art.py`
-(a flat scan records the mirror foil lit by the scanner's lamp; the photo shows
-it as a person sees it). The per-card foil and etch maps in `assets/foil/maps/` are
+database. The per-card foil and etch maps in `assets/foil/maps/` are
 Pokémon TCG Live's own, as published through [malie.io](https://malie.io)'s
 TCG Live exports; they say where each printed card is foil, which is what
 lets the shine stop at the Pokémon and the 30th Celebration stamp. The Prismatic Evolutions pattern textures in `assets/foil/prismatic/` are

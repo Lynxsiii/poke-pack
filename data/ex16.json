@@ -3482,8 +3482,8 @@
     ],
     "hp": "70",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex16/100-star-v1.webp",
-    "imageSmall": "assets/cards/ex16/100-star-v1-sm.webp",
+    "image": "assets/cards/ex16/100.webp",
+    "imageSmall": "assets/cards/ex16/100-sm.webp",
     "attacks": [
       {
         "name": "Flamethrower",
@@ -3522,8 +3522,8 @@
     ],
     "hp": "70",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex16/101-star-v1.webp",
-    "imageSmall": "assets/cards/ex16/101-star-v1-sm.webp",
+    "image": "assets/cards/ex16/101.webp",
+    "imageSmall": "assets/cards/ex16/101-sm.webp",
     "attacks": [
       {
         "name": "Agility",
@@ -3562,8 +3562,8 @@
     ],
     "hp": "70",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex16/102-star-v1.webp",
-    "imageSmall": "assets/cards/ex16/102-star-v1-sm.webp",
+    "image": "assets/cards/ex16/102.webp",
+    "imageSmall": "assets/cards/ex16/102-sm.webp",
     "attacks": [
       {
         "name": "Whirlpool",

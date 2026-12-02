@@ -4110,8 +4110,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex10/113-star-v1.webp",
-    "imageSmall": "assets/cards/ex10/113-star-v1-sm.webp",
+    "image": "assets/cards/ex10/113.webp",
+    "imageSmall": "assets/cards/ex10/113-sm.webp",
     "attacks": [
       {
         "name": "Burning Turn",
@@ -4152,8 +4152,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex10/114-star-v1.webp",
-    "imageSmall": "assets/cards/ex10/114-star-v1-sm.webp",
+    "image": "assets/cards/ex10/114.webp",
+    "imageSmall": "assets/cards/ex10/114-sm.webp",
     "attacks": [
       {
         "name": "Lightning Turn",
@@ -4194,8 +4194,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex10/115-star-v1.webp",
-    "imageSmall": "assets/cards/ex10/115-star-v1-sm.webp",
+    "image": "assets/cards/ex10/115.webp",
+    "imageSmall": "assets/cards/ex10/115-sm.webp",
     "attacks": [
       {
         "name": "Splashing Turn",

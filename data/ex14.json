@@ -3580,8 +3580,8 @@
     ],
     "hp": "80",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex14/99-star-v1.webp",
-    "imageSmall": "assets/cards/ex14/99-star-v1-sm.webp",
+    "image": "assets/cards/ex14/99.webp",
+    "imageSmall": "assets/cards/ex14/99-sm.webp",
     "attacks": [
       {
         "name": "Psychic Select",
@@ -3622,8 +3622,8 @@
     ],
     "hp": "60",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex14/100-star-v1.webp",
-    "imageSmall": "assets/cards/ex14/100-star-v1-sm.webp",
+    "image": "assets/cards/ex14/100.webp",
+    "imageSmall": "assets/cards/ex14/100-sm.webp",
     "attacks": [
       {
         "name": "Leaf Shade",

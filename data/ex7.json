@@ -4026,8 +4026,8 @@
     ],
     "hp": "70",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex7/107-star-v1.webp",
-    "imageSmall": "assets/cards/ex7/107-star-v1-sm.webp",
+    "image": "assets/cards/ex7/107.webp",
+    "imageSmall": "assets/cards/ex7/107-sm.webp",
     "attacks": [
       {
         "name": "Whirlpool",
@@ -4065,8 +4065,8 @@
     ],
     "hp": "70",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex7/108-star-v1.webp",
-    "imageSmall": "assets/cards/ex7/108-star-v1-sm.webp",
+    "image": "assets/cards/ex7/108.webp",
+    "imageSmall": "assets/cards/ex7/108-sm.webp",
     "attacks": [
       {
         "name": "Fireworks",
@@ -4105,8 +4105,8 @@
     ],
     "hp": "70",
     "artist": "Masakazu Fukuda",
-    "image": "assets/cards/ex7/109-star-v1.webp",
-    "imageSmall": "assets/cards/ex7/109-star-v1-sm.webp",
+    "image": "assets/cards/ex7/109.webp",
+    "imageSmall": "assets/cards/ex7/109-sm.webp",
     "attacks": [
       {
         "name": "Tackle",

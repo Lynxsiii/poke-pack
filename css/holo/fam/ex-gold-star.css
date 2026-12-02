@@ -6,57 +6,38 @@
  * Cards: the faces js/fam/ex-gold-star.js claims; every rule below is scoped to one of its two classes.
  * Specificity: body.fx-holo.fx-holo.fx-holo .tcg.era-ex.(x5).fam-ex-gold-star.(x4) beats the era sheets
  * (this sheet loads after them); keep the era's :not(.lit):not(.settling) when overriding a rest-state rule.
- * Research and photos: reference/fam-ex-gold-star.md (2026-12-01 retouch: /mnt/project-files/holo-retouch-1201/ex-gold-star/refs/).
+ * Research and photos: reference/fam-ex-gold-star.md; the 2026-10-22 audit photos in /home/user/holo-refs/gs-*.
  *
- * The real cosmos Gold Star: a plain yellow border and frame, an art window whose BACKGROUND is a mirror foil under thin ink
- * carrying the EX cosmos (sparse white-silver pixel stars, dots and clover clusters, a few tinted ones), and a Pokémon that stays
- * matte ink (its pale rim lines are printed: halftone under a loupe). In room light the window is dark (a mirror shows the dark
- * room through the ink); facing the lamp the ground lights up as one broad silver sheet and the printed stars blow out to white
- * first, while black ink stays black (holobleeds' tilted Rayquaza and Regice, LegitApp's authentic Rayquaza). The card image is
- * the room-light look (make_star_art.py: the art window is a photo of the real card), so every layer only adds the lamp.
- * Every layer is masked by the card's own map (`--foil-map-xg`, v10: the art window's box; alpha = the window's background,
- * ending on the Pokémon's outline). Three layers per face, no pseudo layers (WebKit drops whole masked, blended layers when a page
- * holds too many of them):
- *   .foil    the mirror: colour-dodged (a mirror under ink; screened grey light would lift every black to fog), its source a grey
- *            pool at the lamp plus one soft silver gleam sliding against the tilt, both ending in black, so the far side of the
- *            window is the plain print. The grey's strength is the card's measured tone class (xg-dark / xg-mid / xg-pale from
- *            ex-gold-star-tone.js): a dark ground needs a strong grey to light, a pale one clips to white under it. At rest a
- *            faint even dodge: the dark holo with a faint silver ground;
- *   .cure    the dots (`--foil-map-xg-dots`: the print's own stars, mostly white, OPAQUE, black between them) x (a pale spectrum
- *            x a soft gate x a falloff from the lamp, + the lamp's core): stars near the lamp flash, a few take a hint of colour;
- *   .glare   the lit sheet goes silver: a grey in saturation mode over the foil ground near the lamp takes out --xg-desat of the
- *            colour (measured per card), so a dodge of coloured ink reads white-silver, or pale gold under warm ink.
- * The lamp's centre is the pointer clamped into the art window (x 6-94%, y 14-42% of the card), with fixed-size ellipses: a thumb
- * low on the text box (Noah holds his phone so) lights the window as fully as a lamp at the top left.
+ * The real cosmos Gold Star: a plain yellow border and frame, an art window whose BACKGROUND is a mirror foil carrying the EX
+ * cosmos (sparse dots of mixed size and shape: pinpoints, round dots, clover clusters, a few big soft discs; white, gold,
+ * green, cyan, pink, each taking the ink's tint), and a Pokémon that stays plain matte ink. Lit, the ground lights up as one
+ * broad soft silver sheet (pastel at its edges) where it faces the lamp, and a scatter of the dots flashes, each in its own
+ * colour at its own angle. At rest the card is the scan (the scan carries the printed dots).
+ * Every layer is masked by the card's own map (`--foil-map-xg`, v4: the art window's box only; alpha = the window's background,
+ * ending on the Pokémon's outline) and only ever adds light, by screen. Two layers per face, no pseudo layers (WebKit drops
+ * whole masked, blended layers when a page holds too many of them: review r1's "darkening" on the last rows of a probe):
+ *   .foil    the mirror ground: a soft band about half the window wide (silver-white core --xg-core, pastel violet, blue,
+ *            cyan / green, lime, gold edges at --xg-pastel) sliding against the tilt, a pool at the pointer, the lamp's white
+ *            core, and a card's own wash (--xg-wash, Regice and Registeel gold); scaled per card by --xg-sheen (dark windows
+ *            stay dark);
+ *   .cure    the dots (`--foil-map-xg-dots`: the scan's own printed dots, one hue each, OPAQUE, black between them) x
+ *            (a broad soft gate with a floor x a spectrum at about one cycle per sweep, + the lamp's pool): each dot flashes
+ *            when the spectrum meets its own hue and near the lamp; scaled per card by --xg-dots;
+ *   .glare   nothing (folded into .foil).
+ * The light is multiplied onto the opaque dots file, so no transparent or half-transparent pixel can let it through: no
+ * contour line round the Pokémon and no flat sheet (v2 put the map on top of white gates: the audit's white contours).
+ * The foil's and the glare's own pseudo layers draw nothing here.
  */
 
-/* The maps cover only the art window's box (scan pixels 36-563 x 70-393 of 600 x 838), at 456 x 279 px: an image of 128,000 px
-   or more is decoded asynchronously by WebKit on a tile's first paint, which left masked layers blank on first lit frames. */
+/* The v4 maps cover only the art window's box (scan pixels 36-563 x 70-393 of 600 x 838), at 456 x 279 px: an image of
+   128,000 px or more is decoded asynchronously by WebKit on a tile's first paint, which left every layer masked by a full-card
+   map blank on the first lit frames (iPhone) and in WebKit screenshots (review r1's "darkening": the ground sheet missing). */
 body.fx-holo.fx-holo.fx-holo .tcg.era-ex.fam-ex-gold-star {
   --xg-map-size: 87.8333% 38.5442%;
   --xg-map-pos: 49.3151% 13.5922%;
-  /* the dodge grey (0-1) of the lamp's pool, of the gleam, and at rest; the mirror's tint (a faint cool silver) */
-  --xg-pool: 0.5;
-  --xg-band: 0.48;
-  --xg-rest: 0.16;
-  --xg-dots: 1.15;
-  --xg-h: 210;
-  --xg-s: 6%;
-}
-body.fx-holo.fx-holo.fx-holo .tcg.era-ex.fam-ex-gold-star.xg-dark {
-  --xg-pool: 0.5;
-  --xg-band: 0.48;
-  --xg-rest: 0.22;
-  --xg-dots: 1;
-}
-body.fx-holo.fx-holo.fx-holo .tcg.era-ex.fam-ex-gold-star.xg-pale {
-  --xg-pool: 0.52;
-  --xg-band: 0.48;
-  --xg-rest: 0.14;
-  --xg-dots: 1.3;
 }
 
-/* ---- .foil: the mirror ------------------------------------------------------------------------------------------- */
+/* ---- .foil: the mirror ground ------------------------------------------------------------------------------- */
 body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .foil {
   clip-path: none;
   border-radius: 0;
@@ -71,49 +52,40 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold
   -webkit-mask-composite: source-over;
   mask-composite: add;
   mask-mode: alpha;
-  background-color: hsl(0, 0%, 0%);
-  /* top to bottom: the pool at the lamp (screen); the gleam, a soft silver band about a third of the card wide sliding against
-     the tilt (multiply); the falloff that fades the gleam away from the lamp (normal); all over black, the dodge's identity */
+  background-color: transparent;
+  /* the pool at the lamp; one soft band about half the window wide, a pastel violet - blue - cyan | silver-white core | green -
+     lime - gold (JP Latias; the silver core alone on EN Rayquaza), sliding against the tilt; and the card's own wash
+     (--xg-wash: Regice's and Registeel's whole sky goes warm gold under a lamp), broad round the pointer */
   background-image:
-    radial-gradient(ellipse 80% 52% at clamp(6%, var(--pointer-x), 94%) clamp(14%, var(--pointer-y), 42%),
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-pool) * 100%)) 0%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-pool) * 92%)) 14%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-pool) * 74%)) 32%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-pool) * 48%)) 54%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-pool) * 22%)) 76%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-pool) * 6%)) 92%,
-      hsl(0, 0%, 0%) 100%),
-    linear-gradient(115deg, hsl(0, 0%, 0%) 0%, hsl(0, 0%, 0%) 36%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-band) * 55%)) 44%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-band) * 100%)) 50%,
-      hsl(var(--xg-h), var(--xg-s), calc(var(--xg-band) * 55%)) 56%,
-      hsl(0, 0%, 0%) 64%, hsl(0, 0%, 0%) 100%),
-    radial-gradient(ellipse 110% 80% at clamp(6%, var(--pointer-x), 94%) clamp(14%, var(--pointer-y), 42%),
-      hsl(0, 0%, 100%) 0%, hsl(0, 0%, 90%) 40%, hsl(0, 0%, 66%) 75%, hsl(0, 0%, 46%) 100%);
-  background-size: 100% 100%, 250% 100%, 100% 100%;
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      hsla(0, 0%, 100%, 0.3) 0%, hsla(0, 0%, 100%, 0.15) 9%, hsla(0, 0%, 100%, 0.04) 22%, hsla(0, 0%, 100%, 0) 34%),
+    radial-gradient(46% 30% at var(--pointer-x) var(--pointer-y),
+      var(--xg-core, hsla(45, 18%, 92%, 0.85)) 0%, hsla(40, 14%, 82%, 0.4) 40%, hsla(0, 0%, 60%, 0.1) 75%, hsla(0, 0%, 0%, 0) 100%),
+    linear-gradient(115deg, hsla(0, 0%, 0%, 0) 0%, hsla(0, 0%, 0%, 0) 37%, hsla(280, 85%, 70%, calc(0.75 * var(--xg-pastel, 0.4))) 41%,
+      hsla(228, 90%, 68%, calc(0.95 * var(--xg-pastel, 0.4))) 44.5%, hsla(192, 85%, 66%, var(--xg-pastel, 0.4)) 47.5%,
+      var(--xg-core, hsla(45, 18%, 92%, 0.85)) 50%, hsla(150, 80%, 62%, var(--xg-pastel, 0.4)) 52.5%,
+      hsla(100, 75%, 62%, calc(0.9 * var(--xg-pastel, 0.4))) 55.5%, hsla(52, 85%, 66%, calc(0.7 * var(--xg-pastel, 0.4))) 59%,
+      hsla(0, 0%, 0%, 0) 63%, hsla(0, 0%, 0%, 0) 100%),
+    radial-gradient(120% 110% at var(--pointer-x) var(--pointer-y), var(--xg-wash, hsla(0, 0%, 0%, 0)) 0%, hsla(0, 0%, 0%, 0) 100%);
+  background-size: 100% 100%, 100% 100%, 250% 100%, 100% 100%;
   background-position:
+    center,
     center,
     calc(100% - var(--pointer-from-left) * 100%) center,
     center;
   background-repeat: no-repeat;
-  background-blend-mode: screen, multiply, normal;
-  mix-blend-mode: color-dodge;
+  background-blend-mode: normal;
+  mix-blend-mode: screen;
   filter: none;
-  opacity: calc((0.2 + var(--card-opacity) * 0.8) * var(--foil-strength, 1));
+  opacity: calc((0.08 + var(--card-opacity) * 0.45) * var(--xg-sheen, 1) * var(--foil-strength, 1));
 }
-/* At rest: the dark holo with a faint silver ground (a soft diagonal sheet, strongest across the middle). */
+/* At rest: a faint even ground, the scan's own cosmos showing through (rest = the scan). */
 body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star:not(.lit):not(.settling) .foil {
-  background-color: hsl(0, 0%, 0%);
-  background-image: linear-gradient(118deg,
-    hsl(var(--xg-h), var(--xg-s), calc(var(--xg-rest) * 45%)) 0%,
-    hsl(var(--xg-h), var(--xg-s), calc(var(--xg-rest) * 100%)) 42%,
-    hsl(var(--xg-h), var(--xg-s), calc(var(--xg-rest) * 100%)) 58%,
-    hsl(var(--xg-h), var(--xg-s), calc(var(--xg-rest) * 45%)) 100%);
+  background-image: linear-gradient(118deg, hsla(0, 0%, 30%, 0.5) 0%, hsla(0, 0%, 50%, 0.8) 40%, hsla(0, 0%, 62%, 0.95) 50%,
+    hsla(0, 0%, 50%, 0.8) 60%, hsla(0, 0%, 30%, 0.5) 100%);
   background-size: 100% 100%;
   background-position: center;
-  background-blend-mode: normal;
-  mix-blend-mode: color-dodge;
-  opacity: var(--foil-strength, 1);
+  opacity: calc(0.05 * var(--xg-sheen, 1) * var(--foil-strength, 1));
 }
 /* The foil's and the glare's own pseudo layers draw nothing (the era and the shared sheets paint them). */
 body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .foil::before,
@@ -129,68 +101,14 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold
   opacity: 0;
 }
 
-/* ---- .cure: the stars catching the light (held or settling only; maps.css shows the layer then) ---------------------
-   One element, no pseudo layers. Its background, bottom to top: a falloff from the lamp (the stars far from it stay as printed);
-   x a soft gate in diagonal bands (a scatter of stars catches the light at each angle); x a pale spectrum at about one cycle per
-   sweep (a white star takes a hint of colour where the spectrum meets it: little rainbow); + the lamp's core (screen: the stars
-   right under the lamp flash white); all multiplied onto the dots file (opaque, black between the dots), so only the stars ever
-   light. Screened. */
+/* ---- .cure: the cosmos dots catching the light (held or settling only; maps.css shows the layer then) ------------
+   One element, no pseudo layers (WebKit ran out of room for the masked, blended buffers of three cards x four poses and
+   dropped whole layers on the last rows: review r1's "darkening"). Its background, bottom to top: a broad soft gate whose
+   floor keeps a few dots lit at every pose; x a spectrum at about one cycle per sweep (a dot flashes where the spectrum meets
+   its own hue, and white dots take the spectrum's colour); + the lamp's pool (screen: the dots near the lamp flash in their
+   own colour); all multiplied onto the dots file (opaque, black between the dots), so only the dots ever light. Masked by
+   the ground, screened. */
 body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .cure {
-  clip-path: none;
-  border-radius: 0;
-  /* masked by the map's BOX only: the dots file is already black off the ground, and the ground's alpha is lowered on light
-     regions (for the dodge), which would dim exactly the stars that show there */
-  -webkit-mask-image: linear-gradient(hsl(0, 0%, 0%), hsl(0, 0%, 0%));
-  mask-image: linear-gradient(hsl(0, 0%, 0%), hsl(0, 0%, 0%));
-  -webkit-mask-size: var(--xg-map-size);
-  mask-size: var(--xg-map-size);
-  -webkit-mask-position: var(--xg-map-pos);
-  mask-position: var(--xg-map-pos);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-composite: source-over;
-  mask-composite: add;
-  mask-mode: alpha;
-background-color: hsl(0, 0%, 0%);
-  background-image:
-    var(--foil-map-xg-dots),
-    radial-gradient(ellipse 34% 25% at clamp(6%, var(--pointer-x), 94%) clamp(14%, var(--pointer-y), 42%),
-      hsl(0, 0%, 100%) 0%, hsl(0, 0%, 78%) 38%, hsl(0, 0%, 0%) 100%),
-    linear-gradient(105deg, hsl(0, 70%, 90%), hsl(50, 75%, 88%) 9%, hsl(110, 65%, 88%) 18%, hsl(185, 75%, 88%) 27%,
-      hsl(230, 75%, 92%) 36%, hsl(300, 65%, 92%) 44%, hsl(360, 70%, 90%) 51%, hsl(50, 75%, 88%) 60%, hsl(110, 65%, 88%) 69%,
-      hsl(185, 75%, 88%) 78%, hsl(230, 75%, 92%) 87%, hsl(300, 65%, 92%) 95%, hsl(360, 70%, 90%) 100%),
-    linear-gradient(28deg, hsl(0, 0%, 30%) 0%, hsl(0, 0%, 100%) 13%, hsl(0, 0%, 42%) 27%, hsl(0, 0%, 30%) 38%, hsl(0, 0%, 100%) 52%,
-      hsl(0, 0%, 42%) 66%, hsl(0, 0%, 30%) 77%, hsl(0, 0%, 100%) 90%, hsl(0, 0%, 45%) 100%),
-    radial-gradient(ellipse 110% 80% at clamp(6%, var(--pointer-x), 94%) clamp(14%, var(--pointer-y), 42%),
-      hsl(0, 0%, 100%) 0%, hsl(0, 0%, 82%) 34%, hsl(0, 0%, 46%) 64%, hsl(0, 0%, 16%) 90%);
-  background-size: var(--xg-map-size), 100% 100%, 300% 300%, 200% 200%, 100% 100%;
-  background-position:
-    var(--xg-map-pos),
-    center,
-    calc(100% - var(--pointer-from-left) * 100%) calc(100% - var(--pointer-from-top) * 100%),
-    calc(var(--pointer-from-left) * 100%) calc(var(--pointer-from-top) * 100%),
-    center;
-  background-repeat: no-repeat;
-  background-blend-mode: multiply, screen, multiply, multiply, normal;
-  mix-blend-mode: screen;
-  filter: none;
-  transform: none;
-  opacity: calc(var(--card-opacity) * var(--xg-dots, 1) * var(--foil-strength, 1));
-}
-body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .cure::before,
-body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .cure::after {
-  content: none;
-  display: none;
-}
-
-/* ---- .glare: the lit sheet goes silver, not more coloured ----------------------------------------------------------
-   A colour-dodge divides every channel by the same (1 - grey), so the lamp made a coloured ground MORE saturated as it
-   brightened (Latias's teal sky went cyan, Regice's and Registeel's red-brown skies neon orange). A real mirror under ink facing
-   a lamp goes towards white-silver, the print's hue only faintly left (pale gold under warm ink). So over the foil ground, near
-   the lamp, a grey in `saturation` mode takes out --xg-desat of the colour (measured per card from the ground's chroma,
-   make_tone_classes.py), keeping the lightness the dodge gave. It sits above .foil and .cure (z-index 4) and, like every shine
-   layer, exists only while the card is held or settling (base.css). The Pokémon is outside the map: its ink keeps its colour. */
-body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .glare {
   clip-path: none;
   border-radius: 0;
   -webkit-mask-image: var(--foil-map-xg);
@@ -204,17 +122,38 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold
   -webkit-mask-composite: source-over;
   mask-composite: add;
   mask-mode: alpha;
-  background-color: transparent;
-  background-image: radial-gradient(ellipse 95% 66% at clamp(6%, var(--pointer-x), 94%) clamp(14%, var(--pointer-y), 42%),
-    hsla(0, 0%, 50%, 1) 0%, hsla(0, 0%, 50%, 0.92) 30%, hsla(0, 0%, 50%, 0.6) 58%, hsla(0, 0%, 50%, 0.25) 82%,
-    hsla(0, 0%, 50%, 0) 100%);
-  background-size: 100% 100%;
-  background-position: center;
+  background-color: hsl(0, 0%, 0%);
+  background-image:
+    var(--foil-map-xg-dots),
+    radial-gradient(farthest-corner circle at var(--pointer-x) var(--pointer-y), hsl(0, 0%, 100%) 0%, hsl(0, 0%, 72%) 13%,
+      hsl(0, 0%, 0%) 32%),
+    linear-gradient(105deg, hsl(0, 100%, 80%), hsl(50, 100%, 76%) 9%, hsl(110, 100%, 76%) 18%, hsl(185, 100%, 78%) 27%,
+      hsl(230, 100%, 84%) 36%, hsl(300, 100%, 84%) 44%, hsl(360, 100%, 80%) 51%, hsl(50, 100%, 76%) 60%, hsl(110, 100%, 76%) 69%,
+      hsl(185, 100%, 78%) 78%, hsl(230, 100%, 84%) 87%, hsl(300, 100%, 84%) 95%, hsl(360, 100%, 80%) 100%),
+    linear-gradient(28deg, hsl(0, 0%, 40%) 0%, hsl(0, 0%, 100%) 13%, hsl(0, 0%, 48%) 27%, hsl(0, 0%, 36%) 38%, hsl(0, 0%, 100%) 52%,
+      hsl(0, 0%, 48%) 66%, hsl(0, 0%, 36%) 77%, hsl(0, 0%, 100%) 90%, hsl(0, 0%, 55%) 100%);
+  background-size: var(--xg-map-size), 100% 100%, 300% 300%, 200% 200%;
+  background-position:
+    var(--xg-map-pos),
+    center,
+    calc(100% - var(--pointer-from-left) * 100%) calc(100% - var(--pointer-from-top) * 100%),
+    calc(var(--pointer-from-left) * 100%) calc(var(--pointer-from-top) * 100%);
   background-repeat: no-repeat;
-  mix-blend-mode: saturation;
+  background-blend-mode: multiply, screen, multiply, normal;
+  mix-blend-mode: screen;
   filter: none;
   transform: none;
-  opacity: calc(var(--card-opacity) * var(--xg-desat, 0.6) * var(--foil-strength, 1));
+  opacity: calc(var(--card-opacity) * (0.85 + var(--pointer-from-center) * 0.15) * var(--xg-dots, 1) * var(--foil-strength, 1));
+}
+body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .cure::before,
+body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .cure::after {
+  content: none;
+  display: none;
+}
+
+/* ---- .glare: nothing of its own (the lamp's white core is a layer of .foil: one masked buffer fewer per card) ---- */
+body.fx-holo.fx-holo.fx-holo .tcg.era-ex.era-ex.era-ex.era-ex.era-ex.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star.fam-ex-gold-star .glare {
+  display: none;
 }
 
 /*

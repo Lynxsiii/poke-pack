@@ -52,25 +52,6 @@ CARD_VERSION = {cid: 5 for cid in ("ex8-107", "ex10-113", "ex7-107", "ex7-109", 
 # v6 (review r3): Entei's pale smoke (matte ink: the top-centre bank, the top-right bank, the right-edge column, two strands at the
 # lower right), two mane-spike tips at the top and the brown fur fringe under its armour, taken out of the ground by "postcut".
 CARD_VERSION["ex10-113"] = 6
-# v8 (2026-11-29, Noah: "there is still holo overlapping on the rayquaza", then "why is just the rayquaza getting fixed"): the
-# Pokémon's cut of every star is no longer this file's GrabCut blob but cuts/<id>.png, traced by SAM2 on a sharp photo of the
-# real card (make_figure_cuts.py, same folder): thin parts (horns, arms, whiskers, claws, ribbons) stay matte ink and the edge
-# sits on the printed outline. A card with a cut file takes it; segment() below is only the prior that names its segments.
-CUT_DIR = os.path.join(HERE, "cuts")
-CUT_WIN = (30, 64, 570, 400)  # the cut file's box in scan pixels (make_figure_cuts.py WIN), stored at x 3
-CUT_VERSION = 8
-# v9 (2026-12-01 retouch): drawn from the card's new image (make_star_art.py: the art window is a sharp photo of the real card, so
-# the dots are the print's own white-silver stars instead of the scanner's cyan and gold flare blobs). A card whose data image is
-# a "-star-v" file takes v9; the Pokémon's cut is still cuts/<id>.png.
-# v10 (retouch round 2): on a PALE ground (median L* of the ground over PALE_L, make_tone_classes.py's line) the light regions
-# are the foil itself, so they keep more of the lamp (REGION_FLOOR_PALE): at 0.35 Flareon's light streaks could lift at most
-# about 0.1 and the card barely read as holo. v9 files stay on disk (never shipped).
-ART_VERSION = 10
-REGION_L = (0.28, 0.62)  # smoothed print lightness over which the ground's alpha falls ...
-REGION_FLOOR = 0.35  # ... to this share (see draw())
-REGION_FLOOR_PALE = 0.55
-PALE_L = 44.0  # = make_tone_classes.PALE_L
-PHOTO_ART = set()
 W, H = 600, 838
 # The map is drawn in scan space, then cropped to the art window's box and scaled to OUT_SIZE: WebKit decodes an image of
 # 128,000 px or more (500 KB of RGBA) asynchronously on a tile's first paint, so a full 600 x 838 map left the layers it
@@ -111,16 +92,6 @@ CARD_PALETTE = {
 }
 # share of dots that keep their own printed hue (the rest take a palette pick); the printed tint is what the photos show
 OWN_HUE = 0.6
-# v9 (drawn from the photo art): the photos' stars are white-silver with a few tinted ones (LegitApp "small white/silver sparkles",
-# the holobleeds tilted Rayquaza and Regice), so most dots keep their own (white) colour and the palette leans to silver
-OWN_HUE_ART = 0.8
-PALETTE_ART = [
-    (0.60, (0, 360), (0.0, 0.06)),
-    (0.12, (100, 150), (0.35, 0.6)),
-    (0.16, (180, 220), (0.35, 0.65)),
-    (0.08, (38, 56), (0.40, 0.65)),
-    (0.04, (300, 340), (0.30, 0.50)),
-]
 
 
 def hsv_rgb(h, s, v):
@@ -413,34 +384,13 @@ def sam_segment(rgb, z, sam):
     return fg & zz
 
 
-def figure_cut(cid):
-    """The Pokémon from cuts/<id>.png (make_figure_cuts.py) in scan space, or None when the card has none."""
-    path = os.path.join(CUT_DIR, f"{cid}.png")
-    if not os.path.exists(path):
-        return None
-    x0, y0, x1, y1 = CUT_WIN
-    c = np.asarray(Image.open(path).convert("L"), np.float32) / 255.0
-    fg = np.zeros((H, W), bool)
-    fg[y0:y1, x0:x1] = cv2.resize(c, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA) > 0.4
-    return fg
-
-
-def version(cid):
-    if cid in PHOTO_ART:
-        return ART_VERSION
-    return CUT_VERSION if os.path.exists(os.path.join(CUT_DIR, f"{cid}.png")) else CARD_VERSION.get(cid, MAP_VERSION)
-
-
-def draw(card, win, debug_dir, sam=None, out_dir=OUT_DIR):
+def draw(card, win, debug_dir, sam=None):
     rgb, calpha = exmaps.load(card)
     z = np.clip(win * calpha, 0, 1)
     cid = card["id"]
     rng = np.random.default_rng(zlib.crc32(cid.encode()))
     shard = shards(rgb, z)
-    cut = figure_cut(cid)
-    if cut is not None:
-        fg = cut & (z > 0.5)
-    elif sam is not None:
+    if sam is not None:
         fg = sam_segment(rgb, z, sam)
     else:
         fg = segment(rgb, z, np.zeros_like(shard) if cid in NO_SHARD_SEED else shard, cid)
@@ -449,8 +399,7 @@ def draw(card, win, debug_dir, sam=None, out_dir=OUT_DIR):
     ground = np.clip(z * (1.0 - np.clip(pk * 2.0 - 0.5, 0, 1)), 0, 1)
     solid = ground > 0.98
     # RGB: the scan's dots, each in its printed shape and one colour
-    photo = cid in PHOTO_ART
-    pal = CARD_PALETTE.get(cid, PALETTE_ART if photo else PALETTE)
+    pal = CARD_PALETTE.get(cid, PALETTE)
     tex = np.zeros((H, W, 3), np.float32)
     dots = find_dots(rgb, ground * solid)
     n_dot = n_disc = 0
@@ -476,7 +425,7 @@ def draw(card, win, debug_dir, sam=None, out_dir=OUT_DIR):
         iy, ix = np.unravel_index(np.argmax(np.where(comp, sc, -1)), comp.shape)
         c = rgb[ys, xs][iy, ix] / 255.0
         hh, ss, vv = colorsys.rgb_to_hsv(*c)
-        if rng.random() < (OWN_HUE_ART if photo else OWN_HUE):
+        if rng.random() < OWN_HUE:
             col = hsv_rgb(hh + rng.uniform(-0.03, 0.03), 0.06 if ss < 0.22 else float(np.clip(ss * 1.2, 0.5, 0.85)), 1.0)
         else:
             col = palette_pick(rng, pal)
@@ -516,27 +465,13 @@ def draw(card, win, debug_dir, sam=None, out_dir=OUT_DIR):
     small_a = cv2.resize(np.ascontiguousarray(ground[y0:y1, x0:x1].astype(np.float32)), OUT_SIZE, interpolation=cv2.INTER_AREA)
     rgba = np.dstack([small_tex * 255.0, small_a * 255.0]).round().clip(0, 255).astype(np.uint8)
     rgba[..., :3][rgba[..., 3] < 250] = 0
-    if photo:
-        # v9: the ground's alpha also carries how much lamp each region can take. The sheet colour-dodges the lamp in, and a
-        # dodge clips an already light region (Latios's glow, Pikachu's white burst, Torchic's mist) to a flat white blob while
-        # the dark sky round it is still lighting: so alpha falls to REGION_FLOOR where the print, smoothed past its stars
-        # (a 15 px median), is light. The stars themselves are small, so they keep full strength and still blow out first.
-        lum = rgb[y0:y1, x0:x1] @ np.array([0.2126, 0.7152, 0.0722], np.float32) / 255.0
-        reg = ndi.median_filter(lum, size=15)
-        t = np.clip((reg - REGION_L[0]) / (REGION_L[1] - REGION_L[0]), 0, 1)
-        g_px = ground[y0:y1, x0:x1] > 0.3
-        L_ground = float(np.median(cv2.cvtColor(np.ascontiguousarray(rgb[y0:y1, x0:x1]).astype(np.uint8), cv2.COLOR_RGB2LAB)[..., 0][g_px])) * 100 / 255
-        floor = REGION_FLOOR_PALE if L_ground > PALE_L else REGION_FLOOR
-        gain = 1.0 - (1.0 - floor) * t * t * (3 - 2 * t)
-        small_g = cv2.resize(np.ascontiguousarray(gain.astype(np.float32)), OUT_SIZE, interpolation=cv2.INTER_AREA)
-        rgba[..., 3] = np.round(rgba[..., 3] * small_g).clip(0, 255).astype(np.uint8)
     # exact: keep RGB under alpha 0 as written (the encoder otherwise fills it with whatever compresses best: stray lines)
-    Image.fromarray(rgba, "RGBA").save(os.path.join(out_dir, f"{cid}-v{version(cid)}.webp"), lossless=True, quality=100, method=6,
+    Image.fromarray(rgba, "RGBA").save(os.path.join(OUT_DIR, f"{cid}-v{CARD_VERSION.get(cid, MAP_VERSION)}.webp"), lossless=True, quality=100, method=6,
                                        exact=True)
     # the dots alone, OPAQUE (black between them), lifted by DOT_GAIN: the .cure layer multiplies its light onto this, so no
     # transparent or half-transparent pixel can let the light through at the ground's edge (no contour line, no flat sheet)
     dots = np.clip(rgba[..., :3].astype(np.float32) * DOT_GAIN, 0, 255).round().astype(np.uint8)
-    Image.fromarray(dots, "RGB").save(os.path.join(out_dir, f"{cid}-dots-v{version(cid)}.webp"), lossless=True, quality=100, method=6)
+    Image.fromarray(dots, "RGB").save(os.path.join(OUT_DIR, f"{cid}-dots-v{CARD_VERSION.get(cid, MAP_VERSION)}.webp"), lossless=True, quality=100, method=6)
     if debug_dir:
         crop = (slice(64, 400), slice(30, 570))
         scan = rgb[crop]
@@ -553,7 +488,6 @@ def main():
     ap.add_argument("--cards", required=True)
     ap.add_argument("--only", default="")
     ap.add_argument("--debug-dir", default="")
-    ap.add_argument("--out-dir", default=OUT_DIR, help="write the maps here instead of assets/ (trial runs)")
     ap.add_argument("--sam", default="", help="SAM2 ONNX model dir (see make_figure_masks.py): cut the Pokémon with a box prompt "
                     "instead of the dot-seeded GrabCut")
     args = ap.parse_args()
@@ -564,15 +498,14 @@ def main():
         sam = Sam(args.sam)
     cards = [c for c in json.load(open(args.cards)) if not c.get("refractor")]
     only = set(filter(None, args.only.split(",")))
-    os.makedirs(args.out_dir, exist_ok=True)
+    os.makedirs(OUT_DIR, exist_ok=True)
     if args.debug_dir:
         os.makedirs(args.debug_dir, exist_ok=True)
     win = window_mask()
-    PHOTO_ART.update(c["id"] for c in cards if "-star-v" in c["image"])
     for c in cards:
         if only and c["id"] not in only:
             continue
-        nd, nc, npn, cover = draw(c, win, args.debug_dir, sam, args.out_dir)
+        nd, nc, npn, cover = draw(c, win, args.debug_dir, sam)
         print(f"{c['id']} {c['name']}: {nd} dots, {nc} discs, {npn} pinpoints, ground covers {cover:.2f} of the window", flush=True)
 
 
