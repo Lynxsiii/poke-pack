@@ -1,4 +1,8 @@
 <!-- Family note for the holo family wotc-crystal (older-era holo remaster, 2026-10-01/02). Research, photos and sheets: /mnt/project-files/holo-remaster/wotc-crystal/ -->
+> 2026-12-02 holo retouch round 2: the Crystal holo recipe below is SUPERSEDED. The Crystals run the generated e-Card holo
+> of Expedition / Aquapolis / Skyridge (`scripts/fam/wotc-ecard-holo/make_ecard_holo.py --sets crystal`, notes in
+> wotc-ecard-finish.md "Round 2"), drawn from this family's reviewed foil / fleck maps (make_crystal_maps.py stays the
+> source of those). The research (where the foil is, the pattern) still holds.
 # wotc-crystal: working notes
 
 Family: the nine Crystal Pokémon HOLO faces. Aquapolis (ecard2) 148 Kingdra, 149 Lugia, 150 Nidoking; Skyridge (ecard3)

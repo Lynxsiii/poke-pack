@@ -121,3 +121,12 @@ saturates): same cause, not rebuilt this round.
   guides and shops serve the same catalogue scan), so no art window was rebuilt.
 - Shine gate after round 2: Aquapolis 3 of 32 (Hypno H12, Lanturn H15, Magneton H16: the pale white-outs), Skyridge 0,
   Expedition 32 of 32 (the old whole-window wash, as in round 1).
+- Crystals (wotc-crystal, 9 cards) run the same recipe since round 2: `make_ecard_holo.py --sets crystal` on the family's
+  reviewed foil / fleck maps (the flecks already carry their halo: no second glow; no plain twin: dl and baked at
+  neutral values; a density guard, DENS_REF, would dim elements denser than any of the 96). Sources for "the Crystal holo
+  is the ordinary e-Card cosmos foil": SOURCES.txt claim 6 (Golem 148 holo beside its reverse, Nidoking 150 and Lugia 149
+  PSA photos). Gate vs master: lit texture up on all 9 (1.6-2.3 -> 1.9-2.9); rest shine down on all 9 (the old recipe's
+  constant resting sheen, rest haze 3-10 -> 1-2 L*), lit shine down on 8 (Lugia, Celebi, Crobat, Kabutops, Golem,
+  Charizard, Nidoking, Ho-Oh: the old full-window dodge); darks lifted more when lit on the dark-sky cards (Lugia 15 -> 25,
+  Celebi 5 -> 14, Kingdra 12 -> 17, Nidoking 4 -> 9, Kabutops 8 -> 12 L*: the lamp's silver pool, as on the other e-Card
+  holos), less on Charizard and Ho-Oh.

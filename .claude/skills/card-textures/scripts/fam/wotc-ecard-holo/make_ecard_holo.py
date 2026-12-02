@@ -16,7 +16,8 @@ Round 2 (2026-12-02, the conductor's notes): every lamp pool is centred on the p
 elements near the lamp (.glare::before, --ec-pop) instead of a wider pool; a pale ground keeps more of its far elements
 (--ec-far) and a whiter flash (--ec-flash); the haze rule (p25 x mid share) holds Vileplume / Togetic / Gengar to master;
 the Expedition Pokemon that read as foil get a SAM2 figure cut from expedition_hints.json (default: the Pokemon is
-matte); and Skyridge Rhydon H27's rocks are kept-ink foil (window_hints.json).
+matte); Skyridge Rhydon H27's rocks are kept-ink foil (window_hints.json); and the nine Crystals run the same recipe
+(--sets crystal, on the wotc-crystal family's reviewed maps).
 
 Per card (600 x 838, the scan's size, so `100% 100%` lines up), never overwriting (new names, -v1):
   area   alpha = where the foil is (window background, bars, slots, e logo), the Pokemon cut out.
@@ -50,6 +51,7 @@ Per card numbers (js/fam/wotc-ecard-tune.js), measured on the scan, never typed 
     python3 make_ecard_holo.py --qa <dir>            # previews only (area overlay, dots), nothing written in the repo
     python3 make_ecard_holo.py --write               # assets (new names only), the tune module, the CSS blocks
     python3 make_ecard_holo.py --sets ecard1 --cards 1,6 --qa <dir>
+    python3 make_ecard_holo.py --sets crystal --write --measure m.json   # the nine Crystals (merge m.json, then --tune-only)
     add --cache <dir> (twin cuts between runs) and --sam <dir> (SAM2 ONNX, for the hinted figure cuts)
 
 Deterministic (GrabCut and the sprinkle are seeded).
@@ -100,6 +102,10 @@ SETS = {
     "ecard1": dict(fam="wotc-expedition", names=[str(i) for i in range(1, 33)], prefix="holo-ecard1-"),
     "ecard2": dict(fam="wotc-aquapolis", names=[f"H{i}" for i in range(1, 33)], prefix=""),
     "ecard3": dict(fam="wotc-skyridge", names=[f"H{i}" for i in range(1, 33)], prefix=""),
+    # the nine Crystal Pokemon holos (Aquapolis 148-150, Skyridge 145-150): the same cosmos foil (refs/SOURCES.txt of
+    # this round, and the wotc-crystal research), no plain twin; names are <set>-<number>
+    "crystal": dict(fam="wotc-crystal", names=["ecard2-148", "ecard2-149", "ecard2-150"] + [f"ecard3-{i}" for i in range(145, 151)],
+                    prefix=""),
 }
 
 
@@ -362,8 +368,28 @@ def build(aq, set_id, name, hints):
     return finish(r, alpha, tex, own > DOT_T, seed)
 
 
-def finish(r, alpha, tex, own_pts, seed):
-    """Area and dots from a card's foil map and printed elements (all four sets)."""
+def crystal_cut(name):
+    """A Crystal's inputs. Its foil map and its flecks are the wotc-crystal family's reviewed maps (make_crystal_maps.py:
+    window background, the see-through parts of the crystal drawing at half strength, slot dashes, strip slots, e logo;
+    the scan's own sparkle flecks in two halves), its window the card's own (card_window). No plain twin exists."""
+    set_id, num = name.split("-")
+    holo = np.asarray(Image.open(os.path.join(ROOT, "assets", "cards", set_id, f"{num}.webp")).convert("RGB").resize((W, H), Image.LANCZOS))
+    spec = importlib.util.spec_from_file_location("cm", os.path.join(HERE, "..", "wotc-crystal", "make_crystal_maps.py"))
+    cm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cm)
+    old = np.asarray(Image.open(cm.WIN).convert("RGBA").resize((W, H)))[..., 3].astype(np.float32) / 255
+    win = cm.card_window(holo, old) > 0.5
+    d = os.path.join(ROOT, "assets", "foil", "fam", "wotc-crystal")
+    rd = lambda kind: np.asarray(Image.open(os.path.join(d, f"{name}-{kind}-v1.webp")).convert("RGBA"))[..., 3].astype(np.float32) / 255
+    fl = np.maximum(rd("dots-a"), rd("dots-b"))
+    r = dict(holo=holo, win=win, cue=dict(own=(fl * 255).astype(np.uint8)), twin=None)
+    seed = SEED * 1000 + int(num) + {"ecard2": 300, "ecard3": 400}[set_id]
+    return finish(r, rd("foil"), fl, fl > 0.5, seed, glow=False)
+
+
+def finish(r, alpha, tex, own_pts, seed, glow=True):
+    """Area and dots from a card's foil map and printed elements (all four sets; glow=False for maps that already carry
+    each element's halo, the Crystals' fleck maps)."""
     holo = r["holo"]
     alpha = cv2.GaussianBlur(alpha, (0, 0), 0.6)
     # pale ink over the foil (a ghost drawing, a white mist, a background that keeps part of its white underlay) mirrors
@@ -384,7 +410,8 @@ def finish(r, alpha, tex, own_pts, seed):
     extra = sprinkle(alpha0, have, seed) * (DARK_FLOOR + (1 - DARK_FLOOR) * d * d * (3 - 2 * d))
     core = np.clip(np.maximum(tex, extra), 0, 1)
     # a lit element glints wider than its printed size (the lamp photos): a soft halo of GLOW_PX round each one
-    dots = np.clip(np.maximum(core, cv2.GaussianBlur(core, (0, 0), GLOW_PX) * GLOW_GAIN), 0, 1) * (alpha0 > 0.3)
+    halo = cv2.GaussianBlur(core, (0, 0), GLOW_PX) * GLOW_GAIN if glow else core
+    dots = np.clip(np.maximum(core, halo), 0, 1) * (alpha0 > 0.3)
     return dict(r=r, holo=holo, alpha=alpha, dots=dots, own=own, have=have, extra=extra)
 
 
@@ -406,6 +433,12 @@ def measure(aq, set_id, name, b):
     mid = float(((lum[ground] > 0.06) & (lum[ground] < 0.3)).mean())
     white = float((lum[ground] > 0.78).mean())
     cover = float(b["have"][foil].mean()) if foil.sum() > 200 else 0.0
+    # how much of the foil the lit elements cover (the dots map, halos included, over the area map)
+    dens = float((b["dots"] * b["alpha"]).sum() / max(1e-3, b["alpha"].sum()))
+    if set_id == "crystal":
+        # no plain twin: no weak-foil cut (dl at its full level) and the set's median baked detail (no -photo cut;
+        # the Crystal scans carry their flecks no more than the other e-Card holo scans)
+        return dict(lg=lg, white=white, cover=cover, dl=12.0, baked=PHOTO_KNEE, p25=p25, mid=mid, dens=dens)
     twin, _ = aq.register(holo8, aq.load(aq.PAIR[aq_name(set_id, name)]))
     la = cv2.cvtColor(cv2.medianBlur(holo8, 5), cv2.COLOR_RGB2LAB).astype(np.float32)
     lb = cv2.cvtColor(cv2.medianBlur(twin, 5), cv2.COLOR_RGB2LAB).astype(np.float32)
@@ -416,7 +449,7 @@ def measure(aq, set_id, name, b):
         return np.abs(g - cv2.GaussianBlur(g, (0, 0), 2))
     # the sparkle the scanner already caught: the ground's fine detail against the twin's (median of the set ~2.4)
     baked = float(np.median(fine(holo8)[foil]) / max(1e-3, np.median(fine(twin)[foil])))
-    return dict(lg=lg, white=white, cover=cover, dl=dl, baked=baked, p25=p25, mid=mid)
+    return dict(lg=lg, white=white, cover=cover, dl=dl, baked=baked, p25=p25, mid=mid, dens=dens)
 
 
 def clamp(v, lo, hi):
@@ -445,8 +478,11 @@ def tune(m):
     # under the lamp the real card flashes whatever the scan caught, so the lit layers keep most of their gain on a
     # photo-like scan (only the resting sparkle takes the full -photo cut): Aquapolis Ampharos H1, Suicune H25 and
     # Skyridge Houndoom H11 lost lit texture against the old flare with spark at 0.5
-    lit = max(photo, PHOTO_LIT)
-    pop = clamp(P_MIN + (P_MAX - P_MIN) * (P_KNEE - m["lg"]) / (P_KNEE - P_LO), P_MIN, P_MAX) * (0.85 + 0.15 * lit)
+    # a card whose elements cover more of the foil than any Expedition / Aquapolis / Skyridge holo (DENS_REF; the
+    # Crystals' fleck maps, Lugia 149 0.175) lights each one less, or its sky goes white when lit
+    dense = clamp(DENS_REF / max(1e-3, m.get("dens", 0.0)), 0.5, 1.0)
+    lit = max(photo, PHOTO_LIT) * dense
+    pop = clamp(P_MIN + (P_MAX - P_MIN) * (P_KNEE - m["lg"]) / (P_KNEE - P_LO), P_MIN, P_MAX) * (0.85 + 0.15 * max(photo, PHOTO_LIT)) * dense
     spark = clamp(K_DODGE * lit, 0.3, 1.0)
     spark2 = clamp((K_SCREEN + 0.25 * (0.3 - m["lg"])) * lit, 0.3, 1.0)
     rest = clamp(R_BASE * (0.7 + 0.3 * photo), 0.25, 0.6)
@@ -465,6 +501,7 @@ S_BASE, S_SLOPE, S_KNEE, S_MIN, S_MAX = 0.22, 0.3, 0.3, 0.1, 0.3
 K_DODGE, K_SCREEN, R_BASE = 1.0, 1.0, 0.5
 P25_KNEE, G_P25, S_P25, MID_KNEE, MID_SPAN, MID_FLOOR, LIFT_LG = 0.15, 1.4, 0.8, 0.45, 0.2, 0.3, 0.44
 PHOTO_LIT = 0.8
+DENS_REF = 0.105  # just over the densest of the 96 e-Card holos (Aquapolis Bellossom H5, 0.103)
 # a mid ground (Aquapolis Espeon H9, Skyridge Articuno H3: lg 0.45) still flashes its elements under the lamp
 P_MIN, P_MAX, P_KNEE, P_LO = 0.45, 1.0, 0.6, 0.25
 F_BASE, F_SLOPE, F_KNEE, F_MAX = 0.62, 0.8, 0.25, 0.9
@@ -550,6 +587,27 @@ HEADER = """/*
 """
 
 
+CRYSTAL_HEADER = """/*
+ * Holo family wotc-crystal: Crystal Pokemon (Aquapolis ecard2 148-150, Skyridge ecard3 145-150).
+ *
+ * Scope: the nine `wotc-crystal` holo faces; their reverse holos (Skyridge only) are wotc-expedition's.
+ * Cards: the faces js/fam/wotc-crystal.js claims; it adds `fam-wotc-crystal ec-holo` to them, and every rule below is
+ * scoped to it. Specificity: body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.(x5).fam-wotc-crystal.(x4)[.ec-holo] beats the
+ * era sheets (this sheet loads after them).
+ *
+ * The real card (PSA 10 tilt clips of Golem 148 next to its reverse, Lugia, Nidoking, Ho-Oh, Kabutops; Elite Fourum's
+ * PSA 9 Lugia at 1920 px; /mnt/project-files/holo-remaster/wotc-crystal/refs/ and the holo retouch round's SOURCES.txt):
+ * an ordinary e-Card HOLO. Its cosmos foil shows in the art window's background, the see-through parts of the "crystal"
+ * drawing, the slot dashes, the strip's 13 slots and the e logo; the Pokemon, the frame, the name bar, the text box and
+ * the Crystal Type banner are matte. So since the holo retouch round (2026-12-02) it runs the e-Card holo of Expedition,
+ * Aquapolis and Skyridge, generated from one template by
+ * .claude/skills/card-textures/scripts/fam/wotc-ecard-holo/make_ecard_holo.py, on maps drawn from the family's reviewed
+ * foil / fleck maps (make_crystal_maps.py). Below: the reset of what the era recipe puts on each layer, then the recipe.
+ */
+
+"""
+
+
 def prefix(fam, extra=""):
     return "body.fx-holo.fx-holo.fx-holo .tcg" + ".era-wotc" * 5 + f".fam-{fam}" * 4 + extra + ".ec-holo"
 
@@ -557,7 +615,7 @@ def prefix(fam, extra=""):
 def write_css():
     with open(os.path.join(HERE, "recipe.css.tmpl")) as f:
         tmpl = f.read()
-    for set_id, setname in (("ecard1", "Expedition"), ("ecard2", "Aquapolis"), ("ecard3", "Skyridge")):
+    for set_id, setname in (("ecard1", "Expedition"), ("ecard2", "Aquapolis"), ("ecard3", "Skyridge"), ("crystal", "Crystal")):
         fam = SETS[set_id]["fam"]
         block = tmpl.replace("{{P}}", prefix(fam, ".exp-holo" if set_id == "ecard1" else ""))
         path = os.path.join(ROOT, "css", "holo", "fam", f"{fam}.css")
@@ -570,6 +628,10 @@ def write_css():
         elif set_id == "ecard1":
             a = old.index("/* ==== Expedition Rare Holo (ecard1 1-32)")
             text = old[:a] + block
+        elif set_id == "crystal":
+            # keep the sheet's reset of what the era's Crystal recipe (the reverse's body mirror) puts on each layer
+            a = old.index("/* ---- .foil: the sky's own glow")
+            text = CRYSTAL_HEADER + old[old.index("/* ---- reset what the era recipe"):a] + block
         else:
             text = HEADER.format(fam=fam, setname=setname, set_id=set_id) + block
         with open(path, "w") as f:
@@ -603,13 +665,13 @@ def main():
     else:
         aq = load_aq()
         for set_id in [x for x in args.sets.split(",") if x in SETS]:
-            hints = configure(aq, set_id)
+            hints = configure(aq, set_id) if set_id != "crystal" else {}
             names = [c for c in args.cards.split(",") if c] or SETS[set_id]["names"]
             names = [n for n in names if n in SETS[set_id]["names"]]
             for name in names:
-                b = build(aq, set_id, name, hints)
+                b = crystal_cut(name) if set_id == "crystal" else build(aq, set_id, name, hints)
                 m = measure(aq, set_id, name, b)
-                key = f"{set_id}-{name}"
+                key = name if set_id == "crystal" else f"{set_id}-{name}"
                 meas[key] = m
                 print(f"{key}: foil {float((b['alpha'] > 0.5).mean()):.3f} own {int(b['have'].sum())} sprinkle {int((b['extra'] > 0.3).sum())} "
                       f"lg {m['lg']:.2f} white {m['white']:.2f} cover {m['cover']:.3f} dl {m['dl']:.1f} baked {m['baked']:.2f}", flush=True)

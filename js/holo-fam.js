@@ -14,7 +14,7 @@ export const FAMILIES = [
   ["mcd-promos", 8],
   ["xy-evolutions", 5],
   ["xy-generations", 3],
-  ["wotc-crystal", 3],
+  ["wotc-crystal", 4],
   ["wotc-shining", 3],
   ["wotc-base-set", 2],
   ["wotc-jungle", 2],
