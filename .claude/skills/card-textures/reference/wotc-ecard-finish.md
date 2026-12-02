@@ -95,3 +95,29 @@ flare; 52% x 37% kept darks but read flat when lit; 60% x 43% with the elements 
 the balance shipped. Still lifted more than before when lit: Aquapolis Vileplume H31 (18 -> 23 L*), Togetic H27, Skyridge
 Gengar H9 (+2-5). Crystals (wotc-crystal) still run the old full-window dodge (Crobat 147 blows white when lit, Celebi 145
 saturates): same cause, not rebuilt this round.
+
+### Round 2 (2026-12-02, the conductor's notes on round 1)
+
+- Thumb low was dead (pointer 50:78 sits on the text box, every pool fell off before the window). Every pool and ellipse is
+  now centred on the pointer CLAMPED into the art window (`clamp(14%, x, 90%) clamp(16%, y, 44%)`, inlined in each
+  gradient: a custom property would freeze the value where it is declared), at a fixed size (the Gold Star pattern).
+- Dark windows read quiet when lit (Skyridge Alakazam H1, Rhydon H27). A dodge cannot lift black ink, so instead of a
+  wider pool the elements nearest the lamp flash (`.glare::before`: the ramp screened over grey, dots x a tight pool,
+  `--ec-pop`, full on a dark ground). The seeded sprinkle is no longer faded out over black ink (DARK_FLOOR 0.8), so a
+  black sky has elements to flash. A paler ground gets a whiter flash (`--ec-flash`) and keeps more of its far elements
+  (`--ec-far`); the lit layers keep most gain on photo-like scans (PHOTO_LIT). Rhydon H27's rocks were matte in the
+  shipped map but carry the holo's own dots (holo less twin: 0.022 against the sky's 0.095): kept-ink foil
+  (`window_hints.json`, SAM cut of Rhydon, KEPT_ALPHA 0.85).
+- Haze: the p25 rule (a dodge lifts dark-but-not-black ink most) cuts grey and silver by the ground's p25 over 0.15,
+  in full where the mid share is over 0.65 (Vileplume H31 25 -> 22 L*, Togetic H27 19 -> 18, Gengar H9 26 -> 22: all now
+  below master) and at 30% elsewhere up to lg 0.44 (Moltres H20, Dewgong H6, Electrode H7, Magneton H19 within 2 L*).
+- Expedition cuts: Golem 14, Weezing 32, Tyranitar 29, Rapidash 26 get a SAM2 figure cut (sam2_hiera_small ONNX,
+  `--sam`) prompted by points in `expedition_hints.json`; the Pokemon is matte (default when no photo decides).
+- Sharpness: `scan_sharpness.py` measures every scan (text-box edges, art Laplacian / spectrum, and the content-free
+  twin ratio: the holo's gradient over its matte Pokemon against its registered plain twin). Skyridge Magneton H18 is
+  NOT soft (twin ratio 1.16 x the set median, text 1.05): its softness is the airbrushed painting (the plain Magneton 19
+  print is softer still), H19 is line art. Mild soft outliers (twin ratio 0.69-0.79): Aquapolis H11, H10, Skyridge H29,
+  H4, H2, H28, Expedition 2. No sharp real-card photo was found for any of them (eBay pages answer 403 here; price
+  guides and shops serve the same catalogue scan), so no art window was rebuilt.
+- Shine gate after round 2: Aquapolis 3 of 32 (Hypno H12, Lanturn H15, Magneton H16: the pale white-outs), Skyridge 0,
+  Expedition 32 of 32 (the old whole-window wash, as in round 1).

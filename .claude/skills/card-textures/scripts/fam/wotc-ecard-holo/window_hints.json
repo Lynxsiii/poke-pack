@@ -1,0 +1,7 @@
+{
+ "_doc": "Hand hints for the Aquapolis / Skyridge foil area (make_ecard_holo.py; keys <set>-<number>). kept_ink: the window background keeps its ink over the foil on this card (the holo's own cosmos dots, holo less twin, scan all over it, fainter under the dark ink), so the whole window but the Pokemon is foil at KEPT_ALPHA, on top of the shipped map. figure / ground: points (600 x 838 scan pixels) on the Pokemon / on the background prompting a SAM2 cut of the Pokemon (--sam), which stays matte (the default when no photo decides).",
+ "ecard3-H27": {"note": "Rhydon: the shipped map is the sky only (21% of the window); the brown rocks carry the holo's own dots (density 0.022 against the sky's 0.095, the dark ink dims them) and a pixel disc, so they are kept-ink foil",
+                "kept_ink": true,
+                "figure": [[330, 230], [410, 150], [450, 120], [230, 250], [420, 380], [260, 360], [380, 290]],
+                "ground": [[120, 230], [140, 360], [530, 360], [520, 200], [90, 150]]}
+}

@@ -194,8 +194,8 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
 
    Masks: every layer is cut to the scan (--art) and the card's foil area (--ec-area, alpha); the elements to light are
    --ec-dots (alpha: the scan's own printed elements, plus a sparse seeded sprinkle where the scan shows none). Both are
-   per card, and so are the numbers (--ec-g, --ec-silver, --ec-spark, --ec-spark2, --ec-rest: js/fam/wotc-ecard-tune.js,
-   measured on the scan by the generator).
+   per card, and so are the numbers (--ec-g, --ec-silver, --ec-spark, --ec-spark2, --ec-rest, --ec-pop, --ec-flash,
+   --ec-far: js/fam/wotc-ecard-tune.js, measured on the scan by the generator).
      .foil          colour-dodge group over a BLACK ground: a grey lamp pool (core --ec-g, gone by about half a card)
                     times a pale tint. Dodge divides the ink by (1 - grey): black stays black, the print brightens in its
                     own colours, only near the lamp.
@@ -204,6 +204,10 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
      .foil::after   inside the group, screened: a soft band of the mirror sliding with the tilt, inside the pool.
      .glare         screen: a small silver core at the lamp (a black sky answers the lamp too, as on the real card).
      .glare::after  inside the glare: the elements in the ramp, screened, in the pool (coloured specks on a dark ground).
+     .glare::before inside the glare: the elements nearest the lamp, near white in the ramp's hue (--ec-pop, measured:
+                    strongest on a dark ground, which a dodge cannot lift).
+     Every pool is centred on the pointer clamped into the art window (x 14-90%, y 16-44% of the card: the window spans
+     x 10-96%, y 11.6-48.4%), at a fixed size, so a thumb low on the text box still lights the window's lower part.
      rest           .foil alone: a low dodge of the elements in a still ramp over a faint grey (the scan's dots a touch
                     brighter, the ground a touch livelier); nothing else changes. */
 body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.fam-wotc-expedition.fam-wotc-expedition.fam-wotc-expedition.fam-wotc-expedition.exp-holo.ec-holo {
@@ -213,6 +217,9 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   --ec-spark: 1;
   --ec-spark2: 0.65;
   --ec-rest: 0.45;
+  --ec-pop: 0.5;
+  --ec-flash: 0.62;
+  --ec-far: 0.5;
   /* the elements' colours down the window (Cloyster / Gengar e-Card photos): violet-blue, cyan-green, yellow, orange,
      pink; one cycle is 15% of a 300%-tall layer, about 0.45 card heights (one per art window) */
   --ec-ramp: hsl(268, 92%, 70%) 0%, hsl(224, 92%, 66%) 2.1%, hsl(190, 95%, 58%) 4.3%, hsl(152, 88%, 54%) 6.4%,
@@ -222,6 +229,11 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
     hsl(160, 28%, 89%) 80%, hsl(205, 30%, 90%) 100%;
   /* about 1.2 spectra slide past a point over a full tilt (rainbow_speed.py: a real holo shifts about one) */
   --ec-ramp-pos: 50% clamp(0%, calc(((50% - var(--background-y)) * 0.8) + 50%), 100%);
+  /* the lamp's centre: the pointer clamped into the art window (x 10-96%, y 11.6-48.4% of the card), every ellipse a fixed
+     size, so a thumb low on the text box (Noah holds his phone so) lights the window's lower part as fully as a lamp at
+     the top left lights its top
+  (written out at every pool as clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%): the pointer is set on
+     the card element by js/card-motion.js, and a custom property would freeze it where it is declared) */
 }
 
 /* ---- .foil: the mirror under the ink -------------------------------------------------------------------------------- */
@@ -241,7 +253,7 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   mask-repeat: no-repeat, no-repeat;
   background-color: #000;
   background-image:
-    radial-gradient(ellipse 60% 43% at var(--pointer-x) var(--pointer-y),
+    radial-gradient(ellipse 60% 43% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%),
       hsl(0, 0%, calc(var(--ec-g) * 100%)) 0%, hsl(0, 0%, calc(var(--ec-g) * 82%)) 18%, hsl(0, 0%, calc(var(--ec-g) * 52%)) 42%,
       hsl(0, 0%, calc(var(--ec-g) * 20%)) 70%, hsl(0, 0%, 0%) 100%),
     linear-gradient(118deg, var(--ec-tint));
@@ -293,13 +305,14 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   transform: none;
   animation: none;
 }
-/* the printed elements flash in the rainbow, in a pool wider than the mirror's */
+/* the printed elements flash in the rainbow, in a pool wider than the mirror's; the far elements keep --ec-far of it
+   (more on a paler ground, where the lamp lifts the whole window and a lit element is what still reads as foil) */
 body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.fam-wotc-expedition.fam-wotc-expedition.fam-wotc-expedition.fam-wotc-expedition.exp-holo.ec-holo .foil::before {
   background-image: repeating-linear-gradient(176deg, var(--ec-ramp));
   background-size: 100% 300%;
   background-position: var(--ec-ramp-pos);
-  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 90% 64% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.85) 30%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0.5) 100%);
-  mask-image: var(--ec-dots), radial-gradient(ellipse 90% 64% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.85) 30%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0.5) 100%);
+  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 90% 64% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.85) 30%, rgba(0, 0, 0, calc(0.15 + var(--ec-far))) 62%, rgba(0, 0, 0, var(--ec-far)) 100%);
+  mask-image: var(--ec-dots), radial-gradient(ellipse 90% 64% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.85) 30%, rgba(0, 0, 0, calc(0.15 + var(--ec-far))) 62%, rgba(0, 0, 0, var(--ec-far)) 100%);
   -webkit-mask-composite: source-in, source-over;
   mask-composite: intersect, add;
   mask-mode: alpha, alpha;
@@ -317,8 +330,8 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   background-position:
     clamp(0%, calc(((50% - var(--background-x)) * 2.2) + 50%), 100%) clamp(0%, calc(((50% - var(--background-y)) * 2.2) + 50%), 100%);
   mix-blend-mode: screen;
-  -webkit-mask-image: radial-gradient(ellipse 62% 44% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
-  mask-image: radial-gradient(ellipse 62% 44% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 62% 44% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(ellipse 62% 44% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -341,7 +354,7 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   mask-position: center, center;
   -webkit-mask-repeat: no-repeat, no-repeat;
   mask-repeat: no-repeat, no-repeat;
-  background-image: radial-gradient(ellipse 42% 30% at var(--pointer-x) var(--pointer-y),
+  background-image: radial-gradient(ellipse 42% 30% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%),
     hsla(205, 45%, 93%, var(--ec-silver)) 0%, hsla(215, 40%, 86%, calc(var(--ec-silver) * 0.55)) 40%, hsla(220, 30%, 80%, 0) 100%);
   background-size: 100% 100%;
   background-position: center;
@@ -366,8 +379,8 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   background-color: transparent;
   mix-blend-mode: normal;
   filter: none;
-  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 84% 60% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.8) 28%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.4) 100%);
-  mask-image: var(--ec-dots), radial-gradient(ellipse 84% 60% at var(--pointer-x) var(--pointer-y), #000 0%, rgba(0, 0, 0, 0.8) 28%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.4) 100%);
+  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 84% 60% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.8) 28%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.4) 100%);
+  mask-image: var(--ec-dots), radial-gradient(ellipse 84% 60% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.8) 28%, rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0.4) 100%);
   -webkit-mask-composite: source-in, source-over;
   mask-composite: intersect, add;
   mask-mode: alpha, alpha;
@@ -378,6 +391,37 @@ body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.f
   clip-path: none;
   border-radius: 0;
   opacity: var(--ec-spark2);
+  transform: none;
+  animation: none;
+}
+/* the flash: the elements nearest the lamp light up bright (near white in the ramp's hue), strongest on a dark ground
+   (--ec-pop, measured: a dodge cannot lift black ink, a screen can; a real cosmos sheet under dark ink still flashes its
+   orbs and dots in the pool while the ground stays dark); the grey under the ramp (--ec-flash) rises on a paler ground
+   so a lit element still stands out from a ground the lamp has lifted (Aquapolis Espeon H9, Skyridge Articuno H3) */
+body.fx-holo.fx-holo.fx-holo .tcg.era-wotc.era-wotc.era-wotc.era-wotc.era-wotc.fam-wotc-expedition.fam-wotc-expedition.fam-wotc-expedition.fam-wotc-expedition.exp-holo.ec-holo .glare::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(176deg, var(--ec-ramp)), linear-gradient(hsl(0, 0%, calc(var(--ec-flash) * 100%)), hsl(0, 0%, calc(var(--ec-flash) * 100%)));
+  background-size: 100% 300%, 100% 100%;
+  background-position: var(--ec-ramp-pos), center;
+  background-repeat: no-repeat, no-repeat;
+  background-blend-mode: screen, normal;
+  background-color: transparent;
+  mix-blend-mode: normal;
+  filter: none;
+  -webkit-mask-image: var(--ec-dots), radial-gradient(ellipse 46% 33% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.7) 35%, rgba(0, 0, 0, 0.25) 70%, rgba(0, 0, 0, 0) 100%);
+  mask-image: var(--ec-dots), radial-gradient(ellipse 46% 33% at clamp(14%, var(--pointer-x), 90%) clamp(16%, var(--pointer-y), 44%), #000 0%, rgba(0, 0, 0, 0.7) 35%, rgba(0, 0, 0, 0.25) 70%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-composite: source-in, source-over;
+  mask-composite: intersect, add;
+  mask-mode: alpha, alpha;
+  -webkit-mask-size: 100% 100%, 100% 100%;
+  mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  clip-path: none;
+  border-radius: 0;
+  opacity: var(--ec-pop);
   transform: none;
   animation: none;
 }

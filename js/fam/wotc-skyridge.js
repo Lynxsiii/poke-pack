@@ -41,7 +41,7 @@ export function claims(card) {
 function ecStyle(url, id, area, dots) {
   const t = ECARD_TUNE[id] || {};
   const num = (k) => (typeof t[k] === "number" ? `;--ec-${k}:${t[k]}` : "");
-  return `--foil-map:url('${area}');--ec-area:url('${area}');--ec-dots:url('${dots}')` + ["g", "silver", "spark", "spark2", "rest"].map(num).join("");
+  return `--foil-map:url('${area}');--ec-area:url('${area}');--ec-dots:url('${dots}')` + ["g", "silver", "spark", "spark2", "rest", "pop", "flash", "far"].map(num).join("");
 }
 
 export function famExtras(card, url, base) {

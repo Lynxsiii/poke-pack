@@ -11,6 +11,13 @@ flare that blew pale windows white and showed nothing on black ones). This scrip
 per-card numbers of ONE recipe, and writes that recipe into the three family sheets from one template, so the sets
 cannot drift apart again.
 
+Round 2 (2026-12-02, the conductor's notes): every lamp pool is centred on the pointer CLAMPED into the art window
+(recipe.css.tmpl), so a thumb low on the text box still lights the window's lower part; dark grounds flash their
+elements near the lamp (.glare::before, --ec-pop) instead of a wider pool; a pale ground keeps more of its far elements
+(--ec-far) and a whiter flash (--ec-flash); the haze rule (p25 x mid share) holds Vileplume / Togetic / Gengar to master;
+the Expedition Pokemon that read as foil get a SAM2 figure cut from expedition_hints.json (default: the Pokemon is
+matte); and Skyridge Rhydon H27's rocks are kept-ink foil (window_hints.json).
+
 Per card (600 x 838, the scan's size, so `100% 100%` lines up), never overwriting (new names, -v1):
   area   alpha = where the foil is (window background, bars, slots, e logo), the Pokemon cut out.
          Aquapolis / Skyridge: the alpha of the map the site ships today (make_aquapolis_maps.py's twin cut, reviewed,
@@ -26,7 +33,8 @@ Per card (600 x 838, the scan's size, so `100% 100%` lines up), never overwritin
   dots   alpha = the cosmos elements to light: the holo's own printed dots (point response of the holo less its plain
          twin's), plus a sparse seeded sprinkle of cosmos-shaped elements only where the scan shows almost none (a
          dark ground scans its dots faint; without them a card shows nothing lit), faded out over black / deep ink
-         (DARK_*), which hides the foil on the real card (Skyridge Alakazam H1 PSA 10: a black sky, a few specks).
+         (DARK_*) only a little: dark ink keeps the ground dark, but under the lamp the sheet's orbs and dots still flash
+         through it (round 1 faded them out and Skyridge Alakazam H1 showed nothing lit).
 Per card numbers (js/fam/wotc-ecard-tune.js), measured on the scan, never typed by hand:
   ground  the median lightness of the foil ground (dots left out). A colour-dodge gain multiplies the ink, so a pale
           ground blows white under it (Aquapolis Magneton H16) while a black one cannot move at all (Skyridge
@@ -42,6 +50,7 @@ Per card numbers (js/fam/wotc-ecard-tune.js), measured on the scan, never typed 
     python3 make_ecard_holo.py --qa <dir>            # previews only (area overlay, dots), nothing written in the repo
     python3 make_ecard_holo.py --write               # assets (new names only), the tune module, the CSS blocks
     python3 make_ecard_holo.py --sets ecard1 --cards 1,6 --qa <dir>
+    add --cache <dir> (twin cuts between runs) and --sam <dir> (SAM2 ONNX, for the hinted figure cuts)
 
 Deterministic (GrabCut and the sprinkle are seeded).
 """
@@ -187,8 +196,8 @@ def sprinkle(area, have, seed):
     return out * (area > 0.6)
 
 
-PALE_LO, PALE_HI, PALE_CUT = 0.45, 0.78, 0.7
-DARK_LO, DARK_HI = 0.10, 0.30   # ground lightness over which the seeded sprinkle fades in
+PALE_LO, PALE_HI, PALE_CUT = 0.52, 0.8, 0.6
+DARK_LO, DARK_HI, DARK_FLOOR = 0.10, 0.30, 0.8   # ground lightness over which the seeded sprinkle comes to full strength
 GLOW_PX = 1.4     # px (of 600) halo round each element
 GLOW_GAIN = 1.8
 MIN_RHO = 0.025   # share of the ground the lit elements should cover at least (the clean Gengar PSA 10 scan: 0.05-0.08)
@@ -229,7 +238,39 @@ def guided(I, p, r, eps):
     return cv2.blur(a, k) * I + cv2.blur(b, k)
 
 
-def expedition_area(r, name):
+SAM_DIR = ""  # --sam <dir>: SAM2 ONNX models (make_figure_masks.py's), for the cards whose hints prompt a figure cut
+_SAM = None
+
+
+def figure_cut(holo, win, hint):
+    """The Pokemon as SAM2 sees it, prompted by the hints' points (figure: on the Pokemon; ground: on the background).
+    Default when no photo decides: the Pokemon is matte (conductor, 2026-12-01). Returns a float mask 0..1 or None."""
+    global _SAM
+    pts = hint.get("figure", [])
+    if not pts:
+        return None
+    if not SAM_DIR:
+        raise SystemExit("the hints prompt a figure cut: pass --sam <dir with sam2_hiera_small.{encoder,decoder}.onnx>")
+    if _SAM is None:
+        import sys
+        sys.path.insert(0, os.path.join(HERE, "..", ".."))
+        from make_figure_masks import Sam
+        _SAM = Sam(SAM_DIR)
+    ys, xs = np.nonzero(win)
+    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+    state = _SAM.encode(np.ascontiguousarray(holo[y0:y1, x0:x1]))
+    neg = hint.get("ground", [])
+    cand = _SAM.decode(state, [(x - x0, y - y0) for x, y in pts + neg], [1] * len(pts) + [0] * len(neg))
+    m, iou = max(cand, key=lambda c: c[1] * (1 + 0.15 * c[0].mean()))  # the confident one, a little in favour of the whole body
+    out = np.zeros((H, W), np.float32)
+    out[y0:y1, x0:x1] = m
+    for poly in hint.get("figure_add", []):
+        cv2.fillPoly(out, [np.array(poly, np.int32)], 1.0)
+    out = cv2.dilate(out, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))  # the dark outline belongs to the figure
+    return cv2.GaussianBlur(out, (0, 0), 1.2) * win
+
+
+def expedition_area(r, name, hint=None):
     """Expedition's foil area. The holo print drops the background ink to bare foil on some cards (a navy starfield:
     Charizard 6, Mew 19) and keeps it over the foil on others (Alakazam 1's nebula, Gengar 13's ground, Golem 14's rock),
     where it scans darker than the twin and sparkled. Foil = the shipped soft map (holo vs twin difference gated by the
@@ -253,7 +294,28 @@ def expedition_area(r, name):
             u[lab == i] = EXP_KEPT
     gray = cv2.cvtColor(r["holo"], cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
     u = np.clip(guided(gray, u, 10, 0.004), 0, 1) * win
+    fig = figure_cut(r["holo"], win, hint or {})
+    if fig is not None:
+        u = u * (1 - fig)
     return np.clip(np.maximum(u, np.maximum(r["frame"], old * (~win))), 0, 1)
+
+
+def kept_ink(r, alpha, hint):
+    """Aquapolis / Skyridge: a card whose window background keeps its ink over the foil (window_hints.json kept_ink:
+    the holo's own dots scan all over that ground, fainter under the dark ink, while the twin-cut map took only the
+    pale part; Skyridge Rhydon H27's rocks) gets the whole window but its SAM-cut Pokemon as foil at KEPT_ALPHA."""
+    if not hint.get("kept_ink"):
+        return alpha
+    win = r["win"]
+    fig = figure_cut(r["holo"], win, hint)
+    gray = cv2.cvtColor(r["holo"], cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
+    kept = np.clip(guided(gray, KEPT_ALPHA * win.astype(np.float32) * (1 - fig), 10, 0.004), 0, 1) * win
+    return np.maximum(alpha, kept)
+
+
+KEPT_ALPHA = 0.85
+with open(os.path.join(HERE, "window_hints.json")) as _f:
+    WINDOW_HINTS = {k: v for k, v in json.load(_f).items() if not k.startswith("_")}
 
 
 EXP_OLD = 0.35    # the shipped soft map's level that counts as foil
@@ -283,10 +345,26 @@ def twin_cut(aq, set_id, name, hints):
 def build(aq, set_id, name, hints):
     r = twin_cut(aq, set_id, name, hints)
     holo = r["holo"]
+    added = None
     if set_id == "ecard1":
-        alpha = expedition_area(r, name)
+        alpha = expedition_area(r, name, hints.get(aq_name(set_id, name), {}))
     else:
         alpha = np.asarray(Image.open(shipped_map(set_id, name)).convert("RGBA"))[..., 3].astype(np.float32) / 255
+        shipped = alpha
+        alpha = kept_ink(r, alpha, WINDOW_HINTS.get(f"{set_id}-{name}", {}))
+        added = (alpha - shipped) > 0.3
+    tex = r["tex"]
+    own = r["cue"]["own"]
+    if added is not None and added.any():
+        # the twin cut drew no texture on kept-ink ground: its elements are the holo's own dots there
+        tex = np.maximum(tex, np.clip((own.astype(np.float32) - DOT_T) / (2.0 * DOT_T), 0, 1) * added)
+    seed = SEED * 1000 + int(re.sub(r"\D", "", name)) + {"ecard1": 0, "ecard2": 100, "ecard3": 200}[set_id]
+    return finish(r, alpha, tex, own > DOT_T, seed)
+
+
+def finish(r, alpha, tex, own_pts, seed):
+    """Area and dots from a card's foil map and printed elements (all four sets)."""
+    holo = r["holo"]
     alpha = cv2.GaussianBlur(alpha, (0, 0), 0.6)
     # pale ink over the foil (a ghost drawing, a white mist, a background that keeps part of its white underlay) mirrors
     # little and blows white under a dodge: Skyridge Magneton H18's printed ghost Magnemites read as a second Pokemon
@@ -299,13 +377,11 @@ def build(aq, set_id, name, hints):
     alpha0 = alpha
     alpha = np.where(win, alpha * pale, alpha)
     own = r["cue"]["own"]
-    have = (own > DOT_T) & (alpha0 > 0.5)
-    tex = r["tex"] * (alpha0 > 0.3)
-    seed = SEED * 1000 + int(re.sub(r"\D", "", name)) + {"ecard1": 0, "ecard2": 100, "ecard3": 200}[set_id]
-    # black / deep ink over the foil hides it (Alakazam H1 PSA 10: a black sky with a few specks), so the invented
-    # elements fade out over dark ground; the scan's own dots there are kept as they are.
+    have = own_pts & (alpha0 > 0.5)
+    tex = tex * (alpha0 > 0.3)
+    # black / deep ink over the foil dims the invented elements a little (the CSS flashes them only near the lamp)
     d = np.clip((smooth - DARK_LO) / (DARK_HI - DARK_LO), 0, 1)
-    extra = sprinkle(alpha0, have, seed) * (d * d * (3 - 2 * d))
+    extra = sprinkle(alpha0, have, seed) * (DARK_FLOOR + (1 - DARK_FLOOR) * d * d * (3 - 2 * d))
     core = np.clip(np.maximum(tex, extra), 0, 1)
     # a lit element glints wider than its printed size (the lamp photos): a soft halo of GLOW_PX round each one
     dots = np.clip(np.maximum(core, cv2.GaussianBlur(core, (0, 0), GLOW_PX) * GLOW_GAIN), 0, 1) * (alpha0 > 0.3)
@@ -325,6 +401,9 @@ def measure(aq, set_id, name, b):
         ground = foil
     lum = holo @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     lg = float(np.median(lum[ground]))
+    p25 = float(np.percentile(lum[ground], 25))
+    # the share of the ground a colour-dodge lifts most: dark but not black ink (a black sky cannot move, a pale one is light)
+    mid = float(((lum[ground] > 0.06) & (lum[ground] < 0.3)).mean())
     white = float((lum[ground] > 0.78).mean())
     cover = float(b["have"][foil].mean()) if foil.sum() > 200 else 0.0
     twin, _ = aq.register(holo8, aq.load(aq.PAIR[aq_name(set_id, name)]))
@@ -337,7 +416,7 @@ def measure(aq, set_id, name, b):
         return np.abs(g - cv2.GaussianBlur(g, (0, 0), 2))
     # the sparkle the scanner already caught: the ground's fine detail against the twin's (median of the set ~2.4)
     baked = float(np.median(fine(holo8)[foil]) / max(1e-3, np.median(fine(twin)[foil])))
-    return dict(lg=lg, white=white, cover=cover, dl=dl, baked=baked)
+    return dict(lg=lg, white=white, cover=cover, dl=dl, baked=baked, p25=p25, mid=mid)
 
 
 def clamp(v, lo, hi):
@@ -351,12 +430,30 @@ def tune(m):
     # weak foil: the ground scans no darker than the twin (white underlay kept, Aquapolis Hypno H12 / Magneton H16)
     # (a black sky scans black on both prints, so only a pale ground counts)
     weak = clamp(m["dl"] / 12.0, 0.5, 1.0) if m["lg"] > 0.35 else 1.0
-    g = clamp(G_DARK - G_SLOPE * max(0.0, m["lg"] - G_KNEE) - 0.5 * m["white"], G_MIN, G_DARK)
-    silver = clamp(S_BASE + S_SLOPE * (S_KNEE - m["lg"]), S_MIN, S_MAX) * weak
-    spark = clamp(K_DODGE * photo, 0.3, 1.0)
-    spark2 = clamp((K_SCREEN + 0.25 * (0.3 - m["lg"])) * photo, 0.3, 1.0)
+    # a dodge lifts dark-but-not-black ink most (L x g / (1 - g)): a ground whose darker quarter sits well above black
+    # (Aquapolis Vileplume H31, Togetic H27, Skyridge Gengar H9: p25 0.21-0.25) gets less grey and less silver, so its
+    # darks lift no more than under the old flare
+    # in full where most of the ground sits in that band (mid share over MID_KNEE: 0.64-0.9 on those three), at
+    # MID_FLOOR where it does not (a ground of mixed ink with the same p25, Skyridge Moltres H20 / Gyarados H10 / Dewgong
+    # H6, mid 0.36-0.43, lost shine under the full cut and lifted its darks 3 L* over master with none); up to a mid
+    # ground (LIFT_LG: Electrode H7 / Magneton H19, lg 0.40-0.43, lifted 3-5 L* over master)
+    lift = max(0.0, m.get("p25", 0.0) - P25_KNEE) if m["lg"] < LIFT_LG else 0.0  # a pale ground is the white-out rule's
+    lift *= clamp((m.get("mid", 1.0) - MID_KNEE) / MID_SPAN, MID_FLOOR, 1.0)
+    g = clamp(G_DARK - G_SLOPE * max(0.0, m["lg"] - G_KNEE) - 0.5 * m["white"] - G_P25 * lift, G_MIN, G_DARK)
+    silver = clamp(S_BASE + S_SLOPE * (S_KNEE - m["lg"]) - S_P25 * lift, S_MIN, S_MAX) * weak
+    # the flash of the elements nearest the lamp: full on a dark ground (a dodge cannot lift it), none on a pale one
+    # under the lamp the real card flashes whatever the scan caught, so the lit layers keep most of their gain on a
+    # photo-like scan (only the resting sparkle takes the full -photo cut): Aquapolis Ampharos H1, Suicune H25 and
+    # Skyridge Houndoom H11 lost lit texture against the old flare with spark at 0.5
+    lit = max(photo, PHOTO_LIT)
+    pop = clamp(P_MIN + (P_MAX - P_MIN) * (P_KNEE - m["lg"]) / (P_KNEE - P_LO), P_MIN, P_MAX) * (0.85 + 0.15 * lit)
+    spark = clamp(K_DODGE * lit, 0.3, 1.0)
+    spark2 = clamp((K_SCREEN + 0.25 * (0.3 - m["lg"])) * lit, 0.3, 1.0)
     rest = clamp(R_BASE * (0.7 + 0.3 * photo), 0.25, 0.6)
-    return dict(g=round(g, 3), silver=round(silver, 3), spark=round(spark, 3), spark2=round(spark2, 3), rest=round(rest, 3))
+    flash = clamp(F_BASE + F_SLOPE * (m["lg"] - F_KNEE), F_BASE, F_MAX)
+    far = clamp(FAR_BASE + FAR_SLOPE * (m["lg"] - FAR_KNEE), FAR_BASE, FAR_MAX)
+    return dict(g=round(g, 3), silver=round(silver, 3), spark=round(spark, 3), spark2=round(spark2, 3), rest=round(rest, 3),
+                pop=round(pop, 3), flash=round(flash, 3), far=round(far, 3))
 
 
 PHOTO_K, PHOTO_KNEE = 0.09, 2.6
@@ -365,7 +462,13 @@ G_DARK, G_SLOPE, G_KNEE, G_MIN = 0.72, 0.7, 0.3, 0.3
 # slope (Aquapolis Vileplume H31, Bellossom H5, Skyridge Gengar H9), and Skyridge Alakazam H1 PSA 10 keeps its black sky
 # black, so the core rises only gently as the ground darkens and stops at S_MAX
 S_BASE, S_SLOPE, S_KNEE, S_MIN, S_MAX = 0.22, 0.3, 0.3, 0.1, 0.3
-K_DODGE, K_SCREEN, R_BASE = 1.0, 0.9, 0.5
+K_DODGE, K_SCREEN, R_BASE = 1.0, 1.0, 0.5
+P25_KNEE, G_P25, S_P25, MID_KNEE, MID_SPAN, MID_FLOOR, LIFT_LG = 0.15, 1.4, 0.8, 0.45, 0.2, 0.3, 0.44
+PHOTO_LIT = 0.8
+# a mid ground (Aquapolis Espeon H9, Skyridge Articuno H3: lg 0.45) still flashes its elements under the lamp
+P_MIN, P_MAX, P_KNEE, P_LO = 0.45, 1.0, 0.6, 0.25
+F_BASE, F_SLOPE, F_KNEE, F_MAX = 0.62, 0.8, 0.25, 0.9
+FAR_BASE, FAR_SLOPE, FAR_KNEE, FAR_MAX = 0.5, 1.6, 0.3, 0.8
 
 
 def qa(name, b, path):
@@ -416,14 +519,17 @@ def write_tune(table):
         " * .claude/skills/card-textures/scripts/fam/wotc-ecard-holo/make_ecard_holo.py from each card's scan: do not edit by hand.",
         " * g: the colour-dodge grey at the lamp (falls as the scan's foil ground gets paler, so a pale window does not blow white);",
         " * silver: the screened silver core (rises a little as the ground darkens, capped so a black sky stays black);",
-        " * spark / spark2: the printed elements lit by the dodge / the screened elements; rest: the resting foil ground.",
+        " * spark / spark2: the printed elements lit by the dodge / the screened elements; rest: the resting foil ground;",
+        " * pop: the flash of the elements nearest the lamp (strong on a dark ground, weaker on a pale one);",
+        " * flash: the grey under that flash's rainbow (rises on a paler ground so a lit element stands out from it);",
+        " * far: how much of the lit elements' rainbow the far side of the window keeps (more on a paler ground).",
         " * A scan that already carries its foil (more fine detail than its plain twin) gets less sparkle (the -photo idea, measured).",
         " */",
         "export const ECARD_TUNE = {",
     ]
     for k in sorted(table, key=lambda k: (k.split("-")[0], int(re.sub(r"\D", "", k.split("-")[1])))):
         t = table[k]
-        lines.append(f'  "{k}": {{ g: {t["g"]}, silver: {t["silver"]}, spark: {t["spark"]}, spark2: {t["spark2"]}, rest: {t["rest"]} }},')
+        lines.append(f'  "{k}": {{ g: {t["g"]}, silver: {t["silver"]}, spark: {t["spark"]}, spark2: {t["spark2"]}, rest: {t["rest"]}, pop: {t["pop"]}, flash: {t["flash"]}, far: {t["far"]} }},')
     lines += ["};", ""]
     with open(TUNE_JS, "w") as f:
         f.write("\n".join(lines))
@@ -481,10 +587,12 @@ def main():
     ap.add_argument("--measure", default="", help="measurements JSON to write (and reuse with --tune-only)")
     ap.add_argument("--tune-only", action="store_true", help="re-derive the tune module from --measure without redrawing")
     ap.add_argument("--cache", default="", help="a scratch dir to keep the twin cuts in between runs")
+    ap.add_argument("--sam", default="", help="SAM2 ONNX model dir (for hinted figure cuts); never inside the repo")
     ap.add_argument("--force", action="store_true", help="redraw files this branch drew that origin/master does not have")
     args = ap.parse_args()
-    global FORCE, CACHE
+    global FORCE, CACHE, SAM_DIR
     FORCE = args.force
+    SAM_DIR = args.sam
     CACHE = args.cache
     if args.css:
         write_css()
@@ -501,12 +609,13 @@ def main():
             for name in names:
                 b = build(aq, set_id, name, hints)
                 m = measure(aq, set_id, name, b)
-                meas[f"{set_id}-{name}"] = m
-                print(f"{set_id}-{name}: foil {float((b['alpha'] > 0.5).mean()):.3f} own {int(b['have'].sum())} sprinkle {int((b['extra'] > 0.3).sum())} "
+                key = f"{set_id}-{name}"
+                meas[key] = m
+                print(f"{key}: foil {float((b['alpha'] > 0.5).mean()):.3f} own {int(b['have'].sum())} sprinkle {int((b['extra'] > 0.3).sum())} "
                       f"lg {m['lg']:.2f} white {m['white']:.2f} cover {m['cover']:.3f} dl {m['dl']:.1f} baked {m['baked']:.2f}", flush=True)
                 if args.qa:
                     os.makedirs(args.qa, exist_ok=True)
-                    qa(name, b, os.path.join(args.qa, f"{set_id}-{name}.png"))
+                    qa(name, b, os.path.join(args.qa, f"{key}.png"))
                 if args.write:
                     pa, pd = asset_paths(set_id, name)
                     save_alpha(b["alpha"], pa)

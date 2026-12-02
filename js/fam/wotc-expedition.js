@@ -61,7 +61,7 @@ export function famExtras(card, url, base) {
   if (!n) return { classes: "fam-wotc-expedition", style: "", cure: false };
   const area = url(`${DIR}holo-ecard1-${n}-area-v1.webp`);
   const t = ECARD_TUNE[`ecard1-${n}`] || {};
-  const num = ["g", "silver", "spark", "spark2", "rest"].map((k) => (typeof t[k] === "number" ? `;--ec-${k}:${t[k]}` : "")).join("");
+  const num = ["g", "silver", "spark", "spark2", "rest", "pop", "flash", "far"].map((k) => (typeof t[k] === "number" ? `;--ec-${k}:${t[k]}` : "")).join("");
   return {
     classes: "fam-wotc-expedition exp-holo ec-holo",
     style: `--foil-map:url('${area}');--ec-area:url('${area}');--ec-dots:url('${url(`${DIR}holo-ecard1-${n}-dots-v1.webp`)}')${num}`,

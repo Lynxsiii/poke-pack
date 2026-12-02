@@ -1,1 +1,15 @@
-{"_doc": "Hand hints for the Expedition twin cut (make_ecard_holo.py runs make_aquapolis_maps.py on ecard1); same keys as aquapolis_hints.json."}
+{
+ "_doc": "Hand hints for the Expedition maps (make_ecard_holo.py; keys x<number>). The twin cut (make_aquapolis_maps.py run on ecard1) reads the same keys as aquapolis_hints.json. figure / ground: points (600 x 838 scan pixels) on the Pokemon / on the background that prompt a SAM2 cut of the Pokemon (--sam), which is then matte; figure_add: polygons added to it. Default when no photo decides: the Pokemon is matte.",
+ "x14": {"note": "Golem: the dark shell and the arms read as foil (the shell's hatching scans like grain); the Pokemon fills the window, only the pink rocks below it and the gaps are ground",
+         "figure": [[300, 200], [250, 150], [400, 240], [120, 260], [520, 270], [440, 110], [200, 330]],
+         "ground": [[300, 345], [470, 330], [140, 345]]},
+ "x32": {"note": "Weezing: part of the Koffing on the right carried foil",
+         "figure": [[280, 200], [230, 140], [330, 300], [480, 150], [520, 230], [430, 260]],
+         "ground": [[110, 200], [560, 380], [150, 380], [400, 380]]},
+ "x29": {"note": "Tyranitar: ragged edge round the body, the pale tail lower right half foil",
+         "figure": [[260, 210], [350, 290], [300, 140], [470, 350], [400, 230]],
+         "ground": [[120, 180], [520, 160], [150, 300], [560, 400]]},
+ "x26": {"note": "Rapidash: the body edge and the flames of its mane and tail half foil",
+         "figure": [[430, 260], [520, 180], [330, 330], [380, 230], [560, 230]],
+         "ground": [[120, 150], [300, 150], [100, 330]]}
+}
