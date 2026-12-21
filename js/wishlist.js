@@ -108,7 +108,20 @@ export function initWishlist(deps) {
       const say = btn.querySelector(".wish-say");
       if (say) say.textContent = on ? "On your wishlist" : "Wishlist";
     });
+    noneText();
     deps.onChange?.();
+  }
+
+  /* The empty page stays put while cards are hearted from its shelf, so several can go on in a row. */
+  function noneText() {
+    const none = deps.root?.querySelector(".wish-none");
+    if (!none) return;
+    const n = list.length;
+    none.querySelector("p").textContent = n
+      ? `${n} ${n === 1 ? "card" : "cards"} on your wishlist.`
+      : "Nothing here yet. Tap the heart on any card and it lands on this page, with the pack it comes from.";
+    none.querySelector("[data-wish-search]").hidden = n > 0;
+    none.querySelector("[data-wish-see]").hidden = !n;
   }
 
   async function toggle(id, btn) {
@@ -194,18 +207,40 @@ export function initWishlist(deps) {
     </li>`;
   }
 
+  /* An empty list starts from the cards people chase in the newest sets, each with its heart. */
+  async function paintChases(slot) {
+    const want = deps.chases?.() || [];
+    if (!slot || !want.length) return;
+    let index;
+    try {
+      index = await loadCardIndex();
+    } catch {
+      return; // the page works without them
+    }
+    const paths = new Map(want.map((path, i) => [path.replace(/\.webp$/, "-sm.webp"), i]));
+    const cards = index.filter((card) => paths.has(card.image)).sort((a, b) => paths.get(a.image) - paths.get(b.image));
+    if (!slot.isConnected || !cards.length) return;
+    slot.innerHTML = `<h3>The big ones from the newest sets</h3><ul>${cards
+      .map((card) => `<li>
+        <button type="button" class="wish-chase-card" data-wish-open="${esc(card.id)}" data-set="${esc(card.dataSetId)}"><img src="${esc(card.image)}" alt="" width="180" height="251" loading="lazy" decoding="async" /><b>${esc(card.name)}</b><span>${esc(deps.setInfo(card.setId)?.name || card.setName)}</span></button>
+        ${heart(card.id, card.name, { cls: "wish-chase-heart" })}
+      </li>`)
+      .join("")}</ul>`;
+  }
+
   async function show() {
     const root = deps.root;
     if (!root) return;
     shownOnce = new Set(list);
     const head = `<div class="section-head wish-head"><div><h2>Wishlist</h2><p id="wish-fact"></p></div></div>`;
     if (!list.length) {
-      root.innerHTML = `${head}<div class="wish-empty rt-empty">
-        <span class="wish-empty-ico">${HEART}</span>
-        <p><b>Nothing hearted yet.</b> Tap the heart on any card, in a set, in search or on the card itself, and it lands here with the set and pack it comes from.</p>
+      root.innerHTML = `${head}<div class="wish-none">
+        <p>Nothing here yet. Tap the heart on any card and it lands on this page, with the pack it comes from.</p>
         <button type="button" class="ghost" data-wish-search>Search for a card</button>
-      </div>`;
+        <button type="button" class="ghost" data-wish-see hidden>See your wishlist</button>
+      </div><div class="wish-chase"></div>`;
       root.querySelector("#wish-fact").textContent = "";
+      paintChases(root.querySelector(".wish-chase"));
       return;
     }
     if (!root.querySelector(".wish-list")) {
@@ -278,6 +313,10 @@ export function initWishlist(deps) {
       } catch {
         /* the page already says it couldn't load */
       }
+      return;
+    }
+    if (t.closest("[data-wish-see]")) {
+      show();
       return;
     }
     if (t.closest("[data-wish-search]")) {

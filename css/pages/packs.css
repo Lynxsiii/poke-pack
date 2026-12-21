@@ -8,8 +8,6 @@
    Also here: All sets (/catalog, renderCatalog). Scoped to the views so it
    wins over the older rules app.css and theme.css still carry. */
 
-/* The page's slab is the one behind the pack (.stage-slab), as on Home. */
-body[data-view="shop"]::after { display: none; }
 
 /* ---- The set tabs: slanted words, the chosen one on an ink plate ----------- */
 #view-shop .settabs { position: relative; z-index: 2; align-items: center; margin: -30px 0 0; border: 0; }
@@ -229,7 +227,10 @@ body.rt-enter #view-shop .chase-grid > li { animation: rt-rise 0.34s var(--ease-
 #view-shop .good-stand {
   position: relative; display: flex; align-items: center; justify-content: center;
   height: 150px; margin: 0; padding: 12px 10px 10px; border-bottom: var(--line-w) solid var(--k);
-  border-radius: var(--r-tag) var(--r-tag) 0 0; overflow: hidden; background-color: var(--cy-3); background-image: var(--dots); background-size: 14px 14px;
+  border-radius: var(--r-tag) var(--r-tag) 0 0; overflow: hidden; background: var(--box-2); isolation: isolate;
+}
+#view-shop .good-stand::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 21%; background: var(--set-a, var(--slab)); transform: skewX(var(--skew));
 }
 #view-shop .good-img {
   position: relative; display: block; width: auto; height: auto; max-width: 100%; max-height: 100%;
@@ -516,8 +517,13 @@ main #view-catalog .cat-tile {
 main #view-catalog a.cat-tile:active { transform: translateY(1px); }
 main #view-catalog a.cat-tile:focus-visible { outline: 3px solid var(--cy-2); outline-offset: 3px; }
 main #view-catalog .cat-art {
-  display: flex; align-items: center; justify-content: center; height: 118px; padding: 10px 6px 8px;
-  border-bottom: var(--line-w) solid var(--k); background-color: var(--cy-3); background-image: var(--dots); background-size: 14px 14px;
+  display: flex; align-items: center; justify-content: center; height: 136px; padding: 9px 6px 7px;
+  border-bottom: var(--line-w) solid var(--k); background: var(--box-2);
+  position: relative; isolation: isolate; overflow: hidden;
+}
+/* Each pack stands on its own set's colour, so a shelf reads as sets and not as one wall of tiles. */
+main #view-catalog a.cat-tile .cat-art::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 21%; background: var(--set-a, var(--slab)); transform: skewX(var(--skew));
 }
 main #view-catalog .cat-art picture { display: contents; }
 main #view-catalog .cat-art img { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(var(--drop-sm)); }
@@ -531,7 +537,7 @@ main #view-catalog .cat-sym { flex: none; width: auto; height: 13px; max-width: 
 main #view-catalog .cat-price { margin-left: auto; color: var(--k); font-size: 14px; }
 main #view-catalog .cat-price .coin-i { width: 13px; height: 13px; }
 main #view-catalog .cat-hp { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-main #view-catalog .cat-hp .rt-track { flex: 1; height: 10px; padding: 2px; border-radius: var(--r-tag); background: var(--k); overflow: hidden; }
+main #view-catalog .cat-hp .rt-track { flex: 1; height: 10px; padding: 2px; border-radius: var(--r-tag); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 main #view-catalog .cat-hp .rt-track > i { display: block; height: 100%; min-width: 0; border-radius: var(--r-tag); background: var(--hp); }
 main #view-catalog .cat-hp small { flex: none; color: var(--k-2); font: 700 11px var(--font-h); font-variant-numeric: tabular-nums; }
 main #view-catalog .cat-tile.is-soon { border-style: dashed; border-color: var(--rule-2); background: rgb(var(--box-rgb) / 0.5); color: var(--k-3); }
@@ -548,13 +554,13 @@ body.rt-enter main #view-catalog .era-block:first-of-type .cat-tile:nth-child(8)
 body.rt-enter main #view-catalog .era-block:first-of-type .cat-tile:first-child { animation-delay: 0.2s; }
 @media (min-width: 640px) {
   main #view-catalog .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; }
-  main #view-catalog .cat-art { height: 140px; }
+  main #view-catalog .cat-art { height: 176px; }
 }
 @media (min-width: 961px) {
   main #view-catalog .era-block { margin-top: 48px; }
   main #view-catalog .era-head h3 { font-size: 36px; }
   main #view-catalog .cat-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 14px; }
-  main #view-catalog .cat-art { height: 160px; }
+  main #view-catalog .cat-art { height: 232px; padding: 12px 8px 10px; }
   main #view-catalog .cat-copy { padding: 9px 11px 11px; }
   main #view-catalog .cat-name { font-size: 15.5px; }
   main #view-catalog .cat-meta { font-size: 12px; }
@@ -609,9 +615,27 @@ main #view-catalog .cat-jump-era {
 main #view-catalog .cat-jump-era:hover { color: var(--cy-2); }
 main #view-catalog .cat-jump-era:focus-visible { outline: 3px solid var(--cy-2); outline-offset: 2px; }
 main #view-catalog .era-block { scroll-margin-top: 76px; }
+/* The three newest packs, standing behind the line the eras sit on. */
+main #view-catalog #catalog-top { position: relative; }
+main #view-catalog .cat-stage { position: absolute; z-index: 0; right: 0; bottom: var(--line-w); width: 440px; height: 330px; clip-path: inset(-120px -80px 0 -80px); }
+main #view-catalog .cat-stage .pg-slab { inset: -110px 27% 0; }
+main #view-catalog .cat-stage img { height: 286px; }
+@media (max-width: 960px) {
+  main #view-catalog .cat-stage { top: -88px; bottom: auto; width: 190px; height: 102px; }
+  main #view-catalog .cat-stage .pg-slab { inset: -60px 24% 0; }
+  main #view-catalog .cat-stage img { height: 100px; filter: drop-shadow(var(--drop-sm)); }
+  main #view-catalog .cat-back { position: relative; z-index: 1; }
+}
+@media (max-width: 359px) { main #view-catalog .cat-stage { display: none; } }
+@media (min-width: 961px) {
+  main #view-catalog .cat-tabs, main #view-catalog .cat-back { margin-right: 470px; }
+  main #view-catalog .cat-jump { margin-inline: 0; padding: 2px 470px 12px 0; }
+  main #view-catalog .cat-tabs { margin-left: 0; padding-left: 4px; }
+  main #view-catalog .catalog-summary { margin-right: 470px; }
+}
 @media (min-width: 760px) {
   main #view-catalog .cat-back { max-width: 520px; }
-  main #view-catalog .cat-jump { flex-wrap: wrap; }
+  main #view-catalog .cat-jump { flex-wrap: wrap; overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { main #view-catalog .cat-tab::before { transition: none; } }
 body.no-motion main #view-catalog .cat-tab::before { transition: none; }

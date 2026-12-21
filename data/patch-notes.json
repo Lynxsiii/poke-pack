@@ -1,5 +1,22 @@
 [
   {
+    "id": "2026-12-21-design-pass",
+    "date": "2026-12-21",
+    "kind": "better",
+    "big": 2,
+    "title": "A cleaner look on every page",
+    "summary": "Bigger packs in the shop, your best cards on your Collection page, and less in the way everywhere else.",
+    "items": [
+      "Packs: bigger packs, each on its own set's colour, with the newest ones on show at the top.",
+      "Collection: your three best cards from the set stand at the top on a computer.",
+      "The empty coloured block in the corner of every page is gone.",
+      "Empty progress bars look empty in dark themes. They used to look full.",
+      "Casino: the games start higher up, and the free-play notice moved to the bottom.",
+      "An empty cart or wishlist shows packs you can add and chase cards you can heart.",
+      "Home, Patch notes and your profile page have fewer boxes and line up better."
+    ]
+  },
+  {
     "id": "2026-12-02-ecard-holos",
     "date": "2026-12-02",
     "kind": "better",

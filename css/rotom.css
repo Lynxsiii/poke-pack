@@ -45,6 +45,7 @@
   --cy: #00b4c8;           /* the slab */
   --cy-2: #008fa6;         /* cyan as an icon or a link on white */
   --cy-3: #d3f1f5;         /* a cyan wash */
+  --track: var(--k); --track-line: transparent; /* an empty meter: ink on a light page, a dark well with a line on a dark one, so nothing never reads as full */
   --slab: var(--cy);       /* the slab's fill: deeper under the dark theme */
   --cy-2s: #008fa6;        /* --cy-2 and --cy-3 as the dark stages (.rt-dark) use them: never flip */
   --cy-3s: #d3f1f5;
@@ -149,7 +150,7 @@ html[data-theme="dark"] {
   --k-2: #aab4bc; --k-3: #8b96a0;
   --bg: #101317; --box: #1a1f25; --box-2: #222830; --rule: #323a43; --rule-2: #4c5661;
   --box-rgb: 26 31 37; --yel-k: #6b5200; --bad-wash: #3d181d; --bad-wash-2: #54212a;
-  --cy-2: #37cfe0; --cy-3: #12363d; --slab: #007f8f; --key-off: #262d35;
+  --cy-2: #37cfe0; --cy-3: #12363d; --slab: #007f8f; --key-off: #262d35; --track: var(--well); --track-line: var(--rule-2);
   --drop: 6px 8px 0 rgb(0 0 0 / 0.45); --drop-sm: 3px 4px 0 rgb(0 0 0 / 0.4);
   --dots: radial-gradient(rgb(255 255 255 / 0.07) 1.6px, transparent 1.7px);
   --ty-secret: #eef2f3;
@@ -178,11 +179,12 @@ html[data-theme="dark"] {
   --sel: #ffffff; --red-text: #ff6b76; --bad: #ff6b76; --ok: #35d15a; --gold: #ffd21f; --gold-2: #ffe26a;
   --dots: radial-gradient(rgb(255 255 255 / 0.1) 1.6px, transparent 1.7px);
   --drop: 6px 8px 0 rgb(0 0 0 / 0.35);
+  --track: var(--k0); --track-line: rgb(255 255 255 / 0.34);
   color: var(--on-k);
 }
 
 /* ---- Base ---------------------------------------------------------------- */
-/* The ground is on html so the slab (body::after, z-index -1) shows over it. */
+/* The ground is on html so a stage's slab (z-index -1) shows over it. */
 html {
   font-synthesis: none; overflow-x: clip;
   background-color: var(--bg); background-image: var(--dots); background-size: var(--dots-size, 14px 14px);
@@ -207,18 +209,36 @@ b, strong { font-weight: 700; }
 :focus-visible { outline: 3px solid var(--cy-2); outline-offset: 2px; }
 * { scrollbar-color: var(--rule-2) transparent; }
 
-/* The slab: one cyan band leaning across the top of the page, dotted like the
-   ground. It belongs to the page, not the screen, so it scrolls away. */
-body::after {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  top: -40px; right: -84px; width: min(250px, 56vw); height: 168px;
-  background-color: var(--slab); background-image: var(--dots-light); background-size: var(--dots-size, 14px 14px);
-  transform: skewX(var(--skew)); transform-origin: 100% 0;
+/* The slab holds something. There is no slab on the page itself: it stands
+   behind a pack, a card or a coin (.pg-stage below, and each game's own art),
+   and a page with no object to show has none. */
+.pg-stage { --n: 3; position: relative; isolation: isolate; }
+.pg-slab {
+  position: absolute; z-index: -1; pointer-events: none; inset: 0 18%;
+  background-color: var(--set-a, var(--slab)); background-image: var(--dots-light); background-size: var(--dots-size, 14px 14px);
+  transform: skewX(var(--skew));
 }
-@media (min-width: 961px) {
-  body::after { right: 6vw; width: min(380px, 30vw); height: 430px; }
+body.rt-enter .pg-slab { animation: rt-slab 0.5s var(--ease-out) backwards; }
+/* Three things fanned on the slab, the middle one in front. */
+.pg-fan { position: absolute; inset: 0; display: grid; place-items: end center; }
+.pg-fan > * {
+  grid-area: 1 / 1; display: block; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; color: inherit;
+  transform-origin: 50% 100%; transition: transform 0.25s var(--ease-out); -webkit-tap-highlight-color: transparent;
 }
-html.dialog-open body::after { animation-play-state: paused; }
+.pg-fan picture { display: contents; }
+.pg-fan img { display: block; width: auto; -webkit-user-drag: none; filter: drop-shadow(var(--drop)); }
+.pg-fan > :nth-child(1) { z-index: 3; }
+.pg-fan > :nth-child(2) { z-index: 2; transform: translateX(-62%) rotate(-9deg); }
+.pg-fan > :nth-child(3) { z-index: 1; transform: translateX(62%) rotate(9deg); }
+@media (hover: hover) {
+  .pg-fan > :nth-child(1):hover { transform: translateY(-8px); }
+  .pg-fan > :nth-child(2):hover { transform: translateX(-70%) rotate(-11deg) translateY(-6px); }
+  .pg-fan > :nth-child(3):hover { transform: translateX(70%) rotate(11deg) translateY(-6px); }
+}
+.pg-fan > :focus-visible { outline: 3px solid var(--k); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .pg-fan > * { transition: none; } .pg-slab { animation: none !important; } }
+body.no-motion .pg-fan > * { transition: none; }
+body.no-motion .pg-slab { animation: none !important; }
 
 /* ---- Type ---------------------------------------------------------------- */
 h1, h2, h3, h4 { font-family: var(--font-h); font-weight: 600; letter-spacing: -0.01em; }
@@ -429,7 +449,7 @@ dialog::backdrop { background: rgb(20 23 27 / 0.62); }
 .rt-hp { display: flex; align-items: center; gap: 8px; }
 .rt-hp > em, .rt-hp-lab { flex: none; padding: 1px 7px; border-radius: var(--r-tag); background: var(--k0); color: var(--yel); font: 700 12px/1.5 var(--font-h); }
 .bar, .meter, .rt-hp > .rt-track {
-  height: 12px; padding: 2.5px; border: 0; border-radius: var(--r); background: var(--k); overflow: hidden;
+  height: 12px; padding: 2.5px; border: 0; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden;
 }
 .rt-hp > .rt-track { flex: 1; }
 .bar > i, .meter > i, .rt-track > i {
@@ -533,8 +553,9 @@ a.rt-row, button.rt-row { transition: transform 0.14s var(--ease-out); }
 .claim:active:not(:disabled) { background: var(--yel); border-color: var(--k); color: var(--k0); transform: translateY(2px); }
 .claim-ring circle { stroke: var(--rule); }
 .claim-ring .claim-arc { stroke: var(--k); }
-.claim-tx small { font: 600 12px var(--font-h); }
-.claim-tx b { font-family: var(--font-h); font-weight: 700; }
+.claim-tx { gap: 1px; }
+.claim-tx small { font: 600 11.5px/1 var(--font-h); }
+.claim-tx b { font: 700 15px/1 var(--font-h); }
 .auth-entry.ghost { min-height: 38px; padding: 4px 14px 7px; font-size: 15px; }
 .auth-entry.ghost::before { transform: none; border-radius: var(--r-tag); border-bottom-width: 4.5px; }
 .hud-ring circle { stroke: var(--rule); }
@@ -811,7 +832,7 @@ body.no-motion dialog[open]::backdrop { animation: none !important; }
 .me-lv[hidden], .menu-me-lv[hidden] { display: none; }
 .me-xp { display: flex; align-items: center; gap: 10px; padding: 0 16px 12px; }
 .me-xp[hidden] { display: none; }
-.me-xp .rt-track { flex: 1; display: block; height: 10px; border-radius: var(--r-tag); background: var(--k); overflow: hidden; box-shadow: inset 0 0 0 2px var(--k); }
+.me-xp .rt-track { flex: 1; display: block; height: 10px; border-radius: var(--r-tag); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; box-shadow: inset 0 0 0 2px var(--k); }
 .me-xp .rt-track > i { display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); }
 .me-xp small { flex: none; color: var(--k-2); font: 700 12.5px/1 var(--font); }
 .me-item {
@@ -924,7 +945,6 @@ body.no-motion .me-menu, body.no-motion .me-item, body.no-motion .trainer-chip-c
 @keyframes rt-pop { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
 @keyframes rt-slide-in { from { opacity: 0; transform: translateX(-16px); } }
 
-body.rt-enter::after { animation: rt-slab 0.5s var(--ease-out) backwards; }
 body.rt-enter main > section[id^="view-"]:not(.hidden) > * { animation: rt-rise 0.42s var(--ease-out) backwards; }
 body.rt-enter main > section[id^="view-"]:not(.hidden) > *:nth-child(2) { animation-delay: 0.05s; }
 body.rt-enter main > section[id^="view-"]:not(.hidden) > *:nth-child(3) { animation-delay: 0.1s; }
@@ -948,7 +968,7 @@ dialog[open]:not(.rt-still) { animation: rt-pop 0.2s var(--ease-out); }
 @keyframes rt-delta { 0% { opacity: 0; transform: translateY(-6px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(6px); } }
 
 .fx-paused .rt-go::after, .fx-held .rt-go::after, .fx-held .tab-rip-face::after { animation-play-state: paused; }
-body.no-motion.rt-enter::after, body.no-motion.rt-enter main > section > *, body.no-motion main .bar > i, body.no-motion main .meter > i,
+body.no-motion.rt-enter main > section > *, body.no-motion main .bar > i, body.no-motion main .meter > i,
 body.no-motion main .rt-track > i, body.no-motion dialog[open], body.no-motion .toast.show, body.no-motion .rt-go::after,
 body.no-motion .tab-rip-face::after, body.no-motion .tabbar > .nav-btn.active svg, body.no-motion .tabbar .nav-more-list,
 body.no-motion .balance .coin-i.wow-flip { animation: none !important; }
@@ -959,7 +979,7 @@ body.no-motion .cart-seg button.is-pick::before, body.no-motion .qa-seg button.i
 body.no-motion .seg-thumb, body.no-motion .rt-word::before, body.no-motion .bar > i[style*="--fill"], body.no-motion .meter > i[style*="--fill"],
 body.no-motion .rt-track > i[style*="--fill"] { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  body.rt-enter::after, body.rt-enter main > section > *, main .bar > i, main .meter > i, main .rt-track > i, dialog[open], .toast.show,
+  body.rt-enter main > section > *, main .bar > i, main .meter > i, main .rt-track > i, dialog[open], .toast.show,
   .rt-go::after, .tab-rip-face::after, .tabbar > .nav-btn.active svg, .tabbar .nav-more-list, .balance .coin-i.wow-flip { animation: none !important; }
   .wow-delta { display: none; }
   .rt-word.is-pick::before, .seg-btn.is-pick::before, .auth-tab.is-pick::before, .friends-tabs button.is-pick::before, .pc-range.is-pick::before,

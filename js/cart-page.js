@@ -26,7 +26,7 @@
    instead of charging again. The cart is emptied only when the 200 is in hand. */
 import { ORDER_LIMITS, newRequestId } from "./orders-rules.js?v=1";
 // Same URL as js/app.js imports: one module, one store.
-import { cartStore, centsText, centsAmount, planCart, MINUS, PLUS } from "./cart.js?v=8";
+import { cartStore, cartControlHtml, cartControlClick, centsText, centsAmount, planCart, MINUS, PLUS } from "./cart.js?v=8";
 import { coinAmount, coinText } from "./money.js?v=4";
 
 const PENDING_KEY = "pokepack.checkout.pending";
@@ -222,6 +222,20 @@ export function initCart(deps) {
       <a class="link-btn" href="/bulk/sealed">See your sealed collection</a></section>`;
   }
 
+  /* An empty cart shows what it could hold: a box from each of the newest sets, ready to add. */
+  function counterHtml() {
+    const items = deps.newest?.() || [];
+    if (!items.length) return "";
+    return `<section class="cart-new" aria-labelledby="cart-new-h"><h2 id="cart-new-h">From the newest sets</h2>
+      <ul>${items
+        .map(({ set, offer, tint }) => `<li${tint}>
+          <a class="cart-new-art" href="/packs/${esc(set.id)}" tabindex="-1" aria-hidden="true"><img src="${esc(deps.productImage(set.id, offer.id))}" alt="" loading="lazy" decoding="async" /></a>
+          <a class="cart-new-name" href="/packs/${esc(set.id)}"><b>${esc(set.name)}</b> ${esc(offer.name)}</a>
+          <span class="cart-new-buy"><span class="price">${coinAmount(offer.price)}</span>${cartControlHtml(set.id, offer.id, `${set.name} ${offer.name}`)}</span>
+        </li>`)
+        .join("")}</ul></section>`;
+  }
+
   function html() {
     const head = (sub = "") => `<header class="cart-head"><h1 class="page-title">Cart</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</header>`;
     if (!deps.user()) {
@@ -235,9 +249,9 @@ export function initCart(deps) {
     const p = plan();
     if (!p.lines.length) {
       return `${head()}${noticeHtml()}${receiptHtml()}
-        <div class="rt-empty cart-empty"><span class="cart-empty-ball" aria-hidden="true"></span>
-          <div class="cart-empty-copy"><p><b>${receipt ? "Your cart is empty again." : "Nothing in your cart."}</b> Boxes, ETBs and bundles are on each set's page.</p>
-          <a class="solid rt-go" href="/packs">Shop sealed product</a></div></div>`;
+        <div class="cart-empty"><p>${receipt ? "Your cart is empty again." : "Nothing in your cart."}</p>
+          <a class="solid rt-go" href="/packs">Shop sealed product</a></div>
+        ${counterHtml()}`;
     }
     const sets = [...new Set(p.lines.map((line) => line.setId))];
     const groups = sets
@@ -475,6 +489,7 @@ export function initCart(deps) {
   const lineOf = (el) => el.closest("[data-line]")?.dataset;
 
   root.addEventListener("click", (e) => {
+    if (cartControlClick(e.target, { signedIn: Boolean(deps.user()), signIn: deps.signIn, toast: deps.toast })) return; // the empty cart's own Add keys
     const btn = e.target.closest("button[data-act]");
     if (!btn || btn.disabled) return;
     const act = btn.dataset.act;

@@ -19,7 +19,7 @@
 .coll-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; min-width: 0; }
 .coll-title h1 { margin: 0; font-size: clamp(40px, 10.6vw, 54px); }
 /* On a phone the tab bar's Rip rips this set; a computer gets the key. */
-#view-collection .coll-rip { display: none; }
+#view-collection .coll-rip, .coll-stage { display: none; }
 
 .coll-hud { position: relative; padding: 10px 14px 12px; }
 .coll-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
@@ -602,3 +602,11 @@ body.no-motion :is(.picker, .picker-backdrop) { animation: none; }
 /* The set picker: an era's extras sit after its booster sets, under a small label. */
 .bulk-shelf-label { grid-column: 1 / -1; margin: 10px 0 0; color: var(--k); font: italic 800 15px var(--font-xc); }
 .bulk-shelf-label small { margin-left: 6px; color: var(--k-2); font: 700 12px var(--font); font-style: normal; }
+
+/* Your three best cards of the set, on its colour, between the title and the box. */
+@media (min-width: 1180px) {
+  .coll-head:has(.coll-stage:not([hidden])) { grid-template-columns: minmax(0, 1fr) 340px 440px; }
+  .coll-stage:not([hidden]) { display: block; align-self: end; height: 196px; clip-path: inset(-120px -40px -26px -60px); }
+  .coll-stage .pg-slab { inset: -130px 27% 0; }
+  .coll-stage .pg-fan img { width: 136px; border-radius: 4.6% / 3.3%; }
+}

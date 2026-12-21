@@ -25,7 +25,7 @@
 
 /* The HP bar, with a notch where each step sits. */
 .ev-bar { position: relative; }
-.ev-bar .rt-track { height: 16px; padding: 3px; border-radius: var(--r); background: var(--k); overflow: hidden; }
+.ev-bar .rt-track { height: 16px; padding: 3px; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .ev-bar > i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--k); }
 
 .ev-steps, .ev-lines { margin: 10px 0 0; padding: 0; list-style: none; }

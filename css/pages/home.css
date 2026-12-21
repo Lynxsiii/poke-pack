@@ -7,8 +7,6 @@
    renderHome / paintFeatured draw it; css/rotom.css has the shared parts
    (rt-tag, rt-row, the keys, the HP bar). */
 
-/* Home has its own slab behind the pack, so the page's top-right one stays off. */
-body.on-home::after { display: none; }
 body.on-home .wrap { padding-top: 0; }
 
 /* ---- The hero: one grid, two layouts --------------------------------------
@@ -250,7 +248,7 @@ body.on-home .wrap { padding-top: 0; }
   .hh-slot img { height: 46px; max-width: 26px; }
 
   #view-home .hh-stage { height: auto; min-height: 640px; }
-  .hh-slab, .home-hero:not(.has-party) .hh-slab { top: -140px; bottom: -80px; left: 26%; right: auto; width: 46%; transform-origin: 50% 50%; }
+  .hh-slab, .home-hero:not(.has-party) .hh-slab { top: -140px; bottom: 0; left: 26%; right: auto; width: 46%; transform-origin: 50% 50%; }
   .hh-pack img { height: clamp(440px, 64vh, 590px); filter: drop-shadow(14px 18px 0 rgb(0 40 50 / 0.3)); }
   .hh-lean { transform: rotate(3deg) rotateY(calc(var(--sx, 0) * 16deg)) rotateX(calc(var(--sy, 0) * -10deg)); }
   @media (hover: hover) { .hh-pack:hover .hh-lean { transform: rotate(2deg) scale(1.015) rotateY(calc(var(--sx, 0) * 16deg)) rotateX(calc(var(--sy, 0) * -10deg)); } }
@@ -283,7 +281,12 @@ body.on-home .wrap { padding-top: 0; }
   #view-home .hh-go { width: calc(100% - 40px); }
   .hh-links { justify-content: flex-start; margin-left: 8px; }
 
-  .home-grid { grid-template-columns: minmax(0, 520px); margin-top: 56px; }
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; margin-top: 56px; }
+  /* A quiet week has no price moves to show: the jar and the binder take that side. */
+  #view-home:has(.wk-grid.is-solo) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 44px; align-items: start; }
+  #view-home:has(.wk-grid.is-solo) > :not(.home-week, #home-body) { grid-column: 1 / -1; }
+  #view-home:has(.wk-grid.is-solo) > .home-week, #view-home:has(.wk-grid.is-solo) > #home-body { margin-top: 64px; }
+  #view-home:has(.wk-grid.is-solo) .home-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
   .home-page .home-lounge { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
 }
 

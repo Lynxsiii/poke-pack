@@ -9,7 +9,6 @@
    engine (css/battle-reveal.css). */
 
 /* The table has its own slabs, so the page's one stays off. */
-body.on-battle-table::after { display: none; }
 .tb {
   --tb-lane-gap: 10px;
   position: relative;
@@ -91,7 +90,7 @@ body.no-flash .tb-lane.is-hit .tb-ring, body.no-flash .tb-lane.is-chase .tb-ring
 .tb-pips .rt-ball { width: 17px; height: 17px; }
 .tb-pips .rt-ball.now { animation: tb-pip 0.36s var(--ease-pop); }
 @keyframes tb-pip { from { transform: scale(0.4); } }
-.tb-hpbar { position: relative; flex: 1; display: block; height: 12px; padding: 2.5px; border-radius: var(--r); background: var(--k); overflow: hidden; }
+.tb-hpbar { position: relative; flex: 1; display: block; height: 12px; padding: 2.5px; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .tb-hpbar i { display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); transform-origin: 0 50%; transition: transform 0.5s var(--ease-out); }
 /* Time to the next pack: a thin ink line that fills. */
 .tb-clock { position: relative; flex: 1; min-width: 40px; height: 4px; border-radius: var(--r-tag); background: var(--rule); overflow: hidden; }

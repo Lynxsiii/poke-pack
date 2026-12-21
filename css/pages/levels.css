@@ -19,7 +19,7 @@
 .lvl-read-top { display: flex; align-items: baseline; justify-content: center; gap: 3px; line-height: 1; }
 .lvl-read-top small { color: var(--k-2); font: 700 12px var(--font-h); }
 .lvl-read-top b { font: 700 17px var(--font-h); font-variant-numeric: tabular-nums; }
-.lvl-read-line { display: block; height: 7px; padding: 1.5px; border-radius: var(--r-tag); background: var(--k); overflow: hidden; }
+.lvl-read-line { display: block; height: 7px; padding: 1.5px; border-radius: var(--r-tag); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .lvl-read-line u { display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); text-decoration: none; }
 /* Rewards waiting on the Levels tab. */
 .lvl-read-dot { position: absolute; top: 7px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--yel); box-shadow: 0 0 0 2px var(--k); }
@@ -168,7 +168,7 @@
   margin: 0; color: var(--k-2); font-size: 13px; font-weight: 700; line-height: 1.45;
 }
 .lv-src-note span { font-variant-numeric: tabular-nums; }
-.lv-bar { grid-column: 1 / -1; display: block; height: 12px; margin-top: 8px; padding: 2.5px; border-radius: var(--r); background: var(--k); overflow: hidden; }
+.lv-bar { grid-column: 1 / -1; display: block; height: 12px; margin-top: 8px; padding: 2.5px; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .lv-bar i { display: block; min-width: 4px; height: 100%; border-radius: var(--r-tag); background: var(--hp); transform-origin: 0 50%; }
 .lv-src.is-kept { border-color: var(--rule-2); background: var(--box-2); }
 .lv-src.is-kept .lv-src-name, .lv-src.is-kept .lv-src-xp { color: var(--k-2); }
