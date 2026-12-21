@@ -8,7 +8,7 @@
    ========================================================================== */
 
 /* Phone-only parts stay out of the way everywhere else. */
-.coll-filter-key, .rk-pick, .cs-free-foot, .ph-sheet, .ph-dim { display: none; }
+.coll-filter-key, .rk-pick, .ph-sheet, .ph-dim { display: none; }
 
 @media (max-width: 640px) {
   /* ---- Collection: a tight set box, one row of tools, then the cards --------- */
@@ -62,9 +62,6 @@
   html.ph-locked { overflow: hidden; }
 
   /* ---- Casino hub: the games first, the free-play line under them ------------- */
-  .casino-bar .cs-free { display: none; }
-  .casino-bar:not([hidden]) ~ .cs-free-foot { display: block; margin: 26px 0 0; }
-  .cs-free-foot a { color: var(--k); font-weight: 700; text-decoration: underline; text-decoration-color: var(--cy-2); text-decoration-thickness: 2px; text-underline-offset: 3px; }
   /* Each game is one wide row: its object, its name, the cursor. */
   .casino-page-hub .hub-head .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .casino-page-hub .hub-head { margin: 0; }
@@ -118,7 +115,8 @@
   main #view-catalog .cat-name { font-size: 16px; }
   main #view-catalog .cat-meta { font-size: 12.5px; }
   main #view-catalog .cat-price { font-size: 16px; }
-  main #view-catalog .era-block { margin-top: 0; padding-top: 18px; contain-intrinsic-size: auto 350px; }
+  /* The block reaches the screen's edges (it clips what it holds), so the shelf runs off them. */
+  main #view-catalog .era-block { margin: 0 calc(-1 * var(--gutter, 20px)); padding: 18px var(--gutter, 20px) 0; contain-intrinsic-size: auto 350px; }
   main #view-catalog .era-head { margin-bottom: 6px; }
 
   /* ---- Home: the pack in the middle, its art choices in a strip under it, then

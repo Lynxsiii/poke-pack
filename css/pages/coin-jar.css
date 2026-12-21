@@ -73,7 +73,6 @@
 
 /* ---- A computer: the jar and the binder side by side ------------------------- */
 @media (min-width: 961px) {
-  .home-grid:has(> .home-jar-slot) { grid-template-columns: repeat(2, minmax(0, 520px)); align-items: start; gap: 20px; }
   #view-home .home-jar { grid-template-columns: 168px minmax(0, 1fr); }
   .cj-well { min-height: 226px; padding: 18px 14px 14px; }
   .cj-jar { max-width: 150px; }

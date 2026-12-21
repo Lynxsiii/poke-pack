@@ -6,8 +6,6 @@
    The slab itself and its label are css/slab.css (art, untouched here). */
 
 #view-grading { position: relative; padding-bottom: 40px; }
-/* The lab has its own slab behind the object, so the page's top-right one stays off. */
-body[data-view="grading"]::after { display: none; }
 .gd-page { position: relative; min-width: 0; }
 .gd-page a { text-decoration: none; }
 .gd-page a.tlink { text-decoration: underline; text-decoration-color: var(--cy-2); text-decoration-thickness: 2px; text-underline-offset: 3px; }

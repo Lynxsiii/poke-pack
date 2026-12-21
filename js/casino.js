@@ -105,8 +105,7 @@ export function initCasino(deps = {}) {
     const fairKey = FAIR_KEY[page] || "";
     bar.innerHTML = `<div class="cs-words" role="navigation" aria-label="Casino">${CASINO_LINKS.map(
       (l) => `<a class="cs-word rt-word${l.key === active ? " on" : ""}" href="${l.href}" data-casino-link${l.key === active ? ' aria-current="page"' : ""}>${esc(l.label)}</a>`
-    ).join("")}</div>
-    <p class="cs-free">Free play with virtual coins. Nothing here costs real money, can be cashed out or wins a prize. <a href="/terms" data-casino-terms>Terms</a></p>${fairKey ? '<div class="cs-fair" data-cs-fair></div>' : ""}`;
+    ).join("")}</div>${fairKey ? '<div class="cs-fair" data-cs-fair></div>' : ""}`;
     const fairSlot = bar.querySelector("[data-cs-fair]");
     if (fairSlot) mountFairButton(fairSlot, fairKey, navigate);
     // A phone scrolls the words sideways: keep the chosen one in view, and fade whichever edge has more.
@@ -125,7 +124,6 @@ export function initCasino(deps = {}) {
   bar?.addEventListener("scroll", fadeBar, { capture: true, passive: true });
   window.addEventListener("resize", () => { if (bar && !bar.hidden) fadeBar(); }, { passive: true });
   bar?.addEventListener("click", (e) => {
-    if (e.target.closest("[data-casino-terms]")) return; // the app's own link handler opens /terms
     const a = e.target.closest("[data-casino-link]");
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();

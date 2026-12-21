@@ -57,7 +57,6 @@
 /* ---- Page -------------------------------------------------------------------- */
 #view-gear { position: relative; padding-bottom: 40px; }
 /* The hero has its own slab, so the page's top-right one stays off. */
-body[data-view="gear"]::after { display: none; }
 .gear-head { position: relative; z-index: 2; margin: 0 0 14px; }
 .gear-head h1 { margin: 0; }
 .gear-lede { margin: 6px 0 0; color: var(--k-2); font: 700 14.5px/1.35 var(--font); font-variant-numeric: tabular-nums; }

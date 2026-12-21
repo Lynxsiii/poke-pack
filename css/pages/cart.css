@@ -93,19 +93,29 @@
 }
 .cart-remove:hover, .cart-clear:hover { color: var(--cy-2); }
 
-/* Empty: a dashed place with a hollow ball, and the yellow key. */
-#view-cart .cart-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; max-width: 640px; padding: 22px 20px; background: var(--box); }
-.cart-empty-ball {
-  flex: none; position: relative; width: 64px; height: 64px; border: 3px solid var(--rule-2); border-radius: 50%;
-  animation: cart-roll 0.5s var(--ease-out) 0.15s backwards;
+/* Empty: one line and the key, then what could go in it. */
+.cart-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.cart-empty p { margin: 0; color: var(--k); font: 600 18px/1.35 var(--font-h); }
+.cart-new { margin-top: 40px; }
+.cart-new h2 { margin: 0 0 14px; font: italic 800 26px/1 var(--font-xc); letter-spacing: -0.015em; }
+.cart-new ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 16px; margin: 0; padding: 0; list-style: none; }
+.cart-new li { display: flex; flex-direction: column; min-width: 0; }
+.cart-new-art { position: relative; isolation: isolate; display: grid; place-items: center; height: 168px; padding: 8px; }
+.cart-new-art::before { content: ""; position: absolute; z-index: -1; inset: 0 24%; background: var(--set-a, var(--slab)); transform: skewX(var(--skew)); }
+.cart-new-art img { display: block; max-width: 100%; max-height: 152px; object-fit: contain; filter: drop-shadow(var(--drop-sm)); transition: transform 0.2s var(--ease-out); }
+@media (hover: hover) { .cart-new-art:hover img { transform: translateY(-5px); } }
+.cart-new-name { margin-top: 12px; color: var(--k-2); font: 500 14.5px/1.35 var(--font); text-decoration: none; }
+.cart-new-name b { display: block; color: var(--k); font: 600 17px/1.2 var(--font-h); }
+.cart-new-name:focus-visible { outline: 3px solid var(--cy-2); outline-offset: 3px; }
+.cart-new-buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: auto; padding-top: 10px; }
+.cart-new-buy .price { display: inline-flex; align-items: center; gap: 5px; font: 700 19px/1 var(--font-h); }
+@media (min-width: 961px) {
+  .cart-new ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; }
+  .cart-new-art { height: 250px; }
+  .cart-new-art img { max-height: 224px; }
 }
-/* The empty ball rolls into its place. */
-@keyframes cart-roll { from { opacity: 0; transform: translateX(-36px) rotate(-200deg); } }
-.cart-empty-ball::before { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--rule-2); }
-.cart-empty-ball::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -11px 0 0 -11px; border: 3px solid var(--rule-2); border-radius: 50%; background: var(--box); }
-.cart-empty-copy { flex: 1 1 260px; min-width: 0; }
-.cart-empty-copy p { margin: 0 0 16px; color: var(--k-2); font-size: 15px; line-height: 1.5; }
-.cart-empty-copy b { color: var(--k); }
+@media (prefers-reduced-motion: reduce) { .cart-new-art img { transition: none; } }
+body.no-motion .cart-new-art img { transition: none; }
 .cart-gate { max-width: 520px; padding: 16px 18px 20px; }
 .cart-gate h2 { margin: 0 0 6px; font: italic 800 24px/1 var(--font-xc); }
 .cart-gate p { margin: 0 0 16px; color: var(--k-2); font-size: 15px; }
@@ -220,11 +230,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cart-link b.is-pop, #view-cart.is-arriving .cart-line, .cart-step, .cart-notice, .cart-done, #view-shop .cart-bar:not([hidden]),
-  .cart-empty-ball, .cart-done h3::before, .cart-qty input.is-bump, #view-cart .cart-seg button::before { animation: none !important; }
+  .cart-done h3::before, .cart-qty input.is-bump, #view-cart .cart-seg button::before { animation: none !important; }
 }
 body.no-motion .cart-link b.is-pop, body.no-motion #view-cart.is-arriving .cart-line, body.no-motion .cart-step,
 body.no-motion .cart-notice, body.no-motion .cart-done, body.no-motion #view-shop .cart-bar:not([hidden]),
-body.no-motion .cart-empty-ball, body.no-motion .cart-done h3::before, body.no-motion .cart-qty input.is-bump,
+body.no-motion .cart-done h3::before, body.no-motion .cart-qty input.is-bump,
 body.no-motion #view-cart .cart-seg button::before { animation: none !important; }
 
 /* a.solid outranks .rt-go's own padding in css/rotom.css: give the cursor its room back. */

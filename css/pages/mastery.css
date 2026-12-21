@@ -118,7 +118,7 @@ body.no-motion .mm-glint::before { animation: none; transform: translate3d(90%, 
 .qm-count { grid-column: 2; grid-row: 2; color: var(--k-2); font: 700 13px var(--font-h); font-variant-numeric: tabular-nums; line-height: 1.25; }
 .qm-track {
   grid-column: 2 / -1; grid-row: 3; align-self: start; position: relative; display: block;
-  height: 12px; margin: 6px 0 11px; padding: 2.5px; border-radius: var(--r); background: var(--k); overflow: hidden;
+  height: 12px; margin: 6px 0 11px; padding: 2.5px; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden;
 }
 .qm-track i { display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); transform-origin: 0 50%; }
 .qm-set.is-new .qm-track { background: var(--rule-2); }
@@ -161,7 +161,7 @@ body.no-motion .mm-glint::before { animation: none; transform: translate3d(90%, 
 /* The four stops: an HP bar each, filling as the set does, with its seal and what it costs. */
 .qm-stops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 18px 0 0; padding: 0; list-style: none; }
 .qm-stops li { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; column-gap: 7px; }
-.qm-stop-bar { grid-column: 1 / -1; display: block; height: 10px; margin-bottom: 9px; padding: 2px; border-radius: var(--r-tag); background: var(--k); overflow: hidden; }
+.qm-stop-bar { grid-column: 1 / -1; display: block; height: 10px; margin-bottom: 9px; padding: 2px; border-radius: var(--r-tag); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .qm-stop-bar i { display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); }
 .qm-stop-copy { min-width: 0; }
 .qm-stop-copy b { display: block; color: var(--k-2); font: 600 13px/1.2 var(--font-h); }

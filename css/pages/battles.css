@@ -36,7 +36,6 @@
 
 #view-battles .hl-hall, #view-battles .hl-builder { position: relative; min-width: 0; }
 /* The hall has its own slab behind the packs, so the page's one stays off. */
-body.hl-in-hall::after { display: none; }
 #view-battles button:not(.solid):not(.ghost):not(.buy) { font-family: var(--font); }
 
 /* ---- Head ------------------------------------------------------------------ */

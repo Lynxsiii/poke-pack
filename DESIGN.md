@@ -104,7 +104,7 @@ read it against this list.
 ## The idea
 
 The menu of a modern Pokémon game. The page is a pale grey-blue ground with a
-faint dot grid. One cyan slab leans across it. Everything is drawn with one
+faint dot grid. A slab leans behind the thing on show. Everything is drawn with one
 thick ink line (2.5px). The pack or the card is the biggest thing on the
 screen and everything else is quiet around it.
 
@@ -249,9 +249,14 @@ pseudo-element, or slant the element and counter-slant its one child
 - Depth is the hard offset shadow (`--drop`) under real objects and floating
   sheets, and the 6px ledge under a key. No blur shadows, no glows, no
   gradients as surfaces.
-- The slab is `body::after`: one per page, top right, behind the content.
-  A page may add one more slab of its own behind its hero (Home's pack, the
-  opening's stage). Text that crosses the slab must be ink or white.
+- A slab always holds something: packs, cards, a product, the pack being
+  opened. It is drawn inside that object's stage (`.pg-stage` with `.pg-slab`
+  and `.pg-fan` in rotom.css, or the page's own hero) and is cut off at the
+  stage's edges. Never put an empty slab on a page, and never let one run on
+  behind the next section. A page with nothing to show has no slab. Text that
+  crosses a slab must be ink or white.
+- A meter's empty track is `var(--track)` with an inset `var(--track-line)`
+  line, never `var(--k)`: that is white in the dark themes and reads as full.
 
 ## Money
 
@@ -280,7 +285,7 @@ choose, bars fill, figures roll.
 - Only transform, opacity and filter animate. Never width, height, top, left,
   background-position, or anything on a large fixed layer.
 - Changing page: `js/rotom.js` puts `body.rt-enter` on for about a second.
-  The slab swings in, the page's top-level blocks rise in turn (14px, 0.42s,
+  A stage's slab swings in, the page's top-level blocks rise in turn (14px, 0.42s,
   50ms apart), and HP bars fill from empty. A block that is pinned to the
   screen, or holds something pinned, carries `.rt-still`.
 - The shell: once the page scrolls, the phone header and the computer's purse

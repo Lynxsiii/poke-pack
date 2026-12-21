@@ -23,10 +23,16 @@
 .casino-bar .cs-words.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
 .casino-bar .cs-word { flex: none; min-height: 40px; padding: 4px 17px 5px; font-size: 17px; white-space: nowrap; }
 .casino-bar .cs-word:not(.on):hover { color: var(--k); }
-.cs-free { margin: 8px 0 0; max-width: 84ch; color: var(--k-2); font-size: 12.5px; font-weight: 500; line-height: 1.5; }
-.casino-bar .cs-free a { color: var(--k); font-weight: 700; text-decoration: underline; text-decoration-color: var(--cy-2); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.cs-free-foot { display: none; }
+/* Once per page, under the games. */
+.casino-bar:not([hidden]) ~ .cs-free-foot { display: block; }
+.cs-free { margin: 34px 0 0; max-width: 84ch; color: var(--k-2); font-size: 12.5px; font-weight: 500; line-height: 1.5; }
+.cs-free-foot a { color: var(--k); font-weight: 700; text-decoration: underline; text-decoration-color: var(--cy-2); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 body.on-battle-table .casino-bar { display: none; }
 @media (min-width: 961px) {
+  /* The games on the left, the odds at the end of the same row. */
+  .casino-bar:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .casino-bar .cs-fair { margin: 0; }
   .casino-bar .cs-words { margin: 0; padding: 4px 0; overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
 }
 
@@ -1040,7 +1046,7 @@ body.cs-locked { overflow: hidden; }
   flex: none; min-width: 54px; padding: 1px 7px; border-radius: var(--r-tag); background: var(--k); color: var(--yel-k); text-align: center;
   font: 700 13px/1.5 var(--font-h); font-variant-numeric: tabular-nums;
 }
-.jp-bar { position: relative; flex: 1; display: block; height: 14px; padding: 3px; border-radius: var(--r); background: var(--k); overflow: hidden; }
+.jp-bar { position: relative; flex: 1; display: block; height: 14px; padding: 3px; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .jp-bar b { position: relative; display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); transform-origin: 0 50%; }
 .jp-bar::after {
   content: ""; position: absolute; inset: 3px; pointer-events: none;

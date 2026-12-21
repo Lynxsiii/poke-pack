@@ -9,7 +9,7 @@
 .msh .acct-sec-head p b { color: var(--k); font-family: var(--font-h); font-weight: 700; font-variant-numeric: tabular-nums; }
 .msh-empty .acct-sec-head { margin-bottom: 0; }
 
-.msh-meter { height: 12px; padding: 2.5px; border-radius: var(--r); background: var(--k); overflow: hidden; }
+.msh-meter { height: 12px; padding: 2.5px; border-radius: var(--r); background: var(--track); box-shadow: inset 0 0 0 1.5px var(--track-line); overflow: hidden; }
 .msh-meter i { display: block; height: 100%; border-radius: var(--r-tag); background: var(--hp); }
 
 /* The newest set's banner, when the header is not already showing one. */

@@ -272,7 +272,6 @@ body.no-motion :is(#view-auth, .terms-sheet) .check-row input:checked { animatio
   #view-auth .welcome-face .trainer-mark { --face: 96px; width: 96px; }
 }
 /* The page's own slab would sit under the hero's; on computers the hero brings its own. */
-@media (min-width: 961px) { body.on-auth::after { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   #view-auth .auth-page > *, #view-auth .au-pack, #view-auth .au-slab, #view-auth .welcome-facts > .rt-row,

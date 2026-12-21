@@ -92,6 +92,7 @@ import {
 import * as questRules from "./quests.js";
 import { masteryEmblemHtml as masteryEmblem, masterySetIds, masteryBannerId } from "./mastery.js";
 import { SET_ACCENTS } from "./set-accents.js";
+import { SET_CHASE } from "./set-chase.js";
 
 /* The slab behind a pack takes that set's own colour (DESIGN.md, House style): the pack decides
    the colour of its page, the theme only lends its slab when a set has none. */
@@ -152,7 +153,7 @@ import { THEMES, canUseTheme, resolveLook } from "./themes.js?v=2";
 import { equippedCoin, gearItem, normalizeGear } from "./gear.js?v=3";
 import { cardBackHtml, cardBackSrc, coinHtml, getGearCatalog, giftHtml, initGear, loadGearCatalog, sleeveHtml } from "./gear-page.js?v=22";
 import { initBattles } from "./battles.js?v=14";
-import { initCasino } from "./casino.js?v=50";
+import { initCasino } from "./casino.js?v=51";
 import { coinOf } from "./coin.js?v=9";
 // grading
 import { initGrading, GRADING_ROUTE, CERT_ROUTE } from "./grading-page.js?v=27";
@@ -163,14 +164,14 @@ import { coinText, coinAmount, COIN_I } from "./money.js?v=4";
 import { receiptHtml, pullRow } from "./receipt.js?v=4";
 // cart and sealed collection (CONTRACT: /mnt/project-files/cart-sealed/CONTRACT.md)
 import { cartStore, cartControlHtml, cartControlClick, cartControlChange, refreshCartControls, mountCartBar } from "./cart.js?v=8";
-import { initCart } from "./cart-page.js?v=12";
+import { initCart } from "./cart-page.js?v=13";
 import { firstRipOk, FIRST_RIP_MAX_COST } from "./first-rip-rules.js?v=1";
 import { keptPack, keepPack, markPackSeen, dropPack } from "./first-rip.js?v=1";
 import { initVault } from "./vault-page.js?v=12";
 import { initBatchOpen } from "./batch-open.js?v=8";
 import { cartEligible } from "./orders-rules.js?v=1";
 import { initSearch, loadCardIndex } from "./search.js?v=9";
-import { initWishlist } from "./wishlist.js?v=4";
+import { initWishlist } from "./wishlist.js?v=5";
 import { initSecurity, securityTabHtml, resetSecurity, securityChanged, finishDiscordReturn, startTwoStep, inTwoStep, endTwoStep, twoStepAuthHtml, twoStepHandle } from "./account-security.js?v=1";
 import { createShareSheet, pullUrl } from "./share-pull.js?v=5";
 // binder looks: the /binder cover, the customiser and the owner's look on a profile
@@ -613,6 +614,8 @@ const wishlist = initWishlist({
     if (await activateSet(setId)) setView("shop");
   },
   sourceOf: wishSource,
+  // The card most people chase in each of the newest sets, for an empty list to start from.
+  chases: () => PLAYABLE_SETS.filter((set) => isBoosterSet(set) && set.wrappers?.length && SET_CHASE[set.id]).slice(0, 6).map((set) => SET_CHASE[set.id]),
   setInfo: (id) => {
     const set = ALL_SETS.find((item) => item.id === id);
     return set ? { name: kitOf(set)?.name || set.name, symbol: setIdentity(set).symbol } : null;
@@ -2610,6 +2613,23 @@ function rollCollFigure(el, text) {
 const collWord = (attr, value, label, count, on) =>
   `<button type="button" class="rt-word coll-word" ${attr}="${value}" aria-pressed="${on}" aria-label="${label}, ${num(count)}"><span>${label}</span><small>${num(count)}</small></button>`;
 
+/** Your three best cards of this set, fanned on the set's colour beside the title (computers only, css/pages/collection.css). */
+function paintCollStage(signed) {
+  const stage = document.getElementById("coll-stage");
+  if (!stage) return;
+  paintSetSlab("coll-stage", liveSet);
+  const best = signed ? topByValue(Infinity).filter((card) => ownedQty(card.id) > 0).slice(0, 3) : [];
+  const key = best.length === 3 ? best.map((card) => card.id).join() : "";
+  if (stage.dataset.cards === key) return;
+  stage.dataset.cards = key;
+  stage.hidden = !key;
+  stage.innerHTML = key
+    ? `<span class="pg-slab" aria-hidden="true"></span><div class="pg-fan">${best
+        .map((card) => `<button type="button" ${inspectAttrs(card)} aria-label="${esc(card.name)}, ${coin(sellValue(card))} coins"><img src="${esc(card.imageSmall || card.image || "")}" alt="" decoding="async" /></button>`)
+        .join("")}</div>`
+    : "";
+}
+
 function renderCollection({ refreshSets = true } = {}) {
   if (els.collectionTabs) els.collectionTabs.innerHTML = vaultPage.tabsHtml("cards"); // Cards | Sealed | Binder
   const signed = Boolean(activeTrainer());
@@ -2694,6 +2714,7 @@ function renderCollection({ refreshSets = true } = {}) {
       rollCollFigure(figure.querySelector(".coll-v"), coin(purse.value));
     }
   }
+  paintCollStage(signed);
   if (els.sellDuplicates) {
     els.sellDuplicates.hidden = !signed || spares < 1;
     els.sellDuplicates.disabled = !signed || spares < 1;
@@ -2850,6 +2871,21 @@ function renderCollection({ refreshSets = true } = {}) {
    label under it (name, release month, the code badge, the price of a pack). A
    set with no boosters (promos, kits) stands as its logo. A set still on the way
    waits dark and is not a link. */
+const setTint = (set) => {
+  const a = set && Object.prototype.hasOwnProperty.call(SET_ACCENTS, set.id) ? SET_ACCENTS[set.id].a : "";
+  return a ? ` style="--set-a:${a}"` : "";
+};
+
+/* The top of Packs: the newest three packs of the kind you are looking at, fanned on the newest one's
+   colour and standing on the line above the shelves (css/rotom.css .pg-stage). Each is its set's link. */
+function catalogStage(sets) {
+  const packs = sets.filter((set) => set.wrappers?.length).slice(0, 3);
+  if (packs.length < 3) return "";
+  return `<div class="pg-stage cat-stage"${setTint(packs[0])}><span class="pg-slab" aria-hidden="true"></span><div class="pg-fan">${packs
+    .map((set) => `<a href="/packs/${esc(set.id)}" aria-label="${esc(set.name)}">${quietPackPicture(set.wrappers[0], set)}</a>`)
+    .join("")}</div></div>`;
+}
+
 function catalogSlot(set, { live = false, owned = null, total: size = null } = {}) {
   const { symbol, logo } = setIdentity(set);
   const wrap = set.wrappers?.[0];
@@ -2875,7 +2911,7 @@ function catalogSlot(set, { live = false, owned = null, total: size = null } = {
     </span>`;
   const said = `${esc(name)}, ${esc(when)}${price ? `, ${price} coins a pack` : ""}${have != null ? `, ${num(have)} of ${num(total)} found` : ""}`;
   return live
-    ? `<a class="cat-tile" href="/packs/${esc(set.id)}" aria-label="${said}">${pack}${label}</a>`
+    ? `<a class="cat-tile" href="/packs/${esc(set.id)}"${setTint(set)} aria-label="${said}">${pack}${label}</a>`
     : `<div class="cat-tile is-soon" role="group" aria-label="${esc(set.name)}, coming ${esc(when)}">${pack}${label}</div>`;
 }
 
@@ -3623,7 +3659,7 @@ function renderCatalog() {
     const jumps = eras.length > 2
       ? `<nav class="cat-jump" aria-label="Eras">${eras.map((block) => `<button type="button" class="cat-jump-era" data-era-jump="${esc(slug(block.era))}">${esc(eraTitle(block.era))}</button>`).join("")}</nav>`
       : "";
-    top.innerHTML = `${back}
+    top.innerHTML = `${catalogStage(eras.flatMap((block) => block.live))}${back}
       <div class="cat-tabs" role="tablist" aria-label="Kinds of packs">${tabs}</div>
       ${cat.note ? `<p class="catalog-summary${cat.id === "booster" || cat.id === "japanese" ? " is-plain" : ""}">${esc(cat.note)}${cat.id === "booster" || cat.id === "japanese" ? "" : " Extras have a collection page and no mastery."}</p>` : ""}
       ${jumps}`;
@@ -12082,6 +12118,15 @@ const cartPage = initCart({
   getSet,
   packPicture,
   eligible: (setId, productId) => cartEligible(offerFor(setId, productId)),
+  // What an empty cart puts on the counter: one boxed product from each of the newest sets.
+  newest: () =>
+    PLAYABLE_SETS.filter((set) => isBoosterSet(set) && set.wrappers?.length)
+      .flatMap((set) => {
+        const offer = [...sealedOffers(sealedPrices[set.id], productList[set.id]), ...promoOffers(productList[set.id])]
+          .find((item) => cartEligible(item) && productImage(set.id, item.id));
+        return offer ? [{ set, offer, tint: setTint(set) }] : [];
+      })
+      .slice(0, 4),
   applySave: (save) => {
     if (!cloudUser || !save) return;
     afterEconomy(save);
